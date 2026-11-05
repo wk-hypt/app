@@ -1,11 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../../context/AuthContext';
+
+export const unstable_settings = {
+  anchor: 'dashboard',
+};
 
 export default function StaffLayout() {
+  const { currentUserRole } = useAuth();
   const insets = useSafeAreaInsets();
+
+  if (currentUserRole === 'student') {
+    return <Redirect href="/(student)/home" />;
+  }
+
   return (
     <Tabs
       screenOptions={{

@@ -6,16 +6,16 @@ export const AuthController = {
     if (!studentId) {
       Alert.alert('Error', 'Please enter your Student ID')
       return
-    }else if(!pass){
+    } else if (!pass) {
       Alert.alert('Error', 'Please enter your password.')
-      return;
+      return
     }
 
     try {
       const student = await api.students.getById(studentId.trim(), pass)
       if (student) {
         Alert.alert('Success', 'Logged in successfully!', [
-          { text: 'OK', onPress: () => onSuccess(student) }
+          { text: 'OK', onPress: () => onSuccess({ ...student, user_type: 'student' }) }
         ])
       } else {
         Alert.alert('Login Failed', 'Invalid Student ID or Password.')
@@ -30,16 +30,16 @@ export const AuthController = {
     if (!staffId) {
       Alert.alert('Error', 'Please enter your Staff ID')
       return
-    }else if(!pass){
+    } else if (!pass) {
       Alert.alert('Error', 'Please enter your password.')
-      return;
+      return
     }
 
     try {
       const staff = await api.staff.getById(staffId.trim(), pass)
       if (staff) {
         Alert.alert('Success', 'Logged in successfully!', [
-          { text: 'OK', onPress: () => onSuccess(staff) }
+          { text: 'OK', onPress: () => onSuccess({ ...staff, user_type: 'staff' }) }
         ])
       } else {
         Alert.alert('Login Failed', 'Invalid Staff ID or Password.')
@@ -48,20 +48,20 @@ export const AuthController = {
       console.log('Login error:', error)
       Alert.alert('Login Failed', 'Invalid Staff ID or Password.')
     }
-    return false
   },
 
-  async handleSignUp(studentId: string, name: string, pass: string, onSuccess: (user: any) => void) {
+  async handleSignUp(studentId: string, email: string, pass: string, onSuccess: (user: any) => void) {
     if (!studentId) {
       Alert.alert('Error', 'Please enter your Student ID')
       return
-    }else if(!pass){
+    } else if (!pass) {
       Alert.alert('Error', 'Please enter your password.')
-      return;
-    }else if(!name){
-      Alert.alert('Error', 'Please enter your full name.')
-      return;
+      return
+    } else if (!email.trim() || !email.includes('@')) {
+      Alert.alert('Error', 'Please enter a valid email.')
+      return
     }
+
     try {
       const existingStudent = await api.students.checkExists(studentId.trim())
       
@@ -70,7 +70,7 @@ export const AuthController = {
         return
       }
 
-      const newStudent = await api.students.create(studentId.trim(), pass, name.trim())
+      const newStudent = await api.students.create(studentId.trim(), pass, email.trim())
       Alert.alert('Success', 'Account created successfully! Please log in.', [
         { text: 'OK', onPress: () => onSuccess(newStudent) }
       ])

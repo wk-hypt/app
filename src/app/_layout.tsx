@@ -1,20 +1,46 @@
 import { Stack } from "expo-router";
-import { useState } from 'react';
-import Auth from '../component/Auth';
+import { StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+
+export const unstable_settings = {
+  anchor: 'index',
+};
 
 export default function RootLayout() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [currentUserRole, setCurrentUserRole] = useState<'student' | 'staff' | null>(null);
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}
 
-  if (!currentUser) {
-    return <Auth onLoginSuccess={(user, role) => {
-      setCurrentUser(user);
-      setCurrentUserRole(role);
-    }} />;
-  }
+function RootNavigator() {
+  const { currentUser, currentUserRole } = useAuth();
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      {currentUserRole === 'student' ? (<Stack.Screen name="(student)" />) : (<Stack.Screen name="(staff)" />)}
-    </Stack>);
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={!currentUser}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+        <Stack.Protected guard={currentUserRole === 'student'}>
+          <Stack.Screen name="(student)" />
+        </Stack.Protected>
+        <Stack.Protected guard={currentUserRole === 'staff'}>
+          <Stack.Screen name="(staff)" />
+        </Stack.Protected>
+      </Stack>
+    </SafeAreaView>
+  );
 }
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F8F9FA',
+  },
+});

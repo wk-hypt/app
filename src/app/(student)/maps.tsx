@@ -1,23 +1,429 @@
-import { Dimensions, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import * as Linking from 'expo-linking';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Dimensions, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { useAuth } from '../../context/AuthContext';
+import { MapController } from '../../controllers/MapController';
+import { parkingController } from '../../controllers/parkingController';
+import { api } from '../../services/api';
+import { CAMPUS_CENTER, CampusParkingLot, occupancyColor, occupancyLabel, occupancyLevel } from '../../types/parking_zones';
+import { Vehicles } from '../../types/vehicles';
 
-const { width, height } = Dimensions.get("window");
+export default function StudentMapScreen() {
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
+  const webViewRef = useRef<any>(null);
+  const [zones, setZones] = useState<CampusParkingLot[]>([]);
+  const [selectedZone, setSelectedZone] = useState<CampusParkingLot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [cars, setCars] = useState<Vehicles[]>([]);
+  const [selectedCarId, setSelectedCarId] = useState('');
+  const [balance, setBalance] = useState(0);
+  const [parkedZoneId, setParkedZoneId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-export default function MapsScreen() {
+  const loadZones = () => {
+    return MapController.loadAllZonesWithAvailability()
+      .then((data) => {
+        setZones(data);
+        setSelectedZone((current) => data.find((zone) => zone.id === current?.id) ?? data[0] ?? null);
+      })
+      .catch((error) => console.error(error));
+  };
+
+  useEffect(() => {
+    loadZones().finally(() => setLoading(false));
+    const timer = setInterval(loadZones, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const loadParking = useCallback(async (id: string) => {
+    try {
+      const [vehicleRows, walletBalance, open] = await Promise.all([
+        api.cars.getByUserId(id),
+        parkingController.walletBalance(id),
+        parkingController.openSession(id),
+      ]);
+      setCars(vehicleRows);
+      setSelectedCarId((current) => current || vehicleRows[0]?.id || '');
+      setBalance(walletBalance);
+      setParkedZoneId(open?.zone_id ?? null);
+    } catch (error) {
+      console.error(error);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!studentId) return;
+    loadParking(studentId);
+  }, [studentId, loadParking]);
+
+  const focusZone = (zone: CampusParkingLot) => {
+    setSelectedZone(zone);
+    webViewRef.current?.injectJavaScript(`
+      if (window.campusMap) {
+        window.campusMap.setView([${zone.latitude}, ${zone.longitude}], 18);
+        if (window.campusMarkers && window.campusMarkers[${JSON.stringify(zone.id)}]) {
+          window.campusMarkers[${JSON.stringify(zone.id)}].openPopup();
+        }
+      }
+      true;
+    `);
+  };
+
+  const openMaps = (lat: number, lng: number, name: string) => {
+    const destination = `${lat},${lng}`;
+    const label = encodeURIComponent(`TAR UMT Parking: ${name}`);
+    const url = Platform.select({
+      ios: `maps:0,0?q=${label}@${destination}`,
+      android: `geo:0,0?q=${destination}(${label})`,
+      default: `https://www.google.com/maps/dir/?api=1&destination=${destination}`,
+    });
+    if (url) {
+      Linking.openURL(url).catch((err) => console.error('Error opening navigation app:', err));
+    }
+  };
+
+  const handleNavigate = (lat: number, lng: number, name: string) => {
+    Alert.alert('Navigate', `Open directions to ${name}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Google Maps', onPress: () => openMaps(lat, lng, name) },
+      {
+        text: 'Waze',
+        onPress: () => {
+          Linking.openURL(`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`).catch((err) =>
+            console.error('Error opening Waze:', err),
+          );
+        },
+      },
+    ]);
+  };
+
+  const leafletHTML = useMemo(() => {
+    const mapZones = zones.map((zone) => {
+      const level = occupancyLevel(zone.availableSlot, zone.total_slots);
+      return {
+        id: zone.id,
+        name: zone.zone_name,
+        area: zone.area,
+        lat: zone.latitude,
+        lng: zone.longitude,
+        totalSlots: zone.total_slots,
+        availableSlots: zone.availableSlot,
+        color: occupancyColor(level),
+        label: occupancyLabel(level),
+      };
+    });
+
+    return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+      <style>
+        body, html { margin: 0; padding: 0; height: 100%; width: 100%; }
+        #map { height: 100%; width: 100%; }
+      </style>
+    </head>
+    <body>
+      <div id="map"></div>
+      <script>
+        var map = L.map('map', { zoomControl: false }).setView([${CAMPUS_CENTER.latitude}, ${CAMPUS_CENTER.longitude}], 17);
+        window.campusMap = map;
+        window.campusMarkers = {};
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        var zones = ${JSON.stringify(mapZones)};
+        var bounds = [];
+        zones.forEach(function(zone) {
+          var marker = L.circleMarker([zone.lat, zone.lng], {
+            radius: 11,
+            color: zone.color,
+            fillColor: zone.color,
+            fillOpacity: 0.85,
+            weight: 2
+          }).addTo(map);
+          marker.bindPopup("<b>" + zone.name + "</b><br>" + zone.area + "<br>" + zone.label + "<br>" + zone.availableSlots + "/" + zone.totalSlots);
+          marker.on('click', function() {
+            window.ReactNativeWebView.postMessage(JSON.stringify(zone));
+          });
+          window.campusMarkers[zone.id] = marker;
+          bounds.push([zone.lat, zone.lng]);
+        });
+        if (bounds.length > 1) {
+          map.fitBounds(bounds, { padding: [40, 40] });
+        }
+      </script>
+    </body>
+    </html>
+  `;
+  }, [zones]);
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#2563EB" />
+      </View>
+    );
+  }
+
+  const selectedLevel = selectedZone
+    ? occupancyLevel(selectedZone.availableSlot, selectedZone.total_slots)
+    : 'unknown';
+  const hasLiveCount = (selectedZone?.total_slots ?? 0) > 0;
+
   return (
     <View style={styles.container}>
-      <Text style={{ fontSize: 24, fontWeight: "bold", marginBottom: 20 }}>
-        Welcome to the Maps Screen!
-      </Text>
-      
+      <WebView
+        ref={webViewRef}
+        originWhitelist={['*']}
+        source={{ html: leafletHTML }}
+        style={styles.map}
+        onMessage={(event) => {
+          try {
+            const zone = JSON.parse(event.nativeEvent.data);
+            const match = zones.find((item) => item.id === zone.id) ?? null;
+            setSelectedZone(match);
+          } catch (e) {
+            console.error(e);
+          }
+        }}
+      />
+
+      {zones.length === 0 && (
+        <View style={styles.emptyBanner}>
+          <Text style={styles.emptyTitle}>No parking zones were returned</Text>
+          <Text style={styles.emptyBody}>
+            The rows are in Supabase, but the app key cannot read them without a select policy for parking_zones.
+          </Text>
+        </View>
+      )}
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.lotScroller}
+        contentContainerStyle={styles.lotScrollerContent}
+      >
+        {zones.map((zone) => {
+          const selected = selectedZone?.id === zone.id;
+          return (
+            <TouchableOpacity
+              key={zone.id}
+              style={[styles.lotChip, selected && styles.lotChipActive]}
+              onPress={() => focusZone(zone)}
+            >
+              <Text style={[styles.lotChipArea, selected && styles.lotChipAreaActive]}>{zone.area}</Text>
+              <Text style={[styles.lotChipName, selected && styles.lotChipNameActive]} numberOfLines={2}>
+                {zone.zone_name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {selectedZone && (
+        <BlurView intensity={80} tint="light" style={styles.cardOverlay}>
+          <View>
+            <Text style={styles.zoneArea}>{selectedZone.area}</Text>
+            <Text style={styles.zoneTitle}>{selectedZone.zone_name}</Text>
+            <Text style={styles.zoneSub}>
+              Spaces left:{' '}
+              <Text style={{ color: occupancyColor(selectedLevel), fontWeight: '700' }}>
+                {hasLiveCount ? `${selectedZone.availableSlot} / ${selectedZone.total_slots}` : `${selectedZone.availableSlot} / ${selectedZone.total_slots}`}
+              </Text>
+              {'  '}• {occupancyLabel(selectedLevel)}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.navButton}
+            onPress={() => handleNavigate(selectedZone.latitude, selectedZone.longitude, selectedZone.zone_name)}
+          >
+            <Ionicons name="navigate" size={20} color="#FFFFFF" />
+            <Text style={styles.navButtonText}>Navigate</Text>
+          </TouchableOpacity>
+          {studentId && (
+            <View style={styles.parkBox}>
+              <Text style={styles.zoneSub}>
+                Wallet RM {balance.toFixed(2)}. Pass holders pay RM {parkingController.fees.withPass.toFixed(2)}. Others pay RM {parkingController.fees.withoutPass.toFixed(2)}.
+              </Text>
+              {cars.length > 1 && !parkedZoneId && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {cars.map((car) => (
+                    <TouchableOpacity key={car.id} style={[styles.plateChip, selectedCarId === car.id && styles.plateChipActive]} onPress={() => setSelectedCarId(car.id)}>
+                      <Text style={[styles.plateChipText, selectedCarId === car.id && styles.plateChipTextActive]}>{car.plate_number}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
+              <View style={styles.parkActions}>
+                <TouchableOpacity
+                  style={styles.secondaryButton}
+                  disabled={busy}
+                  onPress={async () => {
+                    try {
+                      setBusy(true);
+                      const next = await parkingController.topUp(studentId);
+                      setBalance(next);
+                    } catch (error: any) {
+                      Alert.alert('Top up failed', error.message || 'Please try again.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <Text style={styles.secondaryButtonText}>Add RM {parkingController.fees.topUp}</Text>
+                </TouchableOpacity>
+                {parkedZoneId ? (
+                  <TouchableOpacity
+                    style={styles.navButton}
+                    disabled={busy}
+                    onPress={async () => {
+                      try {
+                        setBusy(true);
+                        const result = await parkingController.exitParking(studentId);
+                        Alert.alert('Exited', `RM ${result.fee.toFixed(2)} was taken from your wallet${result.discounted ? ' (pass discount)' : ''}.`);
+                        await Promise.all([loadParking(studentId), loadZones()]);
+                      } catch (error: any) {
+                        Alert.alert('Could not exit', error.message || 'Please try again.');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <Text style={styles.navButtonText}>Exit and pay</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.navButton}
+                    disabled={busy}
+                    onPress={async () => {
+                      if (!selectedCarId) {
+                        Alert.alert('Add a vehicle', 'Register a vehicle on Home before parking.');
+                        return;
+                      }
+                      try {
+                        setBusy(true);
+                        await parkingController.registerParking(studentId, selectedCarId, selectedZone.id);
+                        Alert.alert('Registered', 'Your parking is recorded. Pay from your wallet when you exit.');
+                        await Promise.all([loadParking(studentId), loadZones()]);
+                      } catch (error: any) {
+                        Alert.alert('Could not register', error.message || 'Please try again.');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <Text style={styles.navButtonText}>Register parking</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          )}
+        </BlurView>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-    justifyContent: "flex-start"
+  container: { flex: 1, backgroundColor: '#F8F9FA' },
+  emptyBanner: {
+    position: 'absolute',
+    top: 110,
+    left: 20,
+    right: 20,
+    zIndex: 2,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
   },
-  
+  emptyTitle: { fontSize: 15, fontWeight: '700', color: '#92400E', marginBottom: 4 },
+  emptyBody: { fontSize: 13, color: '#57534E', lineHeight: 18 },
+  map: { flex: 1, width: Dimensions.get('window').width, height: Dimensions.get('window').height },
+  lotScroller: {
+    position: 'absolute',
+    top: 16,
+    left: 0,
+    right: 0,
+    maxHeight: 88,
+  },
+  lotScrollerContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  lotChip: {
+    width: 168,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  lotChipActive: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+  lotChipArea: { fontSize: 11, fontWeight: '700', color: '#2563EB', marginBottom: 2 },
+  lotChipAreaActive: { color: '#BFDBFE' },
+  lotChipName: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
+  lotChipNameActive: { color: '#FFFFFF' },
+  cardOverlay: {
+    position: 'absolute',
+    bottom: 90,
+    left: 20,
+    right: 20,
+    borderRadius: 20,
+    padding: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    gap: 12,
+  },
+  zoneArea: { fontSize: 12, fontWeight: '700', color: '#2563EB', marginBottom: 2 },
+  zoneTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 4 },
+  zoneDescription: { fontSize: 13, color: '#475569', lineHeight: 18, marginBottom: 8 },
+  zoneSub: { fontSize: 13, color: '#64748B' },
+  navButton: {
+    flexDirection: 'row',
+    backgroundColor: '#2563EB',
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  navButtonText: { color: '#FFFFFF', fontWeight: '600', fontSize: 14 },
+  parkBox: { gap: 8 },
+  parkActions: { flexDirection: 'row', gap: 8 },
+  secondaryButton: {
+    flex: 1,
+    backgroundColor: '#E2E8F0',
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryButtonText: { color: '#1E293B', fontWeight: '600', fontSize: 14 },
+  plateChip: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 8,
+  },
+  plateChipActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  plateChipText: { color: '#1E293B', fontWeight: '700', fontSize: 12 },
+  plateChipTextActive: { color: '#FFFFFF' },
 });

@@ -1,24 +1,43 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Tabs } from "expo-router";
+import { BlurView } from "expo-blur";
+import { Redirect, Tabs } from "expo-router";
+import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "../../context/AuthContext";
+
+export const unstable_settings = {
+  anchor: "home",
+};
 
 export default function StudentLayout() {
+  const { currentUserRole } = useAuth();
   const insets = useSafeAreaInsets();
+
+  if (currentUserRole === "staff") {
+    return <Redirect href="/(staff)/dashboard" />;
+  }
+
   return (
     <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: "#e91e63",
-        tabBarInactiveTintColor: "gray",
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: "#ffffff",
+    screenOptions={{
+      headerShown: false,
+      tabBarStyle:{
+          position: 'absolute',
           borderTopWidth: 1,
-          borderTopColor: "#E2E8F0",
+          borderTopColor: 'E2E8F0',
+          elevation: 0,
+          backgroundColor: '#ffffff',
           height: insets.bottom + 60,
           paddingBottom: insets.bottom > 0 ? insets.bottom : 10,
           paddingTop: 8,
-        }
-      }}>
+      },  
+      tabBarBackground: () => (
+        <BlurView intensity={50} tint="light" style={StyleSheet.absoluteFill} />
+      ),
+      tabBarActiveTintColor: '#e91e63',
+      tabBarInactiveTintColor: 'gray',
+    }}
+    >
         <Tabs.Screen
           name="home"
           options={{
