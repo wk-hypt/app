@@ -1,0 +1,13 @@
+export interface Penalties {
+    id: string;
+    student_id: string;
+    issued_by_staff_id: string;
+    qr_code_hash: string;
+    reason: string;
+    amount: number;
+    status: PenaltyStatus;
+    issued_at: string;
+    plate_number: string;
+}
+
+export type PenaltyStatus = 'paid' | 'unpaid';
