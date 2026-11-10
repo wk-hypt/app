@@ -1,7 +1,7 @@
+import { semesterPassFee } from '../constants/parkingFees';
 import { supabase } from '../../lib/supabase';
-import { parkingController } from './parkingController';
 import { api } from '../services/api';
-import { Pass, PassType } from '../types/parking_passes';
+import { ParkingPasses, PassType } from '../models/parking_passes';
 
 function durationForType(passType: string) {
   if (passType.startsWith('Semester')) return 120;
@@ -18,38 +18,38 @@ function toPassType(passType: string): PassType {
 export const passController = {
   async getStudentPasses(studentId: string) {
     const [passes, cars] = await Promise.all([
-      api.passes.getByUser(studentId),
-      api.cars.getByUserId(studentId),
+      api.parking_passes.getByUser(studentId),
+      api.vehicles.getByUserId(studentId),
     ]);
-    const activePass = passes.find((pass) => pass.status === 'Approved & Active') ?? passes[0] ?? null;
+    const activePass = passes.find((pass) => pass.status === 'Approved & Active')
+      ?? passes.find((pass) => pass.status === 'Pending')
+      ?? null;
     return { passes, cars, activePass };
   },
 
-  async applyPass(studentId: string, plateNumber: string, passType: string): Promise<Pass[]> {
-    const car = await api.cars.getByPlate(plateNumber);
-    if (!car) throw new Error('Register this vehicle first.');
-    const balance = await parkingController.walletBalance(studentId);
-    if (balance < parkingController.fees.pass) {
-      throw new Error(`Not enough wallet balance. A pass costs RM ${parkingController.fees.pass.toFixed(2)}.`);
-    }
+  async applyPass(studentId: string, plateNumber: string, passType: string, semester?: { from: string; until: string }): Promise<ParkingPasses[]> {
+    const car = await api.vehicles.getByPlate(plateNumber);
+    if (!car || car.student_id !== studentId) throw new Error('Register this vehicle first.');
+    const type = toPassType(passType);
     const now = new Date();
-    const until = new Date(now);
-    until.setDate(until.getDate() + durationForType(passType));
-    const created = await api.passes.create({
+    let validFrom = now.toISOString();
+    let validUntil = new Date(now);
+    if (type === 'Semester') {
+      if (!semester?.from || !semester.until) throw new Error('Enter the semester start and end dates.');
+      semesterPassFee(semester.from, semester.until);
+      validFrom = new Date(`${semester.from}T00:00:00`).toISOString();
+      validUntil = new Date(`${semester.until}T00:00:00`);
+    } else {
+      validUntil.setDate(validUntil.getDate() + durationForType(type));
+    }
+    return api.parking_passes.create({
       student_id: studentId,
       vehicle_id: car.id,
-      pass_type: toPassType(passType),
-      status: 'Approved & Active',
-      valid_from: now.toISOString(),
-      valid_until: until.toISOString(),
+      pass_type: type,
+      status: 'Pending',
+      valid_from: validFrom,
+      valid_until: validUntil.toISOString(),
     });
-    try {
-      await parkingController.payForPass(studentId);
-    } catch (error) {
-      if (created[0]) await api.passes.remove(created[0].id);
-      throw error;
-    }
-    return created;
   },
 
   async uploadRoadTax(studentId: string, localUri: string, mimeType?: string) {
@@ -66,7 +66,7 @@ export const passController = {
   },
 
   async registerVehicle(studentId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl?: string) {
-    return api.cars.register({
+    return api.vehicles.register({
       student_id: studentId,
       plate_number: plateNumber.trim().toUpperCase(),
       car_model: carModel.trim(),
@@ -76,7 +76,7 @@ export const passController = {
   },
 
   async updateVehicle(carId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl?: string) {
-    return api.cars.update(carId, {
+    return api.vehicles.update(carId, {
       plate_number: plateNumber.trim().toUpperCase(),
       car_model: carModel.trim(),
       color: color.trim(),
@@ -85,15 +85,15 @@ export const passController = {
   },
 
   async deleteVehicle(carId: string) {
-    return api.cars.delete(carId);
+    return api.vehicles.delete(carId);
   },
 
   async cancelPass(passId: string) {
-    return api.passes.remove(passId);
+    return api.parking_passes.remove(passId);
   },
 
   remainingTime(endDate: string) {
-    const end = new Date(`${endDate}T23:59:59`);
+    const end = endDate.includes('T') ? new Date(endDate) : new Date(`${endDate}T23:59:59`);
     const diff = end.getTime() - Date.now();
     if (diff <= 0) {
       return 'Expired';

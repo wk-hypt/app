@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
-import { AuthUser, UserRole } from '../types/user';
+import { AuthUser, UserRole } from '../models/user';
 
 interface AuthContextValue {
   currentUser: AuthUser | null;

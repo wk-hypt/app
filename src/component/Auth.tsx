@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Image, KeyboardAvoidingView, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { AuthController } from '../controllers/AuthController'
 import { localStyles } from '../styles/AuthStyle'
-import { AuthUser, UserRole } from '../types/user'
+import { AuthUser, UserRole } from '../models/user'
 
 interface AuthProps {
   onLoginSuccess?: (user: AuthUser, role: UserRole) => void;
@@ -47,8 +47,8 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
 
   return (
     <View style={localStyles.screenContainer}>
-      <View style={[localStyles.glowCircle, { top: 60, left: 30, backgroundColor: '#3b82f6' }]} />
-      <View style={[localStyles.glowCircle, { bottom: 80, right: 30, backgroundColor: '#8b5cf6' }]} />
+      <View style={[localStyles.glowCircle, { top: 60, left: 30, backgroundColor: '#7EC8F5' }]} />
+      <View style={[localStyles.glowCircle, { bottom: 80, right: 30, backgroundColor: '#C4B5FD' }]} />
 
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -69,14 +69,14 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
               style={[localStyles.roleTab, role === 'student' && localStyles.activeRoleTab]}
               onPress={() => { setRole('student'); setIsSignUp(false); }}
             >
-              <Text style={[localStyles.roleText, role === 'student' && localStyles.activeRoleText]}>Student</Text>
+              <Text style={[localStyles.roleText, role === 'student' && localStyles.activeRoleText, role === 'student' && { color: '#1D74B8' }]}>Student</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
               style={[localStyles.roleTab, role === 'staff' && localStyles.activeRoleTab]}
               onPress={() => { setRole('staff'); setIsSignUp(false); }}
             >
-              <Text style={[localStyles.roleText, role === 'staff' && localStyles.activeRoleText]}>Staff</Text>
+              <Text style={[localStyles.roleText, role === 'staff' && localStyles.activeRoleText, role === 'staff' && { color: '#7C3AED' }]}>Staff</Text>
             </TouchableOpacity>
           </View>
 
@@ -133,7 +133,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
           </View>
 
           <TouchableOpacity
-            style={[localStyles.button, loading && localStyles.buttonDisabled]}
+            style={[localStyles.button, role === 'staff' && { backgroundColor: '#7C3AED', boxShadow: '0 6px 14px rgba(124, 58, 237, 0.28)' }, loading && localStyles.buttonDisabled]}
             onPress={onSubmit}
             disabled={loading}
           >

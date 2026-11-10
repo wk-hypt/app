@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../context/AuthContext';
 import { staffController, ZoneOccupancy } from '../../controllers/staffController';
 
 export default function StaffSlotScreen() {
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [zones, setZones] = useState<ZoneOccupancy[]>([]);
   const [loading, setLoading] = useState(true);
   const [newZoneName, setNewZoneName] = useState('');
   const [newZoneSlots, setNewZoneSlots] = useState('20');
-  const [edits, setEdits] = useState<Record<string, { name: string; slots: string }>>({});
+  const [edits, setEdits] = useState<Record<string, { name: string; slots: string; status: string }>>({});
 
   const load = useCallback(async () => {
     try {
@@ -26,7 +29,7 @@ export default function StaffSlotScreen() {
 
   const updateOccupancy = async (zone: ZoneOccupancy, delta: number) => {
     try {
-      await staffController.adjustOccupancy(zone, delta);
+      await staffController.adjustOccupancy(zone, delta, staffId);
       await load();
     } catch (error: any) {
       Alert.alert('Cannot update slot', error.message || 'Need real parking_slots rows for this zone.');
@@ -36,7 +39,7 @@ export default function StaffSlotScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#7C3AED" />
       </View>
     );
   }
@@ -59,7 +62,7 @@ export default function StaffSlotScreen() {
               latitude: 3.2144,
               longitude: 101.7288,
               description: 'Staff-created campus zone',
-            });
+            }, staffId);
             setNewZoneName('');
             load();
           } catch (error: any) {
@@ -82,11 +85,11 @@ export default function StaffSlotScreen() {
               <View style={styles.cardHeader}>
                 <View>
                   <View style={styles.codeRow}>
-                    <Text style={styles.zoneCode}>{zone.id.slice(0, 8)}</Text>
+                    <Text style={styles.zoneCode}>{zone.id}</Text>
                   </View>
                   <Text style={styles.zoneName}>{zone.name}</Text>
                   <Text style={styles.subLabel}>
-                    {zone.latitude ?? '-'}, {zone.longitude ?? '-'}
+                    {zone.latitude ?? '-'}, {zone.longitude ?? '-'} · {zone.status}
                   </Text>
                 </View>
                 <View
@@ -108,7 +111,11 @@ export default function StaffSlotScreen() {
                 onChangeText={(text) =>
                   setEdits((current) => ({
                     ...current,
-                    [zone.id]: { name: text, slots: current[zone.id]?.slots ?? String(zone.totalSlots) },
+                    [zone.id]: {
+                      name: text,
+                      slots: current[zone.id]?.slots ?? String(zone.totalSlots),
+                      status: current[zone.id]?.status ?? zone.status,
+                    },
                   }))
                 }
               />
@@ -120,7 +127,26 @@ export default function StaffSlotScreen() {
                 onChangeText={(text) =>
                   setEdits((current) => ({
                     ...current,
-                    [zone.id]: { name: current[zone.id]?.name ?? zone.name, slots: text },
+                    [zone.id]: {
+                      name: current[zone.id]?.name ?? zone.name,
+                      slots: text,
+                      status: current[zone.id]?.status ?? zone.status,
+                    },
+                  }))
+                }
+              />
+              <TextInput
+                defaultValue={zone.status}
+                placeholder="Status"
+                style={styles.input}
+                onChangeText={(text) =>
+                  setEdits((current) => ({
+                    ...current,
+                    [zone.id]: {
+                      name: current[zone.id]?.name ?? zone.name,
+                      slots: current[zone.id]?.slots ?? String(zone.totalSlots),
+                      status: text,
+                    },
                   }))
                 }
               />
@@ -132,7 +158,8 @@ export default function StaffSlotScreen() {
                     await staffController.updateZone(zone.id, {
                       zone_name: draft?.name ?? zone.name,
                       total_slots: Number(draft?.slots ?? zone.totalSlots),
-                    });
+                      status: draft?.status ?? zone.status,
+                    }, staffId);
                     load();
                     Alert.alert('Saved', 'Zone details updated.');
                   } catch (error: any) {
@@ -156,7 +183,7 @@ export default function StaffSlotScreen() {
                       styles.fill,
                       {
                         width: `${percent}%`,
-                        backgroundColor: percent > 90 ? '#DC2626' : percent > 75 ? '#F59E0B' : '#2563EB',
+                        backgroundColor: percent > 90 ? '#DC2626' : percent > 75 ? '#F59E0B' : '#7C3AED',
                       },
                     ]}
                   />
@@ -200,7 +227,7 @@ export default function StaffSlotScreen() {
                   Alert.alert('Delete zone', `Remove ${zone.name}?`, [
                     { text: 'Cancel', style: 'cancel' },
                     { text: 'Delete', style: 'destructive', onPress: async () => {
-                      await staffController.deleteZone(zone.id);
+                      await staffController.deleteZone(zone.id, staffId);
                       load();
                     } },
                   ]);
@@ -217,7 +244,7 @@ export default function StaffSlotScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
+  container: { flex: 1, backgroundColor: '#F7F5FB' },
   contentContainer: { padding: 20, paddingBottom: 100 },
   headerTitle: { fontSize: 24, fontWeight: '800', color: '#1E293B' },
   headerSubtitle: { fontSize: 14, color: '#64748B', marginTop: 2, marginBottom: 20 },
@@ -231,7 +258,7 @@ const styles = StyleSheet.create({
   },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  zoneCode: { fontSize: 12, fontWeight: '700', color: '#2563EB' },
+  zoneCode: { fontSize: 12, fontWeight: '700', color: '#7C3AED' },
   zoneName: { fontSize: 17, fontWeight: '700', color: '#1E293B', marginTop: 2 },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   statusBadgeText: { fontSize: 12, fontWeight: '700' },
@@ -261,7 +288,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   addBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#7C3AED',
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',

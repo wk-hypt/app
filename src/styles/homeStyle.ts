@@ -3,22 +3,22 @@ import { StyleSheet } from "react-native";
 export const styles = StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: '#F8F9FA',
+      backgroundColor: '#F4F9FD',
     },
     container: {
       flex: 1,
-      backgroundColor: '#F8F9FA',
+      backgroundColor: '#F4F9FD',
     },
     contentContainer: {
       paddingHorizontal: 20,
       paddingTop: 12,
-      paddingBottom: 40,
+      paddingBottom: 120,
     },
     loaderContainer: {
       flex: 1,
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: '#F8F9FA',
+      backgroundColor: '#F4F9FD',
     },
     loaderText: {
       marginTop: 12,
@@ -50,7 +50,7 @@ export const styles = StyleSheet.create({
     },
     programText: {
       fontSize: 12,
-      color: '#6244BB',
+      color: '#2E8AD4',
       fontWeight: '600',
       marginTop: 4,
     },
@@ -58,11 +58,11 @@ export const styles = StyleSheet.create({
       width: 48,
       height: 48,
       borderRadius: 24,
-      backgroundColor: '#6244BB',
+      backgroundColor: '#2E8AD4',
       justifyContent: 'center',
       alignItems: 'center',
       marginLeft: 12,
-      shadowColor: '#6244BB',
+      shadowColor: '#2E8AD4',
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.3,
       shadowRadius: 6,
@@ -93,7 +93,7 @@ export const styles = StyleSheet.create({
     bannerPlaceholder: {
       width: '100%',
       height: 100,
-      backgroundColor: '#F0EEF9',
+      backgroundColor: '#E7F4FC',
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -105,7 +105,7 @@ export const styles = StyleSheet.create({
     },
     tagBadge: {
       alignSelf: 'flex-start',
-      backgroundColor: '#F0EEF9',
+      backgroundColor: '#E7F4FC',
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 6,
@@ -114,7 +114,7 @@ export const styles = StyleSheet.create({
     tagBadgeText: {
       fontSize: 10,
       fontWeight: '700',
-      color: '#6244BB',
+      color: '#2E8AD4',
       letterSpacing: 0.5,
     },
     bannerTitle: {
@@ -143,7 +143,7 @@ export const styles = StyleSheet.create({
     },
     linkText: {
       fontSize: 13,
-      color: '#6244BB',
+      color: '#2E8AD4',
       fontWeight: '600',
     },
   
@@ -232,7 +232,7 @@ export const styles = StyleSheet.create({
       width: 42,
       height: 42,
       borderRadius: 12,
-      backgroundColor: '#F0EEF9',
+      backgroundColor: '#E7F4FC',
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: 12,
@@ -294,7 +294,7 @@ export const styles = StyleSheet.create({
       marginBottom: 14,
     },
     actionButton: {
-      backgroundColor: '#6244BB',
+      backgroundColor: '#2E8AD4',
       paddingHorizontal: 18,
       paddingVertical: 9,
       borderRadius: 8,

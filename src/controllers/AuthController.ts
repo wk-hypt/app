@@ -71,6 +71,11 @@ export const AuthController = {
       }
 
       const newStudent = await api.students.create(studentId.trim(), pass, email.trim())
+      try {
+        await api.wallets.create({ student_id: newStudent.student_id, balance: 0 })
+      } catch (walletError) {
+        console.log(walletError)
+      }
       Alert.alert('Success', 'Account created successfully! Please log in.', [
         { text: 'OK', onPress: () => onSuccess(newStudent) }
       ])

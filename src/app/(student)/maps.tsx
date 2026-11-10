@@ -7,9 +7,9 @@ import { WebView } from 'react-native-webview';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/MapController';
 import { parkingController } from '../../controllers/parkingController';
+import { CAMPUS_CENTER, CampusParkingLot, occupancyColor, occupancyLabel, occupancyLevel } from '../../models/parking_zones';
+import { Vehicles } from '../../models/vehicles';
 import { api } from '../../services/api';
-import { CAMPUS_CENTER, CampusParkingLot, occupancyColor, occupancyLabel, occupancyLevel } from '../../types/parking_zones';
-import { Vehicles } from '../../types/vehicles';
 
 export default function StudentMapScreen() {
   const { currentUser } = useAuth();
@@ -42,7 +42,7 @@ export default function StudentMapScreen() {
   const loadParking = useCallback(async (id: string) => {
     try {
       const [vehicleRows, walletBalance, open] = await Promise.all([
-        api.cars.getByUserId(id),
+        api.vehicles.getByUserId(id),
         parkingController.walletBalance(id),
         parkingController.openSession(id),
       ]);
@@ -168,7 +168,7 @@ export default function StudentMapScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#2E8AD4" />
       </View>
     );
   }
@@ -267,18 +267,10 @@ export default function StudentMapScreen() {
                   style={styles.secondaryButton}
                   disabled={busy}
                   onPress={async () => {
-                    try {
-                      setBusy(true);
-                      const next = await parkingController.topUp(studentId);
-                      setBalance(next);
-                    } catch (error: any) {
-                      Alert.alert('Top up failed', error.message || 'Please try again.');
-                    } finally {
-                      setBusy(false);
-                    }
+                    Alert.alert('Top up on Wallet', 'Choose an amount and enter a card number on the Wallet tab. The card is only a simulation.');
                   }}
                 >
-                  <Text style={styles.secondaryButtonText}>Add RM {parkingController.fees.topUp}</Text>
+                  <Text style={styles.secondaryButtonText}>Top up in Wallet</Text>
                 </TouchableOpacity>
                 {parkedZoneId ? (
                   <TouchableOpacity
@@ -333,7 +325,7 @@ export default function StudentMapScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
+  container: { flex: 1, backgroundColor: '#F4F9FD' },
   emptyBanner: {
     position: 'absolute',
     top: 110,
@@ -370,16 +362,16 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   lotChipActive: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
+    backgroundColor: '#2E8AD4',
+    borderColor: '#2E8AD4',
   },
-  lotChipArea: { fontSize: 11, fontWeight: '700', color: '#2563EB', marginBottom: 2 },
+  lotChipArea: { fontSize: 11, fontWeight: '700', color: '#2E8AD4', marginBottom: 2 },
   lotChipAreaActive: { color: '#BFDBFE' },
   lotChipName: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
   lotChipNameActive: { color: '#FFFFFF' },
   cardOverlay: {
     position: 'absolute',
-    bottom: 90,
+    bottom: 112,
     left: 20,
     right: 20,
     borderRadius: 20,
@@ -390,13 +382,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     gap: 12,
   },
-  zoneArea: { fontSize: 12, fontWeight: '700', color: '#2563EB', marginBottom: 2 },
+  zoneArea: { fontSize: 12, fontWeight: '700', color: '#2E8AD4', marginBottom: 2 },
   zoneTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 4 },
   zoneDescription: { fontSize: 13, color: '#475569', lineHeight: 18, marginBottom: 8 },
   zoneSub: { fontSize: 13, color: '#64748B' },
   navButton: {
     flexDirection: 'row',
-    backgroundColor: '#2563EB',
+    backgroundColor: '#2E8AD4',
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
@@ -423,7 +415,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     marginRight: 8,
   },
-  plateChipActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  plateChipActive: { backgroundColor: '#2E8AD4', borderColor: '#2E8AD4' },
   plateChipText: { color: '#1E293B', fontWeight: '700', fontSize: 12 },
   plateChipTextActive: { color: '#FFFFFF' },
 });

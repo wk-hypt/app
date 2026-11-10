@@ -1,55 +1,42 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../services/api';
+import { AccountController } from '../../controllers/AccountController';
 
 export default function StudentAccountScreen() {
   const { currentUser, currentUserRole, signOut, updateCurrentUser } = useAuth();
   const student = currentUser?.user_type === 'student' ? currentUser : null;
   const [fullName, setFullName] = useState(student?.full_name || '');
-  const [program, setProgram] = useState(student?.program || '');
+  const [program, setProgram] = useState(student?.programme || '');
   const [email, setEmail] = useState(student?.email || '');
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out of your account?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
-    ]);
+    AccountController.confirmSignOut(signOut);
   };
 
   const handleSave = async () => {
     if (!student?.student_id) return;
-    try {
-      setSaving(true);
-      const updates: Record<string, string> = {
-        full_name: fullName.trim(),
-        program: program.trim(),
-        email: email.trim(),
-      };
-      if (password.trim()) {
-        updates.password = password.trim();
-      }
-      const rows = await api.students.update(student.student_id, updates);
-      const updated = rows[0];
-      if (updated) {
-        updateCurrentUser({ ...student, ...updated, user_type: 'student' });
-      }
+    setSaving(true);
+    const updated = await AccountController.updateUserData(student.student_id, {
+      full_name: fullName.trim(),
+      programme: program.trim(),
+      email: email.trim(),
+      ...(password.trim() ? { password: password.trim() } : {}),
+    });
+    setSaving(false);
+    if (updated) {
+      updateCurrentUser(updated);
       setPassword('');
-      Alert.alert('Saved', 'Your student profile was updated.');
-    } catch (error: any) {
-      Alert.alert('Update failed', error.message || 'Please try again.');
-    } finally {
-      setSaving(false);
     }
   };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
-      <LinearGradient colors={['#2563EB', '#1D4ED8']} style={styles.heroCard}>
+      <LinearGradient colors={['#3B9FE0', '#1D74B8']} style={styles.heroCard}>
         <View style={styles.heroTopRow}>
           <View style={styles.roleBadge}>
             <Ionicons name="school" size={14} color="#FFFFFF" />
@@ -92,8 +79,8 @@ export default function StudentAccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
-  contentContainer: { padding: 20, paddingBottom: 100 },
+  container: { flex: 1, backgroundColor: '#F4F9FD' },
+  contentContainer: { padding: 20, paddingBottom: 120 },
   heroCard: {
     borderRadius: 24,
     padding: 24,
@@ -116,7 +103,7 @@ const styles = StyleSheet.create({
   },
   roleBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   heroTitle: { fontSize: 26, fontWeight: '800', color: '#FFFFFF', marginBottom: 4 },
-  heroSubtitle: { fontSize: 14, color: '#93C5FD' },
+  heroSubtitle: { fontSize: 14, color: '#E8F6FF' },
   sectionContainer: { marginBottom: 24 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 12 },
   infoCard: {
@@ -140,7 +127,7 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 8 },
   saveButton: {
     marginTop: 12,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#2E8AD4',
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: 'center',

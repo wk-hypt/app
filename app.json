@@ -38,6 +38,12 @@
           "imageWidth": 200
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow the camera to scan a parking penalty QR."
+        }
+      ],
       "expo-font",
       "expo-image",
       "expo-status-bar",

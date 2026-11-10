@@ -52,7 +52,7 @@ export default function StudentHomeScreen() {
   if (loading && !refreshing) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#6244BB" />
+        <ActivityIndicator size="large" color="#2E8AD4" />
         <Text style={styles.loaderText}>Loading Parking Portal...</Text>
       </View>
     );
@@ -71,8 +71,8 @@ export default function StudentHomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#6244BB"
-            colors={['#6244BB']}
+            tintColor="#2E8AD4"
+            colors={['#2E8AD4']}
           />
         }
       >
@@ -80,8 +80,8 @@ export default function StudentHomeScreen() {
           <View style={styles.headerLeft}>
             <Text style={styles.welcomeSubtitle}>Welcome Back,</Text>
             <Text style={styles.welcomeTitle}>{student?.full_name || 'Student'}</Text>
-            {student?.program ? (
-              <Text style={styles.programText}>{student.program}</Text>
+            {student?.programme ? (
+              <Text style={styles.programText}>{student.programme}</Text>
             ) : null}
           </View>
           <TouchableOpacity
@@ -96,27 +96,21 @@ export default function StudentHomeScreen() {
         </View>
 
         {announcements && announcements.length > 0 && (
-          <View style={styles.bannerCard}>
-            {announcements[0].image_url ? (
-              <Image
-                source={{ uri: announcements[0].image_url }}
-                style={styles.bannerImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={styles.bannerPlaceholder}>
-                <Text style={styles.bannerPlaceholderIcon}>📢</Text>
-              </View>
-            )}
-            <View style={styles.bannerContent}>
-              <View style={styles.tagBadge}>
-                <Text style={styles.tagBadgeText}>ANNOUNCEMENT</Text>
-              </View>
-              <Text style={styles.bannerTitle}>{announcements[0].title}</Text>
-              <Text style={styles.bannerMessage} numberOfLines={2}>
-                {announcements[0].message}
-              </Text>
+          <View>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Notices</Text>
             </View>
+            {announcements.map((notice) => (
+              <View key={notice.id} style={styles.bannerCard}>
+                <View style={styles.bannerPlaceholder}>
+                  <Text style={styles.bannerPlaceholderIcon}>📢</Text>
+                </View>
+                <View style={styles.bannerContent}>
+                  <Text style={styles.bannerTitle}>{notice.title}</Text>
+                  <Text style={styles.bannerMessage}>{notice.body}</Text>
+                </View>
+              </View>
+            ))}
           </View>
         )}
 
@@ -131,7 +125,7 @@ export default function StudentHomeScreen() {
           <View
             style={[
               styles.passCard,
-              activePass.status === 'Active'
+              activePass.status === 'Approved & Active'
                 ? styles.passActiveBorder
                 : styles.passPendingBorder,
             ]}
@@ -140,7 +134,7 @@ export default function StudentHomeScreen() {
               <View>
                 <Text style={styles.passType}>{activePass.pass_type}</Text>
                 <Text style={styles.passPlate}>
-                  Vehicle Plate: <Text style={styles.boldText}>{activePass.plate_number}</Text>
+                  Vehicle Plate: <Text style={styles.boldText}>{cars?.find((car) => car.id === activePass.vehicle_id)?.plate_number || '—'}</Text>
                 </Text>
               </View>
               <View
@@ -148,7 +142,7 @@ export default function StudentHomeScreen() {
                   styles.statusBadge,
                   {
                     backgroundColor:
-                      activePass.status === 'Active' ? '#E8F5E9' : '#FFF3E0',
+                      activePass.status === 'Approved & Active' ? '#E8F5E9' : '#FFF3E0',
                   },
                 ]}
               >
@@ -157,7 +151,7 @@ export default function StudentHomeScreen() {
                     styles.statusText,
                     {
                       color:
-                        activePass.status === 'Active' ? '#2E7D32' : '#E65100',
+                        activePass.status === 'Approved & Active' ? '#2E7D32' : '#E65100',
                     },
                   ]}
                 >
@@ -171,7 +165,7 @@ export default function StudentHomeScreen() {
             <View style={styles.passFooter}>
               <Text style={styles.passDateLabel}>Valid Period:</Text>
               <Text style={styles.passDateValue}>
-                {activePass.start_date} ~ {activePass.end_date}
+                {activePass.valid_from?.slice(0, 10)} ~ {activePass.valid_until?.slice(0, 10)}
               </Text>
             </View>
           </View>

@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../context/AuthContext';
 import { PendingPassView, staffController } from '../../controllers/staffController';
 
 export default function StaffApprovalsScreen() {
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [requests, setRequests] = useState<PendingPassView[]>([]);
   const [loading, setLoading] = useState(true);
   const [plateQuery, setPlateQuery] = useState('');
@@ -36,7 +39,8 @@ export default function StaffApprovalsScreen() {
             try {
               await staffController.decidePass(
                 item.pass.id,
-                action === 'Approve' ? 'Active' : 'Rejected',
+                action === 'Approve' ? 'Approved & Active' : 'Rejected',
+                staffId,
                 action === 'Reject' ? feedback || 'Application declined.' : undefined,
               );
               setFeedback('');
@@ -54,7 +58,7 @@ export default function StaffApprovalsScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#7C3AED" />
       </View>
     );
   }
@@ -85,7 +89,7 @@ export default function StaffApprovalsScreen() {
       </TouchableOpacity>
       {lookup.map((item) => (
         <Text key={`look-${item.pass.id}`} style={{ color: '#334155', marginBottom: 8 }}>
-          {item.studentName} • {item.pass.plate_number} • {item.pass.status}
+          {item.studentName} • {item.plateNumber} • {item.pass.status}
         </Text>
       ))}
       <TextInput
@@ -115,7 +119,7 @@ export default function StaffApprovalsScreen() {
 
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Plate Number:</Text>
-              <Text style={styles.infoValue}>{item.pass.plate_number}</Text>
+              <Text style={styles.infoValue}>{item.plateNumber}</Text>
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Pass Type:</Text>
@@ -123,7 +127,7 @@ export default function StaffApprovalsScreen() {
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Valid Period:</Text>
-              <Text style={styles.infoValue}>{item.pass.start_date} – {item.pass.end_date}</Text>
+              <Text style={styles.infoValue}>{item.pass.valid_from?.slice(0, 10)} – {item.pass.valid_until?.slice(0, 10)}</Text>
             </View>
             {item.roadTaxUrl ? (
               <Image source={{ uri: item.roadTaxUrl }} style={{ width: '100%', height: 140, borderRadius: 10, marginTop: 8 }} />
@@ -168,7 +172,7 @@ export default function StaffApprovalsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
+  container: { flex: 1, backgroundColor: '#F7F5FB' },
   contentContainer: { padding: 20, paddingBottom: 100 },
   headerTitle: { fontSize: 24, fontWeight: '800', color: '#1E293B' },
   headerSubtitle: { fontSize: 14, color: '#64748B', marginTop: 2, marginBottom: 20 },
@@ -187,7 +191,7 @@ const styles = StyleSheet.create({
   btn: { flex: 1, paddingVertical: 10, borderRadius: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
   rejectBtn: { backgroundColor: '#FEE2E2' },
   rejectText: { color: '#DC2626', fontWeight: '700', fontSize: 13 },
-  approveBtn: { backgroundColor: '#2563EB' },
+  approveBtn: { backgroundColor: '#7C3AED' },
   approveText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   search: {
     backgroundColor: '#FFFFFF',
@@ -199,7 +203,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   searchBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#7C3AED',
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',

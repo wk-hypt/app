@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import { Redirect, Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
+import { staffTheme } from '../../theme/palette';
 
 export const unstable_settings = {
   anchor: 'dashboard',
@@ -21,21 +20,18 @@ export default function StaffLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle:{
+        tabBarStyle: {
             position: 'absolute',
-            borderTopWidth: 1,
-            borderTopColor: 'rgba(255, 255, 255, 0.8)',
-            elevation: 0,
-            backgroundColor: 'transparent',
-            height: insets.bottom + 60,
-            paddingBottom: insets.bottom > 0 ? insets.bottom : 10,
+            borderTopWidth: 0,
+            backgroundColor: staffTheme.surface,
+            height: insets.bottom + 64,
+            paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
             paddingTop: 8,
-        },  
-        tabBarBackground: () => (
-          <BlurView intensity={50} tint="light" style={StyleSheet.absoluteFill} />
-        ),
-        tabBarActiveTintColor: '#2563EB',
-        tabBarInactiveTintColor: '#64748B',
+            boxShadow: '0 -4px 16px rgba(124, 58, 237, 0.12)',
+        },
+        tabBarActiveTintColor: staffTheme.accent,
+        tabBarInactiveTintColor: staffTheme.tabInactive,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
       <Tabs.Screen

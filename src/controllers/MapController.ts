@@ -1,5 +1,5 @@
+import { CampusParkingLot, occupancyLevel, ParkingZone } from '../models/parking_zones';
 import { api } from '../services/api';
-import { CampusParkingLot, occupancyLevel, ParkingZone } from '../types/parking_zones';
 
 function toLot(zone: ParkingZone): CampusParkingLot {
   const total = Number(zone.total_slots) || 0;
@@ -19,7 +19,7 @@ export const MapController = {
   occupancyLevel,
 
   async loadAllZonesWithAvailability(): Promise<CampusParkingLot[]> {
-    const zones = await api.parkingZones.getAll();
+    const zones = await api.parking_zones.getAll();
     return zones.filter((zone) => zone.latitude != null && zone.longitude != null).map(toLot);
   },
 };

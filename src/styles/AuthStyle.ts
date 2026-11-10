@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 export const localStyles = StyleSheet.create({
     screenContainer: { 
         flex: 1, 
-        backgroundColor: '#FFF', 
+        backgroundColor: '#F4F9FD', 
         justifyContent: 'center', 
         position: 'relative', 
         overflow: 'hidden' 
@@ -91,9 +91,9 @@ export const localStyles = StyleSheet.create({
     passwordContainer: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, backgroundColor: 'rgba(255, 255, 255, 0.85)', width: '100%' },
     passwordInput: { flex: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: '#1E293B' },
     eyeIconContainer: { paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
-    button: { backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginTop: 10, width: '100%', shadowColor: '#2563EB', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+    button: { backgroundColor: '#2E8AD4', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 10, width: '100%', boxShadow: '0 6px 14px rgba(46, 138, 212, 0.28)' },
     buttonDisabled: { opacity: 0.7 },
     buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
     switchModeContainer: { marginTop: 18, alignItems: 'center', width: '100%' },
-    switchModeText: { color: '#2563EB', fontSize: 14, fontWeight: '500' },
+    switchModeText: { color: '#2E8AD4', fontSize: 14, fontWeight: '600' },
   })

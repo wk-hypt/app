@@ -4,9 +4,9 @@ import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInpu
 import { useAuth } from '../../context/AuthContext';
 import { parkingController } from '../../controllers/parkingController';
 import { staffController } from '../../controllers/staffController';
-import { Penalties } from '../../types/penalties';
-import { Notification } from '../../types/notifications';
-import { Pass } from '../../types/parking_passes';
+import { BroadcastAlert } from '../../models/broadcast_alerts';
+import { ParkingPasses } from '../../models/parking_passes';
+import { Penalties } from '../../models/penalties';
 
 export default function StaffDashboardScreen() {
   const { currentUser } = useAuth();
@@ -19,8 +19,8 @@ export default function StaffDashboardScreen() {
     occupancyRate: 0,
     activePasses: 0,
   });
-  const [recentPasses, setRecentPasses] = useState<Pass[]>([]);
-  const [notices, setNotices] = useState<Notification[]>([]);
+  const [recentPasses, setRecentPasses] = useState<ParkingPasses[]>([]);
+  const [notices, setNotices] = useState<BroadcastAlert[]>([]);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -60,10 +60,13 @@ export default function StaffDashboardScreen() {
         text: 'Confirm',
         onPress: async () => {
           try {
+            if (!staffId) return;
             await staffController.broadcast(
+              staffId,
               'Parking congestion alert',
               `Campus occupancy is currently ${occupancyRate}%. Please use alternative zones if possible.`,
             );
+            load();
             Alert.alert('Sent', 'The alert is now visible on the student home page.');
           } catch (error: any) {
             Alert.alert('Broadcast failed', error.message || 'Please try again.');
@@ -76,7 +79,7 @@ export default function StaffDashboardScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#7C3AED" />
       </View>
     );
   }
@@ -99,9 +102,9 @@ export default function StaffDashboardScreen() {
 
       {/* Core Metrics Grid */}
       <View style={styles.metricsGrid}>
-        <View style={[styles.metricCard, { borderLeftColor: '#2563EB' }]}>
+        <View style={[styles.metricCard, { borderLeftColor: '#7C3AED' }]}>
           <Text style={styles.metricLabel}>Real-Time Occupancy</Text>
-          <Text style={[styles.metricValue, { color: '#2563EB' }]}>{occupancyRate}%</Text>
+          <Text style={[styles.metricValue, { color: '#7C3AED' }]}>{occupancyRate}%</Text>
           <Text style={styles.metricSub}>{stats.occupiedSlots} / {stats.totalCapacity} Slots</Text>
         </View>
 
@@ -119,7 +122,7 @@ export default function StaffDashboardScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>Unregistered parking</Text>
-      <Text style={styles.headerSubtitle}>Students who park without registering pay RM {parkingController.fees.penalty.toFixed(2)} at the DSA counter. Show this QR. Wallet is not used.</Text>
+      <Text style={styles.headerSubtitle}>Students who park without registering pay RM {parkingController.fees.penalty.toFixed(2)} from their wallet after scanning this QR.</Text>
       <TextInput
         placeholder="Vehicle plate"
         value={penaltyPlate}
@@ -149,22 +152,7 @@ export default function StaffDashboardScreen() {
             style={{ width: 180, height: 180, marginBottom: 8 }}
           />
           <Text style={styles.metricSub}>{penalty.plate_number} · RM {Number(penalty.amount).toFixed(2)} · {penalty.status}</Text>
-          {penalty.status === 'unpaid' && (
-            <TouchableOpacity
-              style={[styles.actionBtn, { marginTop: 10 }]}
-              onPress={async () => {
-                try {
-                  const paid = await parkingController.markPenaltyPaid(penalty.id);
-                  setPenalty(paid ?? { ...penalty, status: 'paid' });
-                  Alert.alert('Paid', 'Counter payment recorded.');
-                } catch (error: any) {
-                  Alert.alert('Could not mark paid', error.message || 'Please try again.');
-                }
-              }}
-            >
-              <Text style={styles.actionBtnText}>Mark paid at counter</Text>
-            </TouchableOpacity>
-          )}
+          <Text style={styles.metricSub}>{penalty.qr_code_hash}</Text>
         </View>
       )}
 
@@ -189,7 +177,7 @@ export default function StaffDashboardScreen() {
                 style: 'destructive',
                 onPress: async () => {
                   try {
-                    await staffController.deactivateStudent(studentToRemove);
+                    await staffController.deactivateStudent(studentToRemove, staffId);
                     setStudentToRemove('');
                     Alert.alert('Removed', 'The student account has been deleted.');
                   } catch (error: any) {
@@ -208,7 +196,7 @@ export default function StaffDashboardScreen() {
       <Text style={styles.sectionTitle}>Quick Operations</Text>
       <View style={styles.quickActionRow}>
         <TouchableOpacity style={styles.actionBtn} onPress={handleBroadcastAlert}>
-          <Ionicons name="megaphone" size={22} color="#2563EB" />
+          <Ionicons name="megaphone" size={22} color="#7C3AED" />
           <Text style={styles.actionBtnText}>Campus Broadcast</Text>
         </TouchableOpacity>
 
@@ -238,10 +226,11 @@ export default function StaffDashboardScreen() {
           }
           try {
             if (editingId) {
-              await staffController.updateBroadcast(editingId, title.trim(), message.trim(), true);
+              await staffController.updateBroadcast(editingId, title.trim(), message.trim(), staffId);
               setEditingId(null);
             } else {
-              await staffController.broadcast(title.trim(), message.trim());
+              if (!staffId) return;
+              await staffController.broadcast(staffId, title.trim(), message.trim());
             }
             setTitle('');
             setMessage('');
@@ -265,11 +254,11 @@ export default function StaffDashboardScreen() {
                 setMessage(notice.message);
               }}
             >
-              <Text style={{ color: '#2563EB', fontWeight: '700' }}>Edit</Text>
+              <Text style={{ color: '#7C3AED', fontWeight: '700' }}>Edit</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={async () => {
-                await staffController.deleteBroadcast(notice.id);
+                await staffController.deleteBroadcast(notice.id, staffId);
                 load();
               }}
             >
@@ -288,12 +277,12 @@ export default function StaffDashboardScreen() {
             <View key={pass.id}>
               <View style={styles.logItem}>
                 <Ionicons
-                  name={pass.status === 'Active' ? 'checkmark-circle' : 'alert-circle'}
+                  name={pass.status === 'Approved & Active' ? 'checkmark-circle' : 'alert-circle'}
                   size={16}
-                  color={pass.status === 'Active' ? '#10B981' : '#F59E0B'}
+                  color={pass.status === 'Approved & Active' ? '#10B981' : '#F59E0B'}
                 />
                 <Text style={styles.logText}>
-                  {pass.plate_number} • {pass.pass_type} • {pass.status}
+                  {pass.id} • {pass.pass_type} • {pass.status}
                 </Text>
               </View>
               {index < recentPasses.length - 1 ? <View style={styles.logDivider} /> : null}
@@ -306,7 +295,7 @@ export default function StaffDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
+  container: { flex: 1, backgroundColor: '#F7F5FB' },
   contentContainer: { padding: 20, paddingBottom: 100 },
   header: { marginBottom: 20 },
   headerTitle: { fontSize: 24, fontWeight: '800', color: '#1E293B' },

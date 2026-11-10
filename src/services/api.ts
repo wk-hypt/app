@@ -1,35 +1,41 @@
 import { supabase } from '../../lib/supabase'
-import { AuditLog } from '../types/audit_logs'
-import { BroadcastAlert } from '../types/broadcast_alerts'
-import { Notification, RecipientType } from '../types/notifications'
-import { ParkingLog } from '../types/parking_logs'
-import { Pass, PassStatus } from '../types/parking_passes'
-import { ParkingZone } from '../types/parking_zones'
-import { Penalties, PenaltyStatus } from '../types/penalties'
-import { Transaction, TransactionStatus, TransactionType } from '../types/transactions'
-import { Staff, Student } from '../types/user'
-import { Vehicles } from '../types/vehicles'
-import { Wallet } from '../types/wallets'
+import { approvalsRequests } from '../dto/requests/approvalsRequests'
+import { dashboardBroadcastRequests, dashboardNoticeRequests, dashboardPenaltyRequests } from '../dto/requests/dashboardRequests'
+import { homeRequests } from '../dto/requests/homeRequests'
+import { mapsRequests } from '../dto/requests/mapsRequests'
+import { passRequests } from '../dto/requests/passRequests'
+import { slotRequests } from '../dto/requests/slotRequests'
+import { staffAccRequests } from '../dto/requests/staffAccRequests'
+import { studAccRequests } from '../dto/requests/studAccRequests'
+import { walletRequests, walletTransactionRequests } from '../dto/requests/walletRequests'
+import { approvalsResponce } from '../dto/responce/approvalsResponce'
+import { dashboardBroadcastResponce, dashboardNoticeResponce, dashboardResponce } from '../dto/responce/dashboardResponce'
+import { homeResponce } from '../dto/responce/homeResponce'
+import { mapsResponce } from '../dto/responce/mapsResponce'
+import { passResponce } from '../dto/responce/passResponce'
+import { slotResponce } from '../dto/responce/slotResponce'
+import { staffAccResponce } from '../dto/responce/staffAccResponce'
+import { walletResponce, walletTransactionResponce } from '../dto/responce/walletResponce'
+import { AuditLog } from '../models/audit_logs'
+import { BroadcastAlert } from '../models/broadcast_alerts'
+import { Notification } from '../models/notifications'
+import { ParkingLog } from '../models/parking_logs'
+import { ParkingPasses, PassStatus } from '../models/parking_passes'
+import { ParkingZone } from '../models/parking_zones'
+import { Penalties, PenaltyStatus } from '../models/penalties'
+import { Transaction, TransactionStatus, TransactionType } from '../models/transactions'
+import { Staff, Student } from '../models/user'
+import { Vehicles } from '../models/vehicles'
+import { Wallet } from '../models/wallets'
 
-const zoneColumns = 'id:zone_id,zone_name,total_slots:total_capacity,occupied_slots,latitude,longitude,updated_at'
+const zoneColumns = 'id:zone_id,zone_name,total_slots:total_capacity,occupied_slots,latitude,longitude,status,updated_at'
 
-function newId() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const random = Math.floor(Math.random() * 16)
-    const value = char === 'x' ? random : (random & 0x3) | 0x8
-    return value.toString(16)
-  })
-}
-
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-async function accountUuid(table: 'students' | 'staff', code: string) {
-  if (uuidPattern.test(code)) return code
+async function accountId(table: 'students' | 'staff', code: string) {
   const column = table === 'students' ? 'student_id' : 'staff_id'
-  const { data, error } = await supabase.from(table).select('id').eq(column, code).maybeSingle()
+  const { data, error } = await supabase.from(table).select(column).eq(column, code).maybeSingle()
   if (error) throw error
-  if (!data?.id) throw new Error('Account not found.')
-  return data.id as string
+  if (!data) throw new Error('Account not found.')
+  return code
 }
 
 export const api = {
@@ -49,12 +55,12 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(id: string, password: string, email: string, programme?: string): Promise<Student> {
-      const { data, error } = await supabase.from('students').insert([{ id: newId(), student_id: id, password, email, full_name: email }]).select().single()
+    async create(id: string, password: string, email: string): Promise<Student> {
+      const { data, error } = await supabase.from('students').insert([{ student_id: id, password, email, full_name: email }]).select().single()
       if (error) throw error
       return data
     },
-    async update(id: string, updates: Partial<Student>): Promise<Student[]> {
+    async update(id: string, updates: studAccRequests): Promise<Student[]> {
       const { data, error } = await supabase.from('students').update(updates).eq('student_id', id).select()
       if (error) throw error
       return data
@@ -82,12 +88,12 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(staff: Omit<Staff, 'user_type' | 'created_at' | 'id'> & { id?: string }): Promise<Staff> {
-      const { data, error } = await supabase.from('staff').insert([{ ...staff, id: staff.id ?? newId() }]).select().single()
+    async create(staff: Omit<Staff, 'user_type' | 'created_at'>): Promise<Staff> {
+      const { data, error } = await supabase.from('staff').insert([staff]).select().single()
       if (error) throw error
       return data
     },
-    async update(staffId: string, updates: Partial<Staff>): Promise<Staff[]> {
+    async update(staffId: string, updates: staffAccRequests): Promise<staffAccResponce[]> {
       const { data, error } = await supabase.from('staff').update(updates).eq('staff_id', staffId).select()
       if (error) throw error
       return data
@@ -99,7 +105,7 @@ export const api = {
     },
   },
 
-  cars: {
+  vehicles: {
     async getAll(): Promise<Vehicles[]> {
       const { data, error } = await supabase.from('vehicles').select('*')
       if (error) throw error
@@ -111,7 +117,7 @@ export const api = {
       return data
     },
     async getByUserId(userId: string): Promise<Vehicles[]> {
-      const ownerId = await accountUuid('students', userId)
+      const ownerId = await accountId('students', userId)
       const { data, error } = await supabase.from('vehicles').select('*').eq('student_id', ownerId)
       if (error) throw error
       return data
@@ -122,7 +128,7 @@ export const api = {
       return data
     },
     async register(carData: { student_id: string; plate_number: string; car_model: string; color?: string; road_tax_url?: string }): Promise<Vehicles[]> {
-      const ownerId = await accountUuid('students', carData.student_id)
+      const ownerId = await accountId('students', carData.student_id)
       const { data, error } = await supabase.from('vehicles').insert([{
         student_id: ownerId,
         plate_number: carData.plate_number.trim().toUpperCase(),
@@ -133,7 +139,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(carId: string, updates: Partial<Vehicles>): Promise<Vehicles[]> {
+    async update(carId: string, updates: homeRequests): Promise<homeResponce[]> {
       const { data, error } = await supabase.from('vehicles').update(updates).eq('id', carId).select()
       if (error) throw error
       return data
@@ -145,7 +151,7 @@ export const api = {
     },
   },
 
-  parkingZones: {
+  parking_zones: {
     async getAll(): Promise<ParkingZone[]> {
       const { data, error } = await supabase.from('parking_zones').select(zoneColumns)
       if (error) throw error
@@ -156,24 +162,26 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(zone: Omit<ParkingZone, 'id' | 'updated_at'> & { occupied_slots?: number }): Promise<ParkingZone> {
+    async create(zone: Omit<ParkingZone, 'id' | 'updated_at' | 'status' | 'occupied_slots'> & { occupied_slots?: number; status?: string }): Promise<ParkingZone> {
       const { data, error } = await supabase.from('parking_zones').insert([{
         zone_name: zone.zone_name,
         total_capacity: zone.total_slots,
         occupied_slots: zone.occupied_slots ?? 0,
         latitude: zone.latitude,
         longitude: zone.longitude,
+        ...(zone.status ? { status: zone.status } : {}),
       }]).select(zoneColumns).single()
       if (error) throw error
       return data
     },
-    async update(zoneId: string, updates: Partial<ParkingZone>): Promise<ParkingZone[]> {
-      const row: { zone_name?: string; total_capacity?: number; occupied_slots?: number; latitude?: number; longitude?: number } = {}
+    async update(zoneId: string, updates: slotRequests): Promise<slotResponce[]> {
+      const row: { zone_name?: string; total_capacity?: number; occupied_slots?: number; latitude?: number; longitude?: number; status?: string } = {}
       if (updates.zone_name !== undefined) row.zone_name = updates.zone_name
       if (updates.total_slots !== undefined) row.total_capacity = updates.total_slots
       if (updates.occupied_slots !== undefined) row.occupied_slots = updates.occupied_slots
       if (updates.latitude !== undefined) row.latitude = updates.latitude
       if (updates.longitude !== undefined) row.longitude = updates.longitude
+      if (updates.status !== undefined) row.status = updates.status
       const { data, error } = await supabase.from('parking_zones').update(row).eq('zone_id', zoneId).select(zoneColumns)
       if (error) throw error
       return data
@@ -185,50 +193,50 @@ export const api = {
     },
   },
 
-  passes: {
-    async getById(passId: string): Promise<Pass> {
+  parking_passes: {
+    async getById(passId: string): Promise<ParkingPasses> {
       const { data, error } = await supabase.from('parking_passes').select('*').eq('id', passId).single()
       if (error) throw error
       return data
     },
-    async getByUser(studentId: string): Promise<Pass[]> {
-      const ownerId = await accountUuid('students', studentId)
+    async getByUser(studentId: string): Promise<ParkingPasses[]> {
+      const ownerId = await accountId('students', studentId)
       const { data, error } = await supabase.from('parking_passes').select('*').eq('student_id', ownerId).order('created_at', { ascending: false })
       if (error) throw error
       return data
     },
-    async getByVehicle(vehicleId: string): Promise<Pass[]> {
+    async getByVehicle(vehicleId: string): Promise<ParkingPasses[]> {
       const { data, error } = await supabase.from('parking_passes').select('*').eq('vehicle_id', vehicleId).order('created_at', { ascending: false })
       if (error) throw error
       return data
     },
-    async getByStatus(status: PassStatus): Promise<Pass[]> {
+    async getByStatus(status: PassStatus): Promise<ParkingPasses[]> {
       const { data, error } = await supabase.from('parking_passes').select('*').eq('status', status).order('created_at', { ascending: false })
       if (error) throw error
       return data
     },
-    async getRecent(limit = 5): Promise<Pass[]> {
+    async getRecent(limit = 5): Promise<ParkingPasses[]> {
       const { data, error } = await supabase.from('parking_passes').select('*').order('created_at', { ascending: false }).limit(limit)
       if (error) throw error
       return data
     },
-    async getByPlate(plateNumber: string): Promise<Pass[]> {
-      const car = await api.cars.getByPlate(plateNumber)
+    async getByPlate(plateNumber: string): Promise<ParkingPasses[]> {
+      const car = await api.vehicles.getByPlate(plateNumber)
       if (!car) return []
       return this.getByVehicle(car.id)
     },
-    async create(pass: Omit<Pass, 'id' | 'created_at'>): Promise<Pass[]> {
-      const ownerId = await accountUuid('students', pass.student_id)
+    async create(pass: passRequests): Promise<passResponce[]> {
+      const ownerId = await accountId('students', pass.student_id)
       const { data, error } = await supabase.from('parking_passes').insert([{ ...pass, student_id: ownerId }]).select()
       if (error) throw error
       return data
     },
-    async update(passId: string, updates: Partial<Pass>): Promise<Pass[]> {
+    async update(passId: string, updates: approvalsRequests): Promise<approvalsResponce[]> {
       const { data, error } = await supabase.from('parking_passes').update(updates).eq('id', passId).select()
       if (error) throw error
       return data
     },
-    async updateStatus(passId: string, status: PassStatus): Promise<Pass[]> {
+    async updateStatus(passId: string, status: PassStatus): Promise<approvalsResponce[]> {
       return this.update(passId, { status })
     },
     async remove(passId: string): Promise<boolean> {
@@ -238,15 +246,15 @@ export const api = {
     },
   },
 
-  parkingLogs: {
+  parking_logs: {
     async getByStudent(studentId: string): Promise<ParkingLog[]> {
-      const ownerId = await accountUuid('students', studentId)
+      const ownerId = await accountId('students', studentId)
       const { data, error } = await supabase.from('parking_logs').select('*').eq('student_id', ownerId).order('parked_at', { ascending: false })
       if (error) throw error
       return data
     },
     async getOpenByStudent(studentId: string): Promise<ParkingLog | null> {
-      const ownerId = await accountUuid('students', studentId)
+      const ownerId = await accountId('students', studentId)
       const { data, error } = await supabase.from('parking_logs').select('*').eq('student_id', ownerId).eq('status', 'parked').maybeSingle()
       if (error) throw error
       return data
@@ -256,8 +264,8 @@ export const api = {
       if (error) throw error
       return data
     },
-    async register(log: { student_id: string; vehicle_id: string; zone_id: string }): Promise<ParkingLog> {
-      const ownerId = await accountUuid('students', log.student_id)
+    async register(log: mapsRequests): Promise<mapsResponce> {
+      const ownerId = await accountId('students', log.student_id)
       const { data, error } = await supabase.from('parking_logs').insert([{ ...log, student_id: ownerId, status: 'parked' }]).select().single()
       if (error) throw error
       return data
@@ -280,18 +288,18 @@ export const api = {
       return data
     },
     async getByStudent(studentId: string): Promise<Wallet | null> {
-      const ownerId = await accountUuid('students', studentId)
+      const ownerId = await accountId('students', studentId)
       const { data, error } = await supabase.from('wallets').select('*').eq('student_id', ownerId).maybeSingle()
       if (error) throw error
       return data
     },
     async create(wallet: Omit<Wallet, 'id' | 'updated_at'> & { balance?: number }): Promise<Wallet> {
-      const ownerId = await accountUuid('students', wallet.student_id)
+      const ownerId = await accountId('students', wallet.student_id)
       const { data, error } = await supabase.from('wallets').insert([{ ...wallet, student_id: ownerId }]).select().single()
       if (error) throw error
       return data
     },
-    async update(walletId: string, updates: Partial<Wallet>): Promise<Wallet[]> {
+    async update(walletId: string, updates: walletRequests): Promise<walletResponce[]> {
       const { data, error } = await supabase.from('wallets').update(updates).eq('id', walletId).select()
       if (error) throw error
       return data
@@ -324,12 +332,12 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(transaction: { wallet_id: string; amount: number; type: TransactionType; status?: TransactionStatus; reference_id?: string | null }): Promise<Transaction> {
+    async create(transaction: { wallet_id: string; amount: number; type: TransactionType; status?: TransactionStatus; reference_id?: string | null; pass_id?: string | null; penalty_id?: string | null; parking_log_id?: string | null }): Promise<Transaction> {
       const { data, error } = await supabase.from('transactions').insert([transaction]).select().single()
       if (error) throw error
       return data
     },
-    async update(transactionId: string, updates: Partial<Transaction>): Promise<Transaction[]> {
+    async update(transactionId: string, updates: walletTransactionRequests): Promise<walletTransactionResponce[]> {
       const { data, error } = await supabase.from('transactions').update(updates).eq('id', transactionId).select()
       if (error) throw error
       return data
@@ -348,13 +356,13 @@ export const api = {
       return data
     },
     async getByStudent(studentId: string): Promise<Penalties[]> {
-      const ownerId = await accountUuid('students', studentId)
+      const ownerId = await accountId('students', studentId)
       const { data, error } = await supabase.from('penalties').select('*').eq('student_id', ownerId).order('issued_at', { ascending: false })
       if (error) throw error
       return data
     },
     async getByStaff(staffId: string): Promise<Penalties[]> {
-      const issuerId = await accountUuid('staff', staffId)
+      const issuerId = await accountId('staff', staffId)
       const { data, error } = await supabase.from('penalties').select('*').eq('issued_by_staff_id', issuerId).order('issued_at', { ascending: false })
       if (error) throw error
       return data
@@ -375,8 +383,8 @@ export const api = {
       return data
     },
     async create(penalty: Omit<Penalties, 'id' | 'issued_at'>): Promise<Penalties> {
-      const ownerId = await accountUuid('students', penalty.student_id)
-      const issuerId = await accountUuid('staff', penalty.issued_by_staff_id)
+      const ownerId = await accountId('students', penalty.student_id)
+      const issuerId = await accountId('staff', penalty.issued_by_staff_id)
       const { data, error } = await supabase.from('penalties').insert([{
         ...penalty,
         student_id: ownerId,
@@ -386,7 +394,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(penaltyId: string, updates: Partial<Penalties>): Promise<Penalties[]> {
+    async update(penaltyId: string, updates: dashboardPenaltyRequests): Promise<dashboardResponce[]> {
       const { data, error } = await supabase.from('penalties').update(updates).eq('id', penaltyId).select()
       if (error) throw error
       return data
@@ -419,7 +427,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(alertId: string, updates: Partial<BroadcastAlert>): Promise<BroadcastAlert[]> {
+    async update(alertId: string, updates: dashboardBroadcastRequests): Promise<dashboardBroadcastResponce[]> {
       const { data, error } = await supabase.from('broadcast_alerts').update(updates).eq('id', alertId).select()
       if (error) throw error
       return data
@@ -442,15 +450,9 @@ export const api = {
       if (error) throw error
       return data
     },
-    async getByRecipient(recipientId: string, recipientType?: RecipientType): Promise<Notification[]> {
-      let query = supabase.from('notifications').select('*').eq('recipient_id', recipientId)
-      if (recipientType) query = query.eq('recipient_type', recipientType)
-      const { data, error } = await query.order('created_at', { ascending: false })
-      if (error) throw error
-      return data
-    },
-    async getAllActive(): Promise<Notification[]> {
-      const { data, error } = await supabase.from('notifications').select('*').eq('is_read', false).order('created_at', { ascending: false })
+    async getByStudent(studentId: string): Promise<Notification[]> {
+      const ownerId = await accountId('students', studentId)
+      const { data, error } = await supabase.from('notifications').select('*').eq('student_id', ownerId).order('created_at', { ascending: false })
       if (error) throw error
       return data
     },
@@ -459,7 +461,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(id: string, updates: Partial<Notification>): Promise<Notification[]> {
+    async update(id: string, updates: dashboardNoticeRequests): Promise<dashboardNoticeResponce[]> {
       const { data, error } = await supabase.from('notifications').update(updates).eq('id', id).select()
       if (error) throw error
       return data

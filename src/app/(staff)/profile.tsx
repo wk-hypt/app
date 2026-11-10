@@ -1,14 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staffController';
+import { AuditLog } from '../../models/audit_logs';
+import { api } from '../../services/api';
 
 export default function StaffProfileScreen() {
-  const { signOut, currentUser } = useAuth();
+  const { signOut, currentUser, updateCurrentUser } = useAuth();
   const staff = currentUser?.user_type === 'staff' ? currentUser : null;
   const [isOnDuty, setIsOnDuty] = useState(true);
+  const [fullName, setFullName] = useState(staff?.full_name || '');
+  const [email, setEmail] = useState(staff?.email || '');
+  const [department, setDepartment] = useState(staff?.department || '');
+  const [saving, setSaving] = useState(false);
+  const [audits, setAudits] = useState<AuditLog[]>([]);
+  const [auditNote, setAuditNote] = useState('');
   const [staffMetrics, setStaffMetrics] = useState({
     approvalsToday: 0,
     overridesCount: 0,
@@ -24,6 +32,15 @@ export default function StaffProfileScreen() {
         pendingTaskCount: data.pendingTaskCount,
       });
     }).catch(() => undefined);
+    api.auditLogs.getAll()
+      .then((rows) => {
+        setAudits(rows);
+        setAuditNote('');
+      })
+      .catch((error: { message?: string }) => {
+        setAudits([]);
+        setAuditNote(error.message || 'Audit report is not available yet.');
+      });
   }, [staff?.staff_id]);
 
   const toggleShiftStatus = () => {
@@ -50,7 +67,7 @@ export default function StaffProfileScreen() {
       
       {/* 1. Admin Credential Card with Gradient */}
       <LinearGradient
-        colors={['#1E293B', '#0F172A']}
+        colors={['#7C3AED', '#5B21B6']}
         style={styles.adminCard}
       >
         <View style={styles.adminTopRow}>
@@ -74,6 +91,41 @@ export default function StaffProfileScreen() {
           </View>
         </View>
       </LinearGradient>
+
+      <View style={styles.sectionContainer}>
+        <Text style={styles.sectionTitle}>Profile</Text>
+        <View style={styles.toolsCard}>
+          <Text style={styles.dutySub}>Staff ID {staff?.staff_id}</Text>
+          <TextInput value={fullName} onChangeText={setFullName} placeholder="Full name" style={styles.input} />
+          <TextInput value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" keyboardType="email-address" style={styles.input} />
+          <TextInput value={department} onChangeText={setDepartment} placeholder="Department" style={styles.input} />
+          <TouchableOpacity
+            style={styles.saveButton}
+            disabled={saving || !staff}
+            onPress={async () => {
+              if (!staff) return;
+              try {
+                setSaving(true);
+                const updated = await staffController.updateProfile(staff, {
+                  full_name: fullName.trim(),
+                  email: email.trim(),
+                  department: department.trim(),
+                });
+                updateCurrentUser(updated);
+                const rows = await api.auditLogs.getAll();
+                setAudits(rows);
+                Alert.alert('Saved', 'Staff profile updated.');
+              } catch (error: any) {
+                Alert.alert('Update failed', error.message || 'Please try again.');
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            <Text style={styles.saveButtonText}>{saving ? 'Saving...' : 'Save profile'}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
 
       {/* 2. Operational Duty Control Card */}
       <View style={styles.dutyCard}>
@@ -119,7 +171,7 @@ export default function StaffProfileScreen() {
         <View style={styles.toolsCard}>
           <View style={styles.toolRow}>
             <View style={styles.toolIconBox}>
-              <Ionicons name="document-text-outline" size={18} color="#2563EB" />
+              <Ionicons name="document-text-outline" size={18} color="#7C3AED" />
             </View>
             <Text style={styles.toolText}>{staffMetrics.pendingTaskCount} pending pass applications</Text>
           </View>
@@ -135,6 +187,21 @@ export default function StaffProfileScreen() {
         </View>
       </View>
 
+      <View style={styles.sectionContainer}>
+        <Text style={styles.sectionTitle}>Audit report</Text>
+        <View style={styles.toolsCard}>
+          {auditNote ? <Text style={styles.dutySub}>{auditNote}</Text> : null}
+          {audits.length === 0 && !auditNote ? <Text style={styles.dutySub}>No staff actions recorded yet.</Text> : null}
+          {audits.map((entry) => (
+            <View key={entry.id} style={styles.auditRow}>
+              <Text style={styles.toolText}>{entry.action}</Text>
+              <Text style={styles.dutySub}>{entry.target_resource} · {entry.details}</Text>
+              <Text style={styles.dutySub}>{entry.timestamp ? new Date(entry.timestamp).toLocaleString() : ''}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
       {/* 5. Destructive Sign Out Button */}
       <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
         <Ionicons name="log-out-outline" size={18} color="#DC2626" />
@@ -146,7 +213,7 @@ export default function StaffProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
+  container: { flex: 1, backgroundColor: '#F7F5FB' },
   contentContainer: { padding: 20, paddingBottom: 100 },
   
   // Executive Admin Header Card
@@ -186,14 +253,14 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
+  avatarText: { color: '#7C3AED', fontSize: 22, fontWeight: '800' },
   adminDetails: { flex: 1 },
   adminName: { fontSize: 18, fontWeight: '800', color: '#FFFFFF', marginBottom: 2 },
-  adminRole: { fontSize: 13, color: '#93C5FD', fontWeight: '600' },
+  adminRole: { fontSize: 13, color: '#E9D5FF', fontWeight: '600' },
   deptText: { fontSize: 11, color: '#94A3B8', marginTop: 2 },
 
   // Duty Card
@@ -269,4 +336,23 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   signOutText: { color: '#DC2626', fontSize: 15, fontWeight: '700' },
+  input: {
+    borderWidth: 1,
+    borderColor: '#E7E0F4',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 8,
+    color: '#1E293B',
+    backgroundColor: '#FFFFFF',
+  },
+  saveButton: {
+    marginTop: 12,
+    backgroundColor: '#7C3AED',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  saveButtonText: { color: '#FFFFFF', fontWeight: '700' },
+  auditRow: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
 });
