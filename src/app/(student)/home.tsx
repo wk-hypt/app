@@ -1,26 +1,46 @@
-import * as ImagePicker from 'expo-image-picker';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, RefreshControl, SafeAreaView, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { passController } from '../../controllers/passController';
+import { MapController } from '../../controllers/MapController';
+import { parkingController } from '../../controllers/parkingController';
 import { homeController, HomeDashboardData } from '../../controllers/stuHomeController';
-import { styles } from '../../styles/homeStyle';
+import { ParkingLog } from '../../models/parking_logs';
+import { CampusParkingLot, markerForZone } from '../../models/parking_zones';
+import { studentTheme as theme } from '../../theme/palette';
+import { supabase } from '../../../lib/supabase';
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function firstName(value?: string | null) {
+  const raw = (value || 'Student').split('@')[0];
+  const word = raw.split(/[.\s_]/).filter(Boolean)[0] || 'Student';
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+function durationLabel(iso?: string | null) {
+  if (!iso) return 'Just started';
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
 
 export default function StudentHomeScreen() {
   const { currentUser } = useAuth();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
-
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dashboardData, setDashboardData] = useState<HomeDashboardData | null>(null);
-  const [vehicleModal, setVehicleModal] = useState(false);
-  const [editingCarId, setEditingCarId] = useState<string | null>(null);
-  const [plateNumber, setPlateNumber] = useState('');
-  const [carModel, setCarModel] = useState('');
-  const [carColor, setCarColor] = useState('');
-  const [roadTaxUri, setRoadTaxUri] = useState('');
-  const [savingVehicle, setSavingVehicle] = useState(false);
+  const [zones, setZones] = useState<CampusParkingLot[]>([]);
+  const [openLog, setOpenLog] = useState<ParkingLog | null>(null);
 
   const fetchDashboard = useCallback(async () => {
     if (!studentId) {
@@ -28,10 +48,15 @@ export default function StudentHomeScreen() {
       setRefreshing(false);
       return;
     }
-
     try {
-      const data = await homeController.getDashboardData(studentId);
+      const [data, lots, open] = await Promise.all([
+        homeController.getDashboardData(studentId),
+        MapController.loadAllZonesWithAvailability().catch(() => []),
+        parkingController.openSession(studentId).catch(() => null),
+      ]);
       setDashboardData(data);
+      setZones(lots);
+      setOpenLog(open);
     } catch (error) {
       console.log(error);
     } finally {
@@ -41,311 +66,179 @@ export default function StudentHomeScreen() {
   }, [studentId]);
 
   useEffect(() => {
-    fetchDashboard();
+    const timer = setTimeout(() => {
+      void fetchDashboard();
+    }, 0);
+    const poll = setInterval(() => {
+      void fetchDashboard();
+    }, 15000);
+    const channel = supabase
+      .channel('campus-broadcasts')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'broadcast_alerts' }, () => {
+        void fetchDashboard();
+      })
+      .subscribe();
+    return () => {
+      clearTimeout(timer);
+      clearInterval(poll);
+      supabase.removeChannel(channel);
+    };
   }, [fetchDashboard]);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchDashboard();
-  };
 
   if (loading && !refreshing) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#2E8AD4" />
-        <Text style={styles.loaderText}>Loading Parking Portal...</Text>
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" color={theme.hero} />
       </View>
     );
   }
 
   const { student, activePass, cars, announcements } = dashboardData || {};
+  const plate = cars?.find((car) => car.id === openLog?.vehicle_id)?.plate_number
+    || cars?.find((car) => car.id === activePass?.vehicle_id)?.plate_number
+    || 'No plate';
+  const zoneName = zones.find((zone) => zone.id === openLog?.zone_id)?.zone_name || 'Campus';
+  const initial = firstName(student?.full_name).slice(0, 1);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content"/>
+    <View style={styles.page}>
+      <StatusBar barStyle="dark-content" />
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="#2E8AD4"
-            colors={['#2E8AD4']}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchDashboard(); }} tintColor={theme.hero} />}
       >
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.welcomeSubtitle}>Welcome Back,</Text>
-            <Text style={styles.welcomeTitle}>{student?.full_name || 'Student'}</Text>
-            {student?.programme ? (
-              <Text style={styles.programText}>{student.programme}</Text>
-            ) : null}
+        <View style={styles.topRow}>
+          <View style={styles.brand}>
+            <Image source={require('../../../assets/images/logo_park.png')} style={styles.logo} contentFit="cover" />
+            <Text style={styles.brandText}>Campus Parking</Text>
           </View>
-          <TouchableOpacity
-            style={styles.profileBadge}
-            activeOpacity={0.8}
-            onPress={() => router.push('/account')}
-          >
-            <Text style={styles.profileBadgeText}>
-              {student?.student_id ? student.student_id.slice(-4).toUpperCase() : 'STU'}
-            </Text>
+          <TouchableOpacity style={styles.avatar} onPress={() => router.push('/account')}>
+            <Text style={styles.avatarText}>{initial}</Text>
           </TouchableOpacity>
         </View>
 
-        {announcements && announcements.length > 0 && (
-          <View>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Notices</Text>
-            </View>
-            {announcements.map((notice) => (
-              <View key={notice.id} style={styles.bannerCard}>
-                <View style={styles.bannerPlaceholder}>
-                  <Text style={styles.bannerPlaceholderIcon}>📢</Text>
-                </View>
-                <View style={styles.bannerContent}>
-                  <Text style={styles.bannerTitle}>{notice.title}</Text>
-                  <Text style={styles.bannerMessage}>{notice.body}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
+        <Text style={styles.hello}>{greeting()}, {firstName(student?.full_name)}!</Text>
+        <Text style={styles.helloSub}>Let&apos;s find a parking spot today.</Text>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>My Parking Pass</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/pass')}>
-            <Text style={styles.linkText}>View Pass</Text>
+        <LinearGradient colors={[theme.hero, theme.heroDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroCard}>
+          <Text style={styles.heroLabel}>{openLog ? 'Active Parking' : activePass ? 'Parking Pass' : 'No session yet'}</Text>
+          <Text style={styles.heroPlate}>{openLog ? plate : activePass ? activePass.pass_type : 'Park when you arrive'}</Text>
+          <Text style={styles.heroMeta}>
+            {openLog
+              ? `${zoneName}  ·  ${durationLabel(openLog.parked_at)}`
+              : activePass
+                ? `${activePass.status}  ·  ${plate}`
+                : 'Register on the map after you park'}
+          </Text>
+          <TouchableOpacity style={styles.heroButton} onPress={() => router.push(openLog ? '/maps' : '/pass')}>
+            <Text style={styles.heroButtonText}>{openLog ? 'View map' : 'View pass'}</Text>
           </TouchableOpacity>
+        </LinearGradient>
+
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
         </View>
-
-        {activePass ? (
-          <View
-            style={[
-              styles.passCard,
-              activePass.status === 'Approved & Active'
-                ? styles.passActiveBorder
-                : styles.passPendingBorder,
-            ]}
-          >
-            <View style={styles.passHeader}>
-              <View>
-                <Text style={styles.passType}>{activePass.pass_type}</Text>
-                <Text style={styles.passPlate}>
-                  Vehicle Plate: <Text style={styles.boldText}>{cars?.find((car) => car.id === activePass.vehicle_id)?.plate_number || '—'}</Text>
-                </Text>
+        <View style={styles.actions}>
+          {[
+            { label: 'Find\nParking', icon: 'place' as const, href: '/maps' },
+            { label: 'Top Up\nWallet', icon: 'account-balance-wallet' as const, href: '/wallet' },
+            { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, href: '/wallet?scan=1' },
+            { label: 'Get\nPass', icon: 'confirmation-number' as const, href: '/pass' },
+          ].map((action) => (
+            <TouchableOpacity key={action.label} style={styles.action} onPress={() => router.push(action.href as '/maps')}>
+              <View style={styles.actionIcon}>
+                <MaterialIcons name={action.icon} color={theme.hero} size={22} />
               </View>
-              <View
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor:
-                      activePass.status === 'Approved & Active' ? '#E8F5E9' : '#FFF3E0',
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusText,
-                    {
-                      color:
-                        activePass.status === 'Approved & Active' ? '#2E7D32' : '#E65100',
-                    },
-                  ]}
-                >
-                  {activePass.status}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.passDivider} />
-
-            <View style={styles.passFooter}>
-              <Text style={styles.passDateLabel}>Valid Period:</Text>
-              <Text style={styles.passDateValue}>
-                {activePass.valid_from?.slice(0, 10)} ~ {activePass.valid_until?.slice(0, 10)}
-              </Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>🎫</Text>
-            <Text style={styles.emptyTitle}>No Active Parking Pass</Text>
-            <Text style={styles.emptySubtitle}>
-              Apply for a seasonal or daily parking pass to park on campus.
-            </Text>
-            <TouchableOpacity
-              style={styles.actionButton}
-              activeOpacity={0.8}
-              onPress={() => router.push('/pass')}
-            >
-              <Text style={styles.actionButtonText}>Apply Pass</Text>
+              <Text style={styles.actionLabel}>{action.label}</Text>
             </TouchableOpacity>
-          </View>
-        )}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Registered Vehicles</Text>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => {
-              setEditingCarId(null);
-              setPlateNumber('');
-              setCarModel('');
-              setCarColor('');
-              setRoadTaxUri('');
-              setVehicleModal(true);
-            }}
-          >
-            <Text style={styles.linkText}>+ Add Vehicle</Text>
-          </TouchableOpacity>
+          ))}
         </View>
 
-        {cars && cars.length > 0 ? (
-          cars.map((car) => (
-            <View key={car.id} style={styles.carCard}>
-              <View style={styles.carIconContainer}>
-                <Text style={styles.carIcon}>🚗</Text>
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>Nearby Parking</Text>
+          <TouchableOpacity onPress={() => router.push('/maps')}>
+            <Text style={styles.link}>See All</Text>
+          </TouchableOpacity>
+        </View>
+        {zones.slice(0, 3).map((zone) => {
+          const marker = markerForZone(zone.status, zone.availableSlot, zone.total_slots);
+          const dot = marker.color;
+          return (
+            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push({ pathname: '/maps', params: { zone: zone.id } })}>
+              <View style={[styles.zoneIcon, { backgroundColor: theme.soft }]}>
+                <MaterialIcons name="local-parking" color={theme.hero} size={20} />
               </View>
-              <View style={styles.carInfo}>
-                <Text style={styles.carPlate}>{car.plate_number}</Text>
-                <Text style={styles.carModel}>
-                  {car.car_model} {car.color ? `• ${car.color}` : ''}
-                  {car.road_tax_url ? ' • Road tax on file' : ''}
+              <View style={styles.zoneBody}>
+                <Text style={styles.zoneName}>{zone.zone_name}</Text>
+                <Text style={styles.zoneMeta}>
+                  {zone.status === 'Under Maintenance' || zone.status === 'Closed' ? (
+                    zone.status
+                  ) : (
+                    <>
+                      <Text style={{ color: dot }}>{zone.availableSlot}</Text>
+                      {` / ${zone.total_slots} available`}
+                    </>
+                  )}
                 </Text>
               </View>
-              <TouchableOpacity
-                style={styles.carBadge}
-                onPress={() => {
-                  setEditingCarId(car.id);
-                  setPlateNumber(car.plate_number);
-                  setCarModel(car.car_model);
-                  setCarColor(car.color || '');
-                  setRoadTaxUri(car.road_tax_url || '');
-                  setVehicleModal(true);
-                }}
-              >
-                <Text style={styles.carBadgeText}>Edit</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  Alert.alert('Delete vehicle', `Remove ${car.plate_number}?`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                      text: 'Delete',
-                      style: 'destructive',
-                      onPress: async () => {
-                        try {
-                          await passController.deleteVehicle(car.id);
-                          fetchDashboard();
-                        } catch (error: any) {
-                          Alert.alert('Could not delete', error.message || 'Please try again.');
-                        }
-                      },
-                    },
-                  ]);
-                }}
-              >
-                <Text style={[styles.carBadgeText, { color: '#DC2626' }]}>Delete</Text>
-              </TouchableOpacity>
+              <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
+            </TouchableOpacity>
+          );
+        })}
+        {zones.length === 0 ? <Text style={styles.empty}>Zones appear here after they load.</Text> : null}
+
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>Recent Activity</Text>
+        </View>
+        {(announcements || []).slice(0, 3).map((notice) => (
+          <View key={notice.id} style={styles.notice}>
+            <View style={styles.noticeIcon}>
+              <MaterialIcons name="notifications" color={theme.hero} size={16} />
             </View>
-          ))
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>🚘</Text>
-            <Text style={styles.emptyTitle}>No Vehicles Registered</Text>
-            <Text style={styles.emptySubtitle}>
-              Register your vehicle plate to link your active pass.
-            </Text>
+            <View style={styles.zoneBody}>
+              <Text style={styles.zoneName}>{notice.title}</Text>
+              <Text style={styles.zoneMeta} numberOfLines={2}>{notice.body}</Text>
+            </View>
           </View>
-        )}
+        ))}
+        {!announcements?.length ? <Text style={styles.empty}>No notices yet.</Text> : null}
       </ScrollView>
-
-      <Modal visible={vehicleModal} transparent animationType="slide" onRequestClose={() => setVehicleModal(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.emptyTitle}>{editingCarId ? 'Update Vehicle' : 'Register Vehicle'}</Text>
-            <TextInput
-              placeholder="Plate number"
-              value={plateNumber}
-              onChangeText={setPlateNumber}
-              autoCapitalize="characters"
-              style={styles.modalInput}
-            />
-            <TextInput
-              placeholder="Model"
-              value={carModel}
-              onChangeText={setCarModel}
-              style={styles.modalInput}
-            />
-            <TextInput
-              placeholder="Color"
-              value={carColor}
-              onChangeText={setCarColor}
-              style={styles.modalInput}
-            />
-            {roadTaxUri ? (
-              <Image source={{ uri: roadTaxUri }} style={{ width: '100%', height: 120, borderRadius: 10 }} />
-            ) : null}
-            <TouchableOpacity
-              onPress={async () => {
-                const result = await ImagePicker.launchImageLibraryAsync({
-                  mediaTypes: ImagePicker.MediaTypeOptions.Images,
-                  allowsEditing: true,
-                  quality: 0.7,
-                });
-                if (!result.canceled && result.assets[0]?.uri) {
-                  setRoadTaxUri(result.assets[0].uri);
-                }
-              }}
-            >
-              <Text style={styles.linkText}>{roadTaxUri ? 'Change road tax photo' : 'Upload road tax photo'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionButton}
-              disabled={savingVehicle}
-              onPress={async () => {
-                if (!studentId || !plateNumber.trim() || !carModel.trim() || !carColor.trim()) {
-                  Alert.alert('Missing details', 'Please fill in plate, model, and color.');
-                  return;
-                }
-                try {
-                  setSavingVehicle(true);
-                  let taxUrl = roadTaxUri;
-                  if (roadTaxUri && !roadTaxUri.startsWith('http')) {
-                    taxUrl = await passController.uploadRoadTax(studentId, roadTaxUri);
-                  }
-                  if (editingCarId) {
-                    await passController.updateVehicle(editingCarId, plateNumber, carModel, carColor, taxUrl);
-                  } else {
-                    await passController.registerVehicle(studentId, plateNumber, carModel, carColor, taxUrl);
-                  }
-                  setVehicleModal(false);
-                  setEditingCarId(null);
-                  setPlateNumber('');
-                  setCarModel('');
-                  setCarColor('');
-                  setRoadTaxUri('');
-                  fetchDashboard();
-                } catch (error: any) {
-                  Alert.alert('Could not save vehicle', error.message || 'Please try again.');
-                } finally {
-                  setSavingVehicle(false);
-                }
-              }}
-            >
-              <Text style={styles.actionButtonText}>
-                {savingVehicle ? 'Saving...' : editingCarId ? 'Update Vehicle' : 'Save Vehicle'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setVehicleModal(false)}>
-              <Text style={styles.linkText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: theme.canvas },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.canvas },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 150 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  logo: { width: 44, height: 44, borderRadius: 12 },
+  brandText: { fontSize: 18, fontWeight: '800', color: theme.ink },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.hero, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#FFFFFF', fontWeight: '800' },
+  hello: { fontSize: 26, fontWeight: '800', color: theme.ink },
+  helloSub: { marginTop: 4, marginBottom: 16, color: theme.muted, fontSize: 14 },
+  heroCard: { borderRadius: 22, padding: 18, marginBottom: 22 },
+  heroLabel: { color: '#D6E9FF', fontSize: 13, fontWeight: '600' },
+  heroPlate: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 6 },
+  heroMeta: { color: '#E7F2FF', marginTop: 6, fontSize: 13 },
+  heroButton: { alignSelf: 'flex-start', marginTop: 14, backgroundColor: '#FFFFFF', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },
+  heroButtonText: { color: theme.heroDeep, fontWeight: '700' },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 6 },
+  sectionTitle: { fontSize: 17, fontWeight: '800', color: theme.ink },
+  link: { color: theme.hero, fontWeight: '700' },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 },
+  action: { width: '23%', backgroundColor: theme.surface, borderRadius: 18, paddingVertical: 12, alignItems: 'center', boxShadow: '0 8px 18px rgba(47, 128, 237, 0.08)' },
+  actionIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  actionLabel: { textAlign: 'center', color: theme.ink, fontSize: 11, fontWeight: '700', lineHeight: 14 },
+  zoneCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10, gap: 12 },
+  zoneIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  zoneBody: { flex: 1 },
+  zoneName: { fontSize: 15, fontWeight: '700', color: theme.ink },
+  zoneMeta: { marginTop: 2, color: theme.muted, fontSize: 12 },
+  notice: { flexDirection: 'row', gap: 12, backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10 },
+  noticeIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
+  empty: { color: theme.muted, marginBottom: 12 },
+});

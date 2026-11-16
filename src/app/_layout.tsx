@@ -18,7 +18,9 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { currentUser, currentUserRole } = useAuth();
+  const { currentUser, currentUserRole, ready } = useAuth();
+
+  if (!ready) return null;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>

@@ -18,6 +18,7 @@ export default function StaffLayout() {
 
   return (
     <Tabs
+      backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
@@ -39,7 +40,7 @@ export default function StaffLayout() {
         options={{
           title: 'Dashboard',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'speedometer' : 'speedometer-outline'} size={24} color={color as string} />
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -49,7 +50,7 @@ export default function StaffLayout() {
         options={{
           title: 'Slot',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={24} color={color as string} />
+            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -59,7 +60,17 @@ export default function StaffLayout() {
         options={{
           title: 'Approvals',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'document-text' : 'document-text-outline'} size={24} color={color as string} />
+            <Ionicons name={focused ? 'checkmark-circle' : 'checkmark-circle-outline'} size={22} color={color as string} />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="penalty"
+        options={{
+          title: 'Penalty',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'warning' : 'warning-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -69,7 +80,7 @@ export default function StaffLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color as string} />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color as string} />
           ),
         }}
       />

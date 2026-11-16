@@ -1,18 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Linking from 'expo-linking';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Dimensions, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/MapController';
 import { parkingController } from '../../controllers/parkingController';
-import { CAMPUS_CENTER, CampusParkingLot, occupancyColor, occupancyLabel, occupancyLevel } from '../../models/parking_zones';
+import { CAMPUS_CENTER, CampusParkingLot, markerForZone, occupancyColor, occupancyLabel, occupancyLevel } from '../../models/parking_zones';
+import { isVipZoneName, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
 import { Vehicles } from '../../models/vehicles';
 import { api } from '../../services/api';
 
 export default function StudentMapScreen() {
   const { currentUser } = useAuth();
+  const { zone: focusId } = useLocalSearchParams<{ zone?: string }>();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const webViewRef = useRef<any>(null);
   const [zones, setZones] = useState<CampusParkingLot[]>([]);
@@ -57,7 +60,10 @@ export default function StudentMapScreen() {
 
   useEffect(() => {
     if (!studentId) return;
-    loadParking(studentId);
+    const timer = setTimeout(() => {
+      void loadParking(studentId);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [studentId, loadParking]);
 
   const focusZone = (zone: CampusParkingLot) => {
@@ -72,6 +78,14 @@ export default function StudentMapScreen() {
       true;
     `);
   };
+
+  useEffect(() => {
+    if (!focusId || zones.length === 0) return;
+    const match = zones.find((item) => item.id === focusId);
+    if (!match) return;
+    const timer = setTimeout(() => focusZone(match), 0);
+    return () => clearTimeout(timer);
+  }, [focusId, zones]);
 
   const openMaps = (lat: number, lng: number, name: string) => {
     const destination = `${lat},${lng}`;
@@ -103,7 +117,7 @@ export default function StudentMapScreen() {
 
   const leafletHTML = useMemo(() => {
     const mapZones = zones.map((zone) => {
-      const level = occupancyLevel(zone.availableSlot, zone.total_slots);
+      const marker = markerForZone(zone.status, zone.availableSlot, zone.total_slots);
       return {
         id: zone.id,
         name: zone.zone_name,
@@ -112,8 +126,8 @@ export default function StudentMapScreen() {
         lng: zone.longitude,
         totalSlots: zone.total_slots,
         availableSlots: zone.availableSlot,
-        color: occupancyColor(level),
-        label: occupancyLabel(level),
+        color: marker.color,
+        label: marker.label,
       };
     });
 
@@ -176,7 +190,6 @@ export default function StudentMapScreen() {
   const selectedLevel = selectedZone
     ? occupancyLevel(selectedZone.availableSlot, selectedZone.total_slots)
     : 'unknown';
-  const hasLiveCount = (selectedZone?.total_slots ?? 0) > 0;
 
   return (
     <View style={styles.container}>
@@ -233,13 +246,20 @@ export default function StudentMapScreen() {
           <View>
             <Text style={styles.zoneArea}>{selectedZone.area}</Text>
             <Text style={styles.zoneTitle}>{selectedZone.zone_name}</Text>
-            <Text style={styles.zoneSub}>
-              Spaces left:{' '}
-              <Text style={{ color: occupancyColor(selectedLevel), fontWeight: '700' }}>
-                {hasLiveCount ? `${selectedZone.availableSlot} / ${selectedZone.total_slots}` : `${selectedZone.availableSlot} / ${selectedZone.total_slots}`}
+            {isVipZoneName(selectedZone.zone_name) ? (
+              <Text style={styles.zoneSub}>VIP zone: {VIP_STUDENT_LIMIT} students with an active pass.</Text>
+            ) : null}
+            {selectedZone.status === 'Under Maintenance' || selectedZone.status === 'Closed' ? (
+              <Text style={styles.zoneSub}>{selectedZone.status}</Text>
+            ) : (
+              <Text style={styles.zoneSub}>
+                Spaces left:{' '}
+                <Text style={{ color: occupancyColor(selectedLevel), fontWeight: '700' }}>
+                  {`${selectedZone.availableSlot} / ${selectedZone.total_slots}`}
+                </Text>
+                {'  '}• {occupancyLabel(selectedLevel)}
               </Text>
-              {'  '}• {occupancyLabel(selectedLevel)}
-            </Text>
+            )}
           </View>
           <TouchableOpacity
             style={styles.navButton}
@@ -297,7 +317,10 @@ export default function StudentMapScreen() {
                     disabled={busy}
                     onPress={async () => {
                       if (!selectedCarId) {
-                        Alert.alert('Add a vehicle', 'Register a vehicle on Home before parking.');
+                        Alert.alert('Add a vehicle', 'Register a vehicle on Account before parking.', [
+                          { text: 'Cancel', style: 'cancel' },
+                          { text: 'Open Account', onPress: () => router.push('/account') },
+                        ]);
                         return;
                       }
                       try {

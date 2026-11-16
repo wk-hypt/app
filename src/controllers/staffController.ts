@@ -1,11 +1,13 @@
-import { passFeeFor } from '../constants/parkingFees';
 import { staffAccRequests } from '../dto/requests/staffAccRequests';
 import { BroadcastAlert } from '../models/broadcast_alerts';
 import { ParkingPasses, PassType } from '../models/parking_passes';
+import { assertZoneStatus } from '../models/parking_zones';
 import { Staff } from '../models/user';
-import { recordAudit } from '../services/audit';
+import { passFeeFor } from '../rules/parkingFees';
 import { api } from '../services/api';
+import { recordAudit } from './dashboardController';
 import { parkingController } from './parkingController';
+import { assertCampusPassRoom, settleExpiredPasses } from './passController';
 
 export interface ZoneOccupancy {
   id: string;
@@ -25,6 +27,7 @@ export interface PendingPassView {
   studentName: string;
   studentId: string;
   plateNumber: string;
+  carModel?: string;
   roadTaxUrl?: string;
 }
 
@@ -52,16 +55,18 @@ async function notifyStudent(studentId: string, title: string, body: string) {
 
 export const staffController = {
   async getDashboard() {
-    const [zones, pending, recentPasses, notices] = await Promise.all([
+    const [zones, pending, recentPasses, notices, approvedPasses] = await Promise.all([
       api.parking_zones.getAll(),
       api.parking_passes.getByStatus('Pending'),
       api.parking_passes.getRecent(5),
       api.broadcastAlerts.getAll(),
+      api.parking_passes.getByStatus('Approved & Active'),
     ]);
+    const settledPasses = await settleExpiredPasses(approvedPasses);
 
     const totalCapacity = zones.reduce((sum, zone) => sum + (Number(zone.total_slots) || 0), 0);
     const occupiedSlots = zones.reduce((sum, zone) => sum + (Number(zone.occupied_slots) || 0), 0);
-    const activePasses = recentPasses.filter((pass) => pass.status === 'Approved & Active');
+    const activePasses = settledPasses.filter((pass) => pass.status === 'Approved & Active');
 
     return {
       totalCapacity,
@@ -134,6 +139,7 @@ export const staffController = {
       studentName: student?.full_name || 'Unknown student',
       studentId: student?.student_id || pass.student_id,
       plateNumber: car?.plate_number || '',
+      carModel: car?.car_model,
       roadTaxUrl: car?.road_tax_url,
     };
   },
@@ -151,6 +157,7 @@ export const staffController = {
       return updated;
     }
 
+    await assertCampusPassRoom();
     const fee = passFeeFor(pass.pass_type, pass.valid_from, pass.valid_until);
     const balance = await parkingController.walletBalance(pass.student_id);
     if (balance < fee) {
@@ -186,15 +193,64 @@ export const staffController = {
   },
 
   async createZone(zone: { zone_name: string; total_slots: number; latitude: number; longitude: number; description?: string }, staffId: string) {
-    const created = await api.parking_zones.create(zone);
+    const created = await api.parking_zones.create({ ...zone, status: 'Open' });
     await recordAudit(staffId, 'Zone created', created.id, `${zone.zone_name}, ${zone.total_slots} slots`);
     return created;
   },
 
   async updateZone(zoneId: string, updates: { zone_name?: string; total_slots?: number; status?: string; description?: string }, staffId: string) {
+    if (updates.status) assertZoneStatus(updates.status);
     const rows = await api.parking_zones.update(zoneId, updates);
     await recordAudit(staffId, 'Zone updated', zoneId, updates.zone_name || zoneId);
     return rows;
+  },
+
+  async holdSlots(staffId: string, zoneId: string, title: string, start: string, end: string, quantity: number) {
+    const zone = await api.parking_zones.getById(zoneId);
+    const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0));
+    const count = Number(quantity);
+    if (!title.trim() || !start.trim() || !end.trim()) throw new Error('Enter the event title, start, and end.');
+    if (!Number.isFinite(count) || count <= 0) throw new Error('Enter how many slots to hold.');
+    if (count > available) throw new Error(`Only ${available} slots are available.`);
+    await api.parking_zones.update(zoneId, { occupied_slots: Number(zone.occupied_slots || 0) + count });
+    await recordAudit(staffId, 'Event slot hold', zoneId, `${title.trim()} | ${start.trim()} | ${end.trim()} | ${count} | ${zoneId}`);
+  },
+
+  async currentSessions() {
+    const [logs, zones] = await Promise.all([
+      api.parking_logs.listParked(),
+      api.parking_zones.getAll(),
+    ]);
+    return Promise.all(logs.map(async (log) => {
+      const car = await api.vehicles.getById(log.vehicle_id).catch(() => null);
+      const zone = zones.find((item) => item.id === log.zone_id);
+      return {
+        id: log.id,
+        plate: car?.plate_number || 'Unknown plate',
+        zone: zone?.zone_name || log.zone_id,
+        parkedAt: log.parked_at,
+      };
+    }));
+  },
+
+  async feeSummary(from: string, until: string) {
+    const [transactions, unpaid] = await Promise.all([
+      api.transactions.getAll(),
+      api.penalties.getByStatus('unpaid'),
+    ]);
+    const start = new Date(`${from}T00:00:00`).getTime();
+    const end = new Date(`${until}T23:59:59`).getTime();
+    const inRange = transactions.filter((row) => {
+      const time = new Date(row.created_at).getTime();
+      return time >= start && time <= end;
+    });
+    const total = (type: string) => inRange.filter((row) => row.type === type).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    return {
+      parking: total('parking'),
+      passFee: total('pass_fee'),
+      penalty: total('penalty_fine'),
+      unpaid: unpaid.length,
+    };
   },
 
   async deleteZone(zoneId: string, staffId: string) {

@@ -1,12 +1,27 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { parkingController } from '../../controllers/parkingController';
 import { staffController } from '../../controllers/staffController';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
 import { ParkingPasses } from '../../models/parking_passes';
-import { Penalties } from '../../models/penalties';
+import { ParkingZone } from '../../models/parking_zones';
+import { staffTheme as theme } from '../../theme/palette';
+
+function heat(percent: number) {
+  if (percent >= 85) return '#F43F5E';
+  if (percent >= 70) return '#F59E0B';
+  return '#22C55E';
+}
+
+function when(value?: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
 export default function StaffDashboardScreen() {
   const { currentUser } = useAuth();
@@ -20,13 +35,17 @@ export default function StaffDashboardScreen() {
     activePasses: 0,
   });
   const [recentPasses, setRecentPasses] = useState<ParkingPasses[]>([]);
+  const [zones, setZones] = useState<ParkingZone[]>([]);
   const [notices, setNotices] = useState<BroadcastAlert[]>([]);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [studentToRemove, setStudentToRemove] = useState('');
-  const [penaltyPlate, setPenaltyPlate] = useState('');
-  const [penalty, setPenalty] = useState<Penalties | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [sessions, setSessions] = useState<{ id: string; plate: string; zone: string; parkedAt: string }[]>([]);
+  const [fromDate, setFromDate] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+  const [untilDate, setUntilDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [summary, setSummary] = useState({ parking: 0, passFee: 0, penalty: 0, unpaid: 0 });
 
   const load = useCallback(async () => {
     try {
@@ -39,7 +58,9 @@ export default function StaffDashboardScreen() {
         activePasses: data.activePasses,
       });
       setRecentPasses(data.recentPasses);
+      setZones(data.zones);
       setNotices(data.notices);
+      setSessions(await staffController.currentSessions());
     } catch (error: any) {
       Alert.alert('Could not load dashboard', error.message || 'Check your parking tables in Supabase.');
     } finally {
@@ -48,10 +69,37 @@ export default function StaffDashboardScreen() {
   }, []);
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    const poll = setInterval(() => {
+      void load();
+    }, 15000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(poll);
+    };
   }, [load]);
 
+  const loadSummary = useCallback(async () => {
+    try {
+      setSummary(await staffController.feeSummary(fromDate, untilDate));
+    } catch (error) {
+      console.log(error);
+    }
+  }, [fromDate, untilDate]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadSummary();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadSummary]);
+
   const occupancyRate = stats.occupancyRate;
+  const staff = currentUser?.user_type === 'staff' ? currentUser : null;
+  const displayName = (staff?.full_name || staff?.staff_id || 'Staff').split('@')[0];
+  const available = Math.max(0, stats.totalCapacity - stats.occupiedSlots);
 
   const handleBroadcastAlert = () => {
     Alert.alert('Campus Broadcast', 'Send a parking congestion alert to all students?', [
@@ -78,99 +126,201 @@ export default function StaffDashboardScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#7C3AED" />
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" color={theme.accent} />
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Management Dashboard</Text>
-        <Text style={styles.headerSubtitle}>TAR UMT Campus Parking Operations</Text>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <View style={styles.top}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.hello}>Hello, {displayName}</Text>
+          <Text style={styles.helloSub}>Smart Parking Management</Text>
+        </View>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => setComposerOpen(true)}>
+          <Ionicons name="notifications-outline" size={20} color={theme.accent} />
+          {notices.length > 0 ? <View style={styles.dot} /> : null}
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.avatar} onPress={() => router.push('/profile')}>
+          <Text style={styles.avatarText}>{displayName.slice(0, 1).toUpperCase()}</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Emergency Warning Banner */}
-      {occupancyRate > 75 && (
-        <View style={styles.warningBanner}>
-          <Ionicons name="warning" size={20} color="#B45309" />
-          <Text style={styles.warningText}>Warning: Overall campus parking occupancy has reached {occupancyRate}%</Text>
+      <LinearGradient colors={['#8B5CF6', '#6D28D9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.heroLabel}>Total Slots</Text>
+          <Text style={styles.heroNumber}>{stats.totalCapacity}</Text>
+          <View style={styles.heroStat}>
+            <View style={[styles.pip, { backgroundColor: '#4ADE80' }]} />
+            <Text style={styles.heroStatText}>Available</Text>
+            <Text style={styles.heroStatValue}>{available}</Text>
+          </View>
+          <View style={styles.heroStat}>
+            <View style={[styles.pip, { backgroundColor: '#FB7185' }]} />
+            <Text style={styles.heroStatText}>Occupied</Text>
+            <Text style={styles.heroStatValue}>{stats.occupiedSlots}</Text>
+          </View>
         </View>
-      )}
+        <View style={styles.ring}>
+          <Text style={styles.ringValue}>{occupancyRate}%</Text>
+          <Text style={styles.ringLabel}>Occupancy</Text>
+        </View>
+      </LinearGradient>
 
-      {/* Core Metrics Grid */}
-      <View style={styles.metricsGrid}>
-        <View style={[styles.metricCard, { borderLeftColor: '#7C3AED' }]}>
-          <Text style={styles.metricLabel}>Real-Time Occupancy</Text>
-          <Text style={[styles.metricValue, { color: '#7C3AED' }]}>{occupancyRate}%</Text>
-          <Text style={styles.metricSub}>{stats.occupiedSlots} / {stats.totalCapacity} Slots</Text>
-        </View>
-
-        <View style={[styles.metricCard, { borderLeftColor: '#F59E0B' }]}>
-          <Text style={styles.metricLabel}>Pending Approvals</Text>
-          <Text style={[styles.metricValue, { color: '#F59E0B' }]}>{stats.pendingApprovals}</Text>
-          <Text style={styles.metricSub}>Requires attention</Text>
-        </View>
-
-        <View style={[styles.metricCard, { borderLeftColor: '#10B981' }]}>
-          <Text style={styles.metricLabel}>Active Passes</Text>
-          <Text style={[styles.metricValue, { color: '#10B981' }]}>{stats.activePasses}</Text>
-          <Text style={styles.metricSub}>{stats.occupiedSlots} occupied now</Text>
-        </View>
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <TouchableOpacity onPress={() => router.push('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+      </View>
+      <View style={styles.actions}>
+        {[
+          { label: 'View\nSlots', icon: 'grid-outline' as const, onPress: () => router.push('/slot') },
+          { label: 'Manage\nPass', icon: 'checkmark-circle-outline' as const, onPress: () => router.push('/approvals') },
+          { label: 'Issue\nPenalty', icon: 'warning-outline' as const, onPress: () => router.push('/penalty') },
+          { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: handleBroadcastAlert },
+        ].map((item) => (
+          <TouchableOpacity key={item.label} style={styles.action} onPress={item.onPress}>
+            <View style={styles.actionIcon}>
+              <Ionicons name={item.icon} size={22} color={theme.accent} />
+            </View>
+            <Text style={styles.actionLabel}>{item.label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
-      <Text style={styles.sectionTitle}>Unregistered parking</Text>
-      <Text style={styles.headerSubtitle}>Students who park without registering pay RM {parkingController.fees.penalty.toFixed(2)} from their wallet after scanning this QR.</Text>
-      <TextInput
-        placeholder="Vehicle plate"
-        value={penaltyPlate}
-        onChangeText={setPenaltyPlate}
-        autoCapitalize="characters"
-        style={styles.input}
-      />
-      <TouchableOpacity
-        style={[styles.actionBtn, { marginBottom: 12 }]}
-        onPress={async () => {
-          if (!penaltyPlate.trim() || !staffId) return;
-          try {
-            const issued = await parkingController.issueUnregisteredPenalty(penaltyPlate, staffId);
-            setPenalty(issued);
-          } catch (error: any) {
-            setPenalty(null);
-            Alert.alert('No penalty issued', error.message || 'Please try again.');
-          }
-        }}
-      >
-        <Text style={styles.actionBtnText}>Issue penalty and show QR</Text>
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>Zone Overview</Text>
+        <TouchableOpacity onPress={() => router.push('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.zoneRow}>
+        {zones.map((zone) => {
+          const total = Number(zone.total_slots) || 0;
+          const occupied = Number(zone.occupied_slots) || 0;
+          const percent = total > 0 ? Math.round((occupied / total) * 100) : 0;
+          return (
+            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push('/slot')}>
+              <Text style={styles.zoneName} numberOfLines={1}>{zone.zone_name}</Text>
+              <Text style={styles.zoneCount}>{occupied}/{total}</Text>
+              <Text style={[styles.zonePercent, { color: heat(percent) }]}>{percent}%</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>Recent Activity</Text>
+        <TouchableOpacity onPress={() => router.push('/approvals')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+      </View>
+      {recentPasses.length === 0 ? <Text style={styles.muted}>No recent pass activity yet.</Text> : null}
+      {recentPasses.map((pass) => {
+        const approved = pass.status === 'Approved & Active';
+        return (
+          <View key={pass.id} style={styles.activity}>
+            <View style={[styles.activityIcon, { backgroundColor: approved ? '#DCFCE7' : '#FEF3C7' }]}>
+              <Ionicons name={approved ? 'checkmark-circle' : 'alert-circle'} size={18} color={approved ? '#16A34A' : '#D97706'} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.activityTitle}>{approved ? 'Pass Approved' : pass.status}</Text>
+              <Text style={styles.muted}>{pass.pass_type}</Text>
+            </View>
+            <Text style={styles.time}>{when(pass.created_at)}</Text>
+          </View>
+        );
+      })}
+
+      <Text style={styles.sectionTitle}>Vehicles on campus</Text>
+      {sessions.length === 0 ? <Text style={styles.muted}>No open parking sessions.</Text> : null}
+      {sessions.map((session) => (
+        <View key={session.id} style={styles.activity}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.activityTitle}>{session.plate}</Text>
+            <Text style={styles.muted}>{session.zone}</Text>
+          </View>
+          <Text style={styles.time}>{when(session.parkedAt)}</Text>
+        </View>
+      ))}
+
+      <Text style={styles.sectionTitle}>Fee summary</Text>
+      <TextInput value={fromDate} onChangeText={setFromDate} placeholder="From YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
+      <TextInput value={untilDate} onChangeText={setUntilDate} placeholder="Until YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
+      <TouchableOpacity style={styles.primary} onPress={() => void loadSummary()}>
+        <Text style={styles.primaryText}>Total this range</Text>
       </TouchableOpacity>
-      {penalty && (
-        <View style={{ alignItems: 'center', marginBottom: 20 }}>
-          <Image
-            source={{ uri: `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(penalty.qr_code_hash)}` }}
-            style={{ width: 180, height: 180, marginBottom: 8 }}
-          />
-          <Text style={styles.metricSub}>{penalty.plate_number} · RM {Number(penalty.amount).toFixed(2)} · {penalty.status}</Text>
-          <Text style={styles.metricSub}>{penalty.qr_code_hash}</Text>
-        </View>
-      )}
+      <View style={styles.activity}>
+        <Text style={styles.activityTitle}>Parking RM {summary.parking.toFixed(2)}</Text>
+      </View>
+      <View style={styles.activity}>
+        <Text style={styles.activityTitle}>Pass fees RM {summary.passFee.toFixed(2)}</Text>
+      </View>
+      <View style={styles.activity}>
+        <Text style={styles.activityTitle}>Penalties RM {summary.penalty.toFixed(2)}</Text>
+      </View>
+      <Text style={styles.muted}>Unpaid penalties: {summary.unpaid}</Text>
 
-      <Text style={styles.sectionTitle}>Deactivate student account</Text>
-      <TextInput
-        placeholder="Student ID to remove"
-        value={studentToRemove}
-        onChangeText={setStudentToRemove}
-        autoCapitalize="none"
-        style={styles.input}
-      />
-      <TouchableOpacity
-        style={[styles.actionBtn, { marginBottom: 20 }]}
-        onPress={() => {
-          Alert.alert(
-            'Remove student',
-            `Permanently delete account ${studentToRemove.trim()}? They will no longer be able to log in.`,
-            [
+      <TouchableOpacity style={styles.banner} onPress={handleBroadcastAlert}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.bannerTitle}>Keep Our Campus{'\n'}Parking Orderly</Text>
+          <Text style={styles.bannerSub}>Report congestion to every student.</Text>
+        </View>
+        <View style={styles.bannerIcon}>
+          <Ionicons name="megaphone" size={26} color={theme.accent} />
+        </View>
+      </TouchableOpacity>
+
+      {composerOpen ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Broadcasts</Text>
+          <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
+          <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} style={styles.input} />
+          <TouchableOpacity
+            style={styles.primary}
+            onPress={async () => {
+              if (!title.trim() || !message.trim()) {
+                Alert.alert('Missing details', 'Enter a title and message.');
+                return;
+              }
+              try {
+                if (editingId) {
+                  await staffController.updateBroadcast(editingId, title.trim(), message.trim(), staffId);
+                  setEditingId(null);
+                } else if (staffId) {
+                  await staffController.broadcast(staffId, title.trim(), message.trim());
+                }
+                setTitle('');
+                setMessage('');
+                load();
+              } catch (error: any) {
+                Alert.alert('Save failed', error.message || 'Please try again.');
+              }
+            }}
+          >
+            <Text style={styles.primaryText}>{editingId ? 'Update broadcast' : 'Create broadcast'}</Text>
+          </TouchableOpacity>
+          {notices.map((notice) => (
+            <View key={notice.id} style={styles.notice}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.activityTitle}>{notice.title}</Text>
+                <Text style={styles.muted}>{notice.message}</Text>
+              </View>
+              <TouchableOpacity onPress={() => { setEditingId(notice.id); setTitle(notice.title); setMessage(notice.message); }}>
+                <Text style={styles.link}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={async () => { await staffController.deleteBroadcast(notice.id, staffId); load(); }}>
+                <Text style={styles.danger}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Remove a student</Text>
+        <TextInput placeholder="Student ID" placeholderTextColor={theme.muted} value={studentToRemove} onChangeText={setStudentToRemove} autoCapitalize="none" style={styles.input} />
+        <TouchableOpacity
+          style={styles.dangerButton}
+          onPress={() => {
+            Alert.alert('Remove student', `Permanently delete account ${studentToRemove.trim()}?`, [
               { text: 'Cancel', style: 'cancel' },
               {
                 text: 'Delete',
@@ -185,168 +335,63 @@ export default function StaffDashboardScreen() {
                   }
                 },
               },
-            ],
-          );
-        }}
-      >
-        <Text style={styles.actionBtnText}>Delete student account</Text>
-      </TouchableOpacity>
-
-      {/* Quick Actions */}
-      <Text style={styles.sectionTitle}>Quick Operations</Text>
-      <View style={styles.quickActionRow}>
-        <TouchableOpacity style={styles.actionBtn} onPress={handleBroadcastAlert}>
-          <Ionicons name="megaphone" size={22} color="#7C3AED" />
-          <Text style={styles.actionBtnText}>Campus Broadcast</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() =>
-            Alert.alert(
-              'Occupancy snapshot',
-              `${stats.occupiedSlots} occupied / ${stats.totalCapacity} total (${occupancyRate}%). ${stats.pendingApprovals} pending passes.`,
-            )
-          }
+            ]);
+          }}
         >
-          <Ionicons name="download-outline" size={22} color="#10B981" />
-          <Text style={styles.actionBtnText}>Occupancy Snapshot</Text>
+          <Text style={styles.danger}>Delete student account</Text>
         </TouchableOpacity>
-      </View>
-
-      <Text style={styles.sectionTitle}>Broadcasts (Create / Read / Update / Delete)</Text>
-      <TextInput placeholder="Title" value={title} onChangeText={setTitle} style={styles.input} />
-      <TextInput placeholder="Message" value={message} onChangeText={setMessage} style={[styles.input, { marginBottom: 10 }]} />
-      <TouchableOpacity
-        style={[styles.actionBtn, { marginBottom: 12 }]}
-        onPress={async () => {
-          if (!title.trim() || !message.trim()) {
-            Alert.alert('Missing details', 'Enter a title and message.');
-            return;
-          }
-          try {
-            if (editingId) {
-              await staffController.updateBroadcast(editingId, title.trim(), message.trim(), staffId);
-              setEditingId(null);
-            } else {
-              if (!staffId) return;
-              await staffController.broadcast(staffId, title.trim(), message.trim());
-            }
-            setTitle('');
-            setMessage('');
-            load();
-          } catch (error: any) {
-            Alert.alert('Save failed', error.message || 'Please try again.');
-          }
-        }}
-      >
-        <Text style={styles.actionBtnText}>{editingId ? 'Update Broadcast' : 'Create Broadcast'}</Text>
-      </TouchableOpacity>
-      {notices.map((notice) => (
-        <View key={notice.id} style={styles.logCard}>
-          <Text style={styles.logText}>{notice.title}</Text>
-          <Text style={[styles.logText, { color: '#64748B' }]}>{notice.message}</Text>
-          <View style={styles.quickActionRow}>
-            <TouchableOpacity
-              onPress={() => {
-                setEditingId(notice.id);
-                setTitle(notice.title);
-                setMessage(notice.message);
-              }}
-            >
-              <Text style={{ color: '#7C3AED', fontWeight: '700' }}>Edit</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={async () => {
-                await staffController.deleteBroadcast(notice.id, staffId);
-                load();
-              }}
-            >
-              <Text style={{ color: '#DC2626', fontWeight: '700' }}>Delete</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ))}
-
-      <Text style={styles.sectionTitle}>Recent Activity Logs</Text>
-      <View style={styles.logCard}>
-        {recentPasses.length === 0 ? (
-          <Text style={styles.logText}>No recent pass activity yet.</Text>
-        ) : (
-          recentPasses.map((pass, index) => (
-            <View key={pass.id}>
-              <View style={styles.logItem}>
-                <Ionicons
-                  name={pass.status === 'Approved & Active' ? 'checkmark-circle' : 'alert-circle'}
-                  size={16}
-                  color={pass.status === 'Approved & Active' ? '#10B981' : '#F59E0B'}
-                />
-                <Text style={styles.logText}>
-                  {pass.id} • {pass.pass_type} • {pass.status}
-                </Text>
-              </View>
-              {index < recentPasses.length - 1 ? <View style={styles.logDivider} /> : null}
-            </View>
-          ))
-        )}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F5FB' },
-  contentContainer: { padding: 20, paddingBottom: 100 },
-  header: { marginBottom: 20 },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: '#1E293B' },
-  headerSubtitle: { fontSize: 14, color: '#64748B', marginTop: 2 },
-  warningBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 20,
-    gap: 8,
-  },
-  warningText: { color: '#B45309', fontWeight: '600', fontSize: 13 },
-  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
-  metricCard: {
-    width: '48%',
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 16,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  metricLabel: { fontSize: 12, color: '#64748B', fontWeight: '600' },
-  metricValue: { fontSize: 28, fontWeight: '800', marginVertical: 4 },
-  metricSub: { fontSize: 11, color: '#94A3B8' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 12 },
-  quickActionRow: { flexDirection: 'row', gap: 12, marginBottom: 24 },
-  actionBtn: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 6,
-  },
-  actionBtnText: { fontSize: 13, fontWeight: '600', color: '#1E293B' },
-  logCard: { backgroundColor: '#FFFFFF', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', gap: 12 },
-  logItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logText: { fontSize: 13, color: '#334155' },
-  logDivider: { height: 1, backgroundColor: '#F1F5F9' },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 8,
-  },
+  page: { flex: 1, backgroundColor: theme.page },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
+  content: { padding: 20, paddingBottom: 120 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+  hello: { fontSize: 24, fontWeight: '800', color: theme.ink },
+  helloSub: { color: theme.muted, marginTop: 2, fontSize: 13 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: '#F43F5E' },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+  hero: { borderRadius: 28, padding: 20, flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
+  heroLabel: { color: '#EDE9FE', fontWeight: '600' },
+  heroNumber: { color: '#FFFFFF', fontSize: 42, fontWeight: '800', marginVertical: 4 },
+  heroStat: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  pip: { width: 8, height: 8, borderRadius: 4 },
+  heroStatText: { color: '#EDE9FE', flex: 1 },
+  heroStatValue: { color: '#FFFFFF', fontWeight: '800' },
+  ring: { width: 96, height: 96, borderRadius: 48, borderWidth: 9, borderColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
+  ringValue: { color: '#FFFFFF', fontWeight: '800', fontSize: 20 },
+  ringLabel: { color: '#EDE9FE', fontSize: 10, marginTop: 2 },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 6 },
+  sectionTitle: { fontSize: 17, fontWeight: '800', color: theme.ink },
+  link: { color: theme.accent, fontWeight: '700' },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+  action: { alignItems: 'center', width: 72 },
+  actionIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  actionLabel: { textAlign: 'center', color: theme.ink, fontSize: 11, fontWeight: '700' },
+  zoneRow: { gap: 10, paddingBottom: 8 },
+  zoneCard: { width: 92, backgroundColor: theme.surface, borderRadius: 18, padding: 12 },
+  zoneName: { fontWeight: '800', color: theme.ink, fontSize: 13 },
+  zoneCount: { color: theme.ink, fontWeight: '800', marginTop: 10 },
+  zonePercent: { fontWeight: '800', marginTop: 2 },
+  activity: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 16, padding: 12, marginBottom: 8 },
+  activityIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  activityTitle: { color: theme.ink, fontWeight: '800' },
+  muted: { color: theme.muted, fontSize: 12, marginTop: 2 },
+  time: { color: theme.muted, fontSize: 12 },
+  banner: { marginTop: 12, backgroundColor: '#EDE9FE', borderRadius: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bannerTitle: { color: theme.ink, fontWeight: '800', fontSize: 16, lineHeight: 22 },
+  bannerSub: { color: theme.muted, marginTop: 4, fontSize: 12 },
+  bannerIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: theme.surface, borderRadius: 20, padding: 16, marginTop: 14 },
+  input: { backgroundColor: theme.page, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, marginTop: 8, color: theme.ink },
+  primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
+  primaryText: { color: '#FFFFFF', fontWeight: '800' },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  danger: { color: '#DC2626', fontWeight: '700' },
+  dangerButton: { backgroundColor: '#FEF2F2', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 10 },
 });

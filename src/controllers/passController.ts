@@ -1,7 +1,7 @@
-import { semesterPassFee } from '../constants/parkingFees';
 import { supabase } from '../../lib/supabase';
-import { api } from '../services/api';
 import { ParkingPasses, PassType } from '../models/parking_passes';
+import { CAMPUS_PASS_LIMIT, isVipZoneName, semesterPassFee, VIP_STUDENT_LIMIT } from '../rules/parkingFees';
+import { api } from '../services/api';
 
 function durationForType(passType: string) {
   if (passType.startsWith('Semester')) return 120;
@@ -15,12 +15,84 @@ function toPassType(passType: string): PassType {
   return 'Monthly';
 }
 
+export async function settleExpiredPasses(passes: ParkingPasses[]): Promise<ParkingPasses[]> {
+  const now = Date.now();
+  const due = passes.filter((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() < now);
+  await Promise.all(due.map((pass) => api.parking_passes.updateStatus(pass.id, 'Expired').catch(() => null)));
+  if (!due.length) return passes;
+  const ids = new Set(due.map((pass) => pass.id));
+  return passes.map((pass) => (ids.has(pass.id) ? { ...pass, status: 'Expired' as const } : pass));
+}
+
+function rangesOverlap(from: string, until: string, otherFrom: string, otherUntil: string) {
+  return new Date(from).getTime() < new Date(otherUntil).getTime() && new Date(otherFrom).getTime() < new Date(until).getTime();
+}
+
+async function activeApprovedPasses() {
+  const rows = await api.parking_passes.getByStatus('Approved & Active');
+  const settled = await settleExpiredPasses(rows);
+  const now = Date.now();
+  return settled.filter((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now);
+}
+
+export async function campusPassQuota() {
+  const active = await activeApprovedPasses();
+  return { used: active.length, limit: CAMPUS_PASS_LIMIT };
+}
+
+export async function assertCampusPassRoom() {
+  const { used, limit } = await campusPassQuota();
+  if (used >= limit) {
+    throw new Error(`Campus pass quota is full (${used}/${limit}).`);
+  }
+}
+
+export async function remindExpiringPasses(studentId: string, passes: ParkingPasses[]) {
+  const now = Date.now();
+  const week = 7 * 24 * 60 * 60 * 1000;
+  const due = passes.filter((pass) => {
+    if (pass.status !== 'Approved & Active') return false;
+    const until = new Date(pass.valid_until).getTime();
+    return until >= now && until - now <= week;
+  });
+  if (!due.length) return;
+  const notes = await api.notifications.getByStudent(studentId).catch(() => []);
+  await Promise.all(due.map(async (pass) => {
+    if (notes.some((notice) => notice.body.includes(pass.id))) return;
+    await api.notifications.create({
+      student_id: studentId,
+      title: 'Pass expires soon',
+      body: `Pass ${pass.id} expires on ${pass.valid_until.slice(0, 10)}.`,
+    }).catch(() => null);
+  }));
+}
+
+export async function assertVipStudentRoom(studentId: string) {
+  const own = await settleExpiredPasses(await api.parking_passes.getByUser(studentId));
+  const now = Date.now();
+  const hasPass = own.some((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now);
+  if (!hasPass) {
+    throw new Error('VIP zones are limited to students with an active pass.');
+  }
+  const zones = await api.parking_zones.getAll();
+  const vipIds = zones.filter((zone) => isVipZoneName(zone.zone_name)).map((zone) => zone.id);
+  if (!vipIds.length) return;
+  const logs = await api.parking_logs.getByZones(vipIds);
+  const approvedStudents = new Set((await activeApprovedPasses()).map((pass) => pass.student_id));
+  const holders = new Set(logs.map((log) => log.student_id).filter((id) => approvedStudents.has(id)));
+  if (!holders.has(studentId) && holders.size >= VIP_STUDENT_LIMIT) {
+    throw new Error(`VIP zones already have ${VIP_STUDENT_LIMIT} approved students.`);
+  }
+}
+
 export const passController = {
   async getStudentPasses(studentId: string) {
-    const [passes, cars] = await Promise.all([
+    const [loaded, cars] = await Promise.all([
       api.parking_passes.getByUser(studentId),
       api.vehicles.getByUserId(studentId),
     ]);
+    const passes = await settleExpiredPasses(loaded);
+    await remindExpiringPasses(studentId, passes);
     const activePass = passes.find((pass) => pass.status === 'Approved & Active')
       ?? passes.find((pass) => pass.status === 'Pending')
       ?? null;
@@ -28,6 +100,7 @@ export const passController = {
   },
 
   async applyPass(studentId: string, plateNumber: string, passType: string, semester?: { from: string; until: string }): Promise<ParkingPasses[]> {
+    await assertCampusPassRoom();
     const car = await api.vehicles.getByPlate(plateNumber);
     if (!car || car.student_id !== studentId) throw new Error('Register this vehicle first.');
     const type = toPassType(passType);
@@ -41,6 +114,15 @@ export const passController = {
       validUntil = new Date(`${semester.until}T00:00:00`);
     } else {
       validUntil.setDate(validUntil.getDate() + durationForType(type));
+    }
+    const existing = await api.parking_passes.getByUser(studentId);
+    const clash = existing.find((pass) => (
+      pass.pass_type === type
+      && (pass.status === 'Pending' || pass.status === 'Approved & Active')
+      && rangesOverlap(validFrom, validUntil.toISOString(), pass.valid_from, pass.valid_until)
+    ));
+    if (clash) {
+      throw new Error('You already have a pending or active pass of this type for those dates.');
     }
     return api.parking_passes.create({
       student_id: studentId,
@@ -89,8 +171,10 @@ export const passController = {
   },
 
   async cancelPass(passId: string) {
-    return api.parking_passes.remove(passId);
+    return api.parking_passes.updateStatus(passId, 'Cancelled');
   },
+
+  campusPassQuota,
 
   remainingTime(endDate: string) {
     const end = endDate.includes('T') ? new Date(endDate) : new Date(`${endDate}T23:59:59`);

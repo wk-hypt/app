@@ -5,4 +5,5 @@ export interface Vehicles {
   car_model: string;
   color?: string;
   road_tax_url?: string;
+  created_at?: string;
 }

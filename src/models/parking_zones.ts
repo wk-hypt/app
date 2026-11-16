@@ -42,6 +42,22 @@ export interface CampusParkingLot extends SelectedParkingZone {
     }[level];
   }
   
+  export const ZONE_STATUSES = ['Open', 'Under Maintenance', 'Closed'] as const;
+
+  export function assertZoneStatus(status: string) {
+    if (!ZONE_STATUSES.includes(status as (typeof ZONE_STATUSES)[number])) {
+      throw new Error('Status must be Open, Under Maintenance, or Closed.');
+    }
+  }
+
+  export function markerForZone(status: string | undefined, available: number, total: number) {
+    if (status === 'Under Maintenance' || status === 'Closed') {
+      return { color: '#64748B', label: status };
+    }
+    const level = occupancyLevel(available, total);
+    return { color: occupancyColor(level), label: occupancyLabel(level) };
+  }
+
   export function occupancyLabel(level: OccupancyLevel) {
     return {
       green: 'Lots of spots',

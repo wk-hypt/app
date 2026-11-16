@@ -1,10 +1,11 @@
-import { PARKING_FEE_WITH_PASS, PARKING_FEE_WITHOUT_PASS, PASS_FEE, UNREGISTERED_PENALTY } from '../constants/parkingFees';
-import { recordAudit } from '../services/audit';
-import { api } from '../services/api';
 import { ParkingPasses } from '../models/parking_passes';
 import { Penalties } from '../models/penalties';
 import { TransactionType } from '../models/transactions';
 import { Wallet } from '../models/wallets';
+import { isVipZoneName, PARKING_FEE_WITH_PASS, PARKING_FEE_WITHOUT_PASS, PASS_FEE, UNREGISTERED_PENALTY } from '../rules/parkingFees';
+import { api } from '../services/api';
+import { recordAudit } from './dashboardController';
+import { assertVipStudentRoom } from './passController';
 
 function hasActivePass(passes: ParkingPasses[]) {
   const now = Date.now();
@@ -109,6 +110,7 @@ export const parkingController = {
     const zone = await api.parking_zones.getById(zoneId);
     const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0));
     if (available <= 0) throw new Error('This zone is full.');
+    if (isVipZoneName(zone.zone_name)) await assertVipStudentRoom(studentId);
     const log = await api.parking_logs.register({ student_id: studentId, vehicle_id: vehicleId, zone_id: zoneId });
     await shiftOccupied(zoneId, 1);
     return log;
@@ -125,7 +127,7 @@ export const parkingController = {
     return { fee, discounted: fee === PARKING_FEE_WITH_PASS };
   },
 
-  async issueUnregisteredPenalty(plateNumber: string, staffId: string): Promise<Penalties> {
+  async issueUnregisteredPenalty(plateNumber: string, staffId: string, remarks?: string): Promise<Penalties> {
     const car = await api.vehicles.getByPlate(plateNumber);
     if (!car) throw new Error('This plate is not registered to a student.');
     const open = await api.parking_logs.getOpenByVehicle(car.id);
@@ -134,7 +136,7 @@ export const parkingController = {
       student_id: car.student_id,
       issued_by_staff_id: staffId,
       qr_code_hash: `PEN-${Date.now()}-${car.plate_number.replace(/\s/g, '')}`,
-      reason: 'Did not register parking',
+      reason: remarks?.trim() || 'Did not register parking',
       amount: UNREGISTERED_PENALTY,
       status: 'unpaid',
       plate_number: car.plate_number,

@@ -1,22 +1,26 @@
-import { Ionicons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { Alert, FlatList, Modal, Platform, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { parkingController } from '../../controllers/parkingController';
 import { Transaction, TransactionType } from '../../models/transactions';
 import { api } from '../../services/api';
+import { studentTheme as theme } from '../../theme/palette';
 
 const TX_LABEL: Record<TransactionType, string> = {
-  topup: 'Wallet top-up',
+  topup: 'Top Up Wallet',
   pass_fee: 'Pass fee',
   penalty_fine: 'Penalty',
-  parking: 'Parking fee',
+  parking: 'Parking Payment',
 };
 
 export default function WalletScreen() {
   const { currentUser } = useAuth();
+  const params = useLocalSearchParams<{ scan?: string }>();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -41,6 +45,15 @@ export default function WalletScreen() {
     load().catch((error) => console.log(error));
   }, [load]));
 
+  useEffect(() => {
+    if (params.scan !== '1') return;
+    const timer = setTimeout(() => {
+      scanned.current = false;
+      setScanning(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [params.scan]);
+
   const payQr = async (code: string) => {
     if (!studentId || !code.trim() || paying) return;
     try {
@@ -57,89 +70,74 @@ export default function WalletScreen() {
     }
   };
 
-  const renderTransactionItem = ({ item }: { item: Transaction }) => {
-    const isPositive = item.type === 'topup';
-    return (
-      <View style={styles.transactionCard}>
-        <View style={[
-          styles.iconContainer,
-          { backgroundColor: isPositive ? '#E7F4FC' : '#FEE2E2' }
-        ]}>
-          <Ionicons
-            name={isPositive ? 'arrow-down-outline' : 'arrow-up-outline'}
-            size={18}
-            color={isPositive ? '#2E8AD4' : '#DC2626'}
-          />
-        </View>
-        <View style={styles.transactionInfo}>
-          <Text style={styles.txDescription}>{TX_LABEL[item.type] || item.type}</Text>
-          <Text style={styles.txDate}>{item.id} · {new Date(item.created_at).toLocaleString()}</Text>
-        </View>
-        <Text style={[styles.txAmount, { color: isPositive ? '#15946A' : '#E11D48' }]}>
-          {isPositive ? '+' : '-'}RM {Number(item.amount).toFixed(2)}
-        </Text>
-      </View>
-    );
+  const openScan = () => {
+    scanned.current = false;
+    setScanning(true);
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content"/>
+    <View style={styles.page}>
+      <StatusBar barStyle="dark-content" />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Text style={styles.title}>My Wallet</Text>
 
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Student Wallet</Text>
-      </View>
+        <LinearGradient colors={[theme.hero, theme.heroDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.balanceCard}>
+          <View style={styles.balanceHead}>
+            <Text style={styles.balanceLabel}>Total Balance</Text>
+            <MaterialIcons name="account-balance-wallet" color="#FFFFFF" size={22} />
+          </View>
+          <Text style={styles.balanceAmount}>RM {balance.toFixed(2)}</Text>
+          <View style={styles.cardActions}>
+            <TouchableOpacity style={styles.whiteButton} onPress={() => setTopUpOpen(true)}>
+              <MaterialIcons name="add-circle" color={theme.hero} size={18} />
+              <Text style={styles.whiteButtonText}>Top Up</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.ghostButton} onPress={openScan}>
+              <MaterialIcons name="qr-code-scanner" color="#FFFFFF" size={18} />
+              <Text style={styles.ghostButtonText}>Scan</Text>
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
 
-      {/* Glassmorphism Balance Card */}
-      <View style={styles.balanceCard}>
-        <View style={styles.balanceHeader}>
-          <Text style={styles.balanceLabel}>Total Available Balance</Text>
-          <Ionicons name="wallet-outline" size={20} color="#FFFFFF" />
-        </View>
-        
-        <Text style={styles.balanceAmount}>RM {balance.toFixed(2)}</Text>
-        
-        <View style={styles.cardActionRow}>
-          <TouchableOpacity style={styles.topUpButton} activeOpacity={0.8} onPress={() => setTopUpOpen(true)}>
-            <Ionicons name="add-circle-outline" size={18} color="#2E8AD4" />
-            <Text style={styles.topUpButtonText}>Top up</Text>
+        <View style={styles.shortcuts}>
+          <TouchableOpacity style={styles.shortcut} onPress={openScan}>
+            <View style={styles.shortcutIcon}><MaterialIcons name="qr-code" color={theme.hero} size={20} /></View>
+            <Text style={styles.shortcutLabel}>Scan to Pay</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.historyButton}
-            activeOpacity={0.8}
-            onPress={() => {
-              scanned.current = false;
-              setScanning(true);
-            }}
-          >
-            <Ionicons name="qr-code-outline" size={18} color="#2E8AD4" />
-            <Text style={styles.historyButtonText}>Scan penalty</Text>
+          <TouchableOpacity style={styles.shortcut} onPress={() => setTopUpOpen(true)}>
+            <View style={styles.shortcutIcon}><MaterialIcons name="north" color={theme.hero} size={20} /></View>
+            <Text style={styles.shortcutLabel}>Top Up</Text>
           </TouchableOpacity>
         </View>
-      </View>
 
-      {/* Transactions Section */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Recent Transactions</Text>
-        <TouchableOpacity>
-          <Text style={styles.seeAllText}>View All</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Transaction List */}
-      <FlatList
-        data={transactions}
-        keyExtractor={(item) => item.id}
-        renderItem={renderTransactionItem}
-        contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={<Text style={styles.txDate}>No transactions yet.</Text>}
-      />
+        <Text style={styles.sectionTitle}>Transaction History</Text>
+        {transactions.length === 0 ? <Text style={styles.empty}>No transactions yet.</Text> : null}
+        {transactions.map((item) => {
+          const incoming = item.type === 'topup';
+          return (
+            <View key={item.id} style={styles.tx}>
+              <View style={[styles.txIcon, { backgroundColor: incoming ? '#E8F8EF' : '#FDECEC' }]}>
+                <MaterialIcons
+                  name={incoming ? 'south-west' : 'north-east'}
+                  color={incoming ? theme.success : theme.danger}
+                  size={18}
+                />
+              </View>
+              <View style={styles.txBody}>
+                <Text style={styles.txTitle}>{TX_LABEL[item.type] || item.type}</Text>
+                <Text style={styles.txDate}>{item.id} · {new Date(item.created_at).toLocaleString()}</Text>
+              </View>
+              <Text style={[styles.txAmount, { color: incoming ? theme.success : theme.danger }]}>
+                {incoming ? '+' : '-'}RM {Number(item.amount).toFixed(2)}
+              </Text>
+            </View>
+          );
+        })}
+      </ScrollView>
 
       <Modal visible={topUpOpen} animationType="slide" onRequestClose={() => setTopUpOpen(false)}>
         <SafeAreaView style={styles.scanScreen}>
-          <Text style={styles.headerTitle}>Fake card top-up</Text>
+          <Text style={styles.modalTitle}>Top up</Text>
           <Text style={styles.txDate}>Choose an amount. The card number is checked only, then thrown away.</Text>
           <View style={styles.amountRow}>
             {['20', '50', '100'].map((value) => (
@@ -148,24 +146,10 @@ export default function WalletScreen() {
               </TouchableOpacity>
             ))}
           </View>
-          <TextInput
-            value={topUpAmount}
-            onChangeText={setTopUpAmount}
-            keyboardType="decimal-pad"
-            placeholder="Amount"
-            placeholderTextColor="#94a3b8"
-            style={styles.qrInput}
-          />
-          <TextInput
-            value={cardNumber}
-            onChangeText={setCardNumber}
-            keyboardType="number-pad"
-            placeholder="Card number"
-            placeholderTextColor="#94a3b8"
-            style={styles.qrInput}
-          />
+          <TextInput value={topUpAmount} onChangeText={setTopUpAmount} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor={theme.muted} style={styles.input} />
+          <TextInput value={cardNumber} onChangeText={setCardNumber} keyboardType="number-pad" placeholder="Card number" placeholderTextColor={theme.muted} style={styles.input} />
           <TouchableOpacity
-            style={styles.modalPrimary}
+            style={styles.primary}
             onPress={async () => {
               if (!studentId || topping) return;
               const digits = cardNumber.replace(/\s/g, '');
@@ -188,17 +172,17 @@ export default function WalletScreen() {
               }
             }}
           >
-            <Text style={styles.modalPrimaryText}>{topping ? 'Adding...' : 'Add to wallet'}</Text>
+            <Text style={styles.primaryText}>{topping ? 'Adding...' : 'Add to wallet'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.modalClose} onPress={() => setTopUpOpen(false)}>
-            <Text style={styles.modalCloseText}>Close</Text>
+          <TouchableOpacity style={styles.secondary} onPress={() => setTopUpOpen(false)}>
+            <Text style={styles.secondaryText}>Close</Text>
           </TouchableOpacity>
         </SafeAreaView>
       </Modal>
 
       <Modal visible={scanning} animationType="slide" onRequestClose={() => setScanning(false)}>
         <SafeAreaView style={styles.scanScreen}>
-          <Text style={styles.headerTitle}>Scan penalty QR</Text>
+          <Text style={styles.modalTitle}>Scan penalty QR</Text>
           {Platform.OS !== 'web' && permission?.granted ? (
             <CameraView
               style={styles.camera}
@@ -211,206 +195,59 @@ export default function WalletScreen() {
               }}
             />
           ) : (
-            <TouchableOpacity style={styles.modalPrimary} onPress={requestPermission}>
-              <Text style={styles.modalPrimaryText}>{Platform.OS === 'web' ? 'Type the code below' : 'Allow camera'}</Text>
+            <TouchableOpacity style={styles.primary} onPress={requestPermission}>
+              <Text style={styles.primaryText}>{Platform.OS === 'web' ? 'Type the code below' : 'Allow camera'}</Text>
             </TouchableOpacity>
           )}
-          <TextInput
-            value={qrText}
-            onChangeText={setQrText}
-            autoCapitalize="characters"
-            placeholder="Or type the QR code"
-            placeholderTextColor="#94a3b8"
-            style={styles.qrInput}
-          />
-          <TouchableOpacity style={styles.modalPrimary} onPress={() => payQr(qrText)}>
-            <Text style={styles.modalPrimaryText}>{paying ? 'Paying...' : 'Pay from wallet'}</Text>
+          <TextInput value={qrText} onChangeText={setQrText} autoCapitalize="characters" placeholder="Or type the QR code" placeholderTextColor={theme.muted} style={styles.input} />
+          <TouchableOpacity style={styles.primary} onPress={() => payQr(qrText)}>
+            <Text style={styles.primaryText}>{paying ? 'Paying...' : 'Pay from wallet'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.modalClose} onPress={() => setScanning(false)}>
-            <Text style={styles.modalCloseText}>Close</Text>
+          <TouchableOpacity style={styles.secondary} onPress={() => setScanning(false)}>
+            <Text style={styles.secondaryText}>Close</Text>
           </TouchableOpacity>
         </SafeAreaView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F4F9FD',
-    paddingHorizontal: 20,
-  },
-  header: {
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#16324F',
-  },
-  balanceCard: {
-    backgroundColor: '#2E8AD4',
-    borderRadius: 24,
-    padding: 24,
-    marginVertical: 12,
-    boxShadow: '0 10px 20px rgba(75, 163, 232, 0.28)',
-  },
-  balanceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  balanceLabel: {
-    fontSize: 14,
-    color: '#E8F6FF',
-    fontWeight: '500',
-  },
-  balanceAmount: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginBottom: 20,
-  },
-  cardActionRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  topUpButton: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 12,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-  },
-  topUpButtonText: {
-    color: '#2E8AD4',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  historyButton: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    paddingVertical: 12,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-  },
-  historyButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 15,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#16324F',
-  },
-  seeAllText: {
-    fontSize: 14,
-    color: '#2E8AD4',
-    fontWeight: '600',
-  },
-  listContainer: {
-    paddingBottom: 120,
-  },
-  transactionCard: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: 16,
-    alignItems: 'center',
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#D7E8F5',
-  },
-  iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  transactionInfo: {
-    flex: 1,
-  },
-  txDescription: {
-    fontSize: 14,
-    color: '#16324F',
-    fontWeight: '600',
-  },
-  txDate: {
-    fontSize: 11,
-    color: '#6B8499',
-    marginTop: 3,
-  },
-  txAmount: {
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  scanScreen: {
-    flex: 1,
-    backgroundColor: '#F4F9FD',
-    padding: 20,
-    gap: 12,
-  },
-  camera: {
-    flex: 1,
-    borderRadius: 16,
-    overflow: 'hidden',
-    minHeight: 240,
-  },
+  page: { flex: 1, backgroundColor: theme.canvas },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 150 },
+  title: { textAlign: 'center', fontSize: 20, fontWeight: '800', color: theme.ink, marginBottom: 16 },
+  balanceCard: { borderRadius: 24, padding: 20 },
+  balanceHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  balanceLabel: { color: '#D6E9FF', fontWeight: '600' },
+  balanceAmount: { color: '#FFFFFF', fontSize: 36, fontWeight: '800', marginVertical: 12 },
+  cardActions: { flexDirection: 'row', gap: 12 },
+  whiteButton: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 24, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
+  whiteButtonText: { color: theme.heroDeep, fontWeight: '800' },
+  ghostButton: { flex: 1, borderRadius: 24, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+  ghostButtonText: { color: '#FFFFFF', fontWeight: '800' },
+  shortcuts: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 18 },
+  shortcut: { alignItems: 'center', width: 90 },
+  shortcutIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  shortcutLabel: { fontSize: 12, color: theme.ink, fontWeight: '600', textAlign: 'center' },
+  sectionTitle: { fontSize: 17, fontWeight: '800', color: theme.ink, marginBottom: 12 },
+  empty: { color: theme.muted, marginBottom: 12 },
+  tx: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10, gap: 10 },
+  txIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  txBody: { flex: 1 },
+  txTitle: { fontWeight: '700', color: theme.ink },
+  txDate: { color: theme.muted, fontSize: 12, marginTop: 2 },
+  txAmount: { fontWeight: '800' },
+  scanScreen: { flex: 1, backgroundColor: theme.canvas, padding: 20, gap: 12 },
+  modalTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
+  camera: { flex: 1, borderRadius: 16, overflow: 'hidden', minHeight: 240 },
   amountRow: { flexDirection: 'row', gap: 8 },
-  amountChip: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D7E8F5',
-  },
-  amountChipOn: { backgroundColor: '#2E8AD4', borderColor: '#2E8AD4' },
-  modalPrimary: {
-    backgroundColor: '#2E8AD4',
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  modalPrimaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
-  modalClose: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D7E8F5',
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  modalCloseText: { color: '#2E8AD4', fontWeight: '700', fontSize: 15 },
-  amountChipText: { color: '#16324F', fontWeight: '700' },
+  amountChip: { flex: 1, backgroundColor: theme.surface, borderRadius: 12, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
+  amountChipOn: { backgroundColor: theme.hero, borderColor: theme.hero },
+  amountChipText: { color: theme.ink, fontWeight: '700' },
   amountChipTextOn: { color: '#FFFFFF' },
-  qrInput: {
-    backgroundColor: '#FFFFFF',
-    color: '#16324F',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#D7E8F5',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
+  input: { backgroundColor: theme.surface, color: theme.ink, borderRadius: 12, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 12, paddingVertical: 12 },
+  primary: { backgroundColor: theme.hero, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
+  primaryText: { color: '#FFFFFF', fontWeight: '700' },
+  secondary: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
+  secondaryText: { color: theme.hero, fontWeight: '700' },
 });

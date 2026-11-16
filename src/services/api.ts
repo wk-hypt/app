@@ -50,6 +50,11 @@ export const api = {
       if (error) throw error
       return data
     },
+    async findByEmail(email: string): Promise<Student | null> {
+      const { data, error } = await supabase.from('students').select('*').ilike('email', email.trim()).maybeSingle()
+      if (error) throw error
+      return data
+    },
     async checkExists(id: string): Promise<Student | null> {
       const { data, error } = await supabase.from('students').select('*').eq('student_id', id).maybeSingle()
       if (error) throw error
@@ -253,9 +258,20 @@ export const api = {
       if (error) throw error
       return data
     },
+    async listParked(): Promise<ParkingLog[]> {
+      const { data, error } = await supabase.from('parking_logs').select('*').eq('status', 'parked').order('parked_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
     async getOpenByStudent(studentId: string): Promise<ParkingLog | null> {
       const ownerId = await accountId('students', studentId)
       const { data, error } = await supabase.from('parking_logs').select('*').eq('student_id', ownerId).eq('status', 'parked').maybeSingle()
+      if (error) throw error
+      return data
+    },
+    async getByZones(zoneIds: string[]): Promise<ParkingLog[]> {
+      if (!zoneIds.length) return []
+      const { data, error } = await supabase.from('parking_logs').select('*').in('zone_id', zoneIds)
       if (error) throw error
       return data
     },
@@ -314,6 +330,11 @@ export const api = {
   transactions: {
     async getById(transactionId: string): Promise<Transaction> {
       const { data, error } = await supabase.from('transactions').select('*').eq('id', transactionId).single()
+      if (error) throw error
+      return data
+    },
+    async getAll(): Promise<Transaction[]> {
+      const { data, error } = await supabase.from('transactions').select('*').order('created_at', { ascending: false })
       if (error) throw error
       return data
     },
@@ -456,7 +477,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(notice: Omit<Notification, 'id' | 'created_at' | 'is_read'> & { is_read?: boolean }): Promise<Notification[]> {
+    async create(notice: Omit<Notification, 'id' | 'created_at' | 'is_read' | 'issued_by_staff_id'> & { is_read?: boolean; issued_by_staff_id?: string | null }): Promise<Notification[]> {
       const { data, error } = await supabase.from('notifications').insert([notice]).select()
       if (error) throw error
       return data

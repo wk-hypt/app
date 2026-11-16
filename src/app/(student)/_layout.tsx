@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, Tabs } from "expo-router";
-import { Pressable, PressableProps, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { studentTheme } from "../../theme/palette";
@@ -9,32 +9,11 @@ export const unstable_settings = {
   anchor: "home",
 };
 
-function WalletTabButton({
-  onPress,
-  onLongPress,
-  accessibilityState,
-  style,
-}: {
-  onPress?: PressableProps["onPress"];
-  onLongPress?: PressableProps["onLongPress"];
-  accessibilityState?: { selected?: boolean };
-  style?: StyleProp<ViewStyle>;
-}) {
-  const selected = accessibilityState?.selected;
+function TabBarBackground() {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Wallet"
-      accessibilityState={accessibilityState}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={[style, styles.walletSlot]}
-    >
-      <View style={[styles.walletCircle, selected && styles.walletCircleOn]}>
-        <Ionicons name="wallet" size={26} color={selected ? '#FFFFFF' : '#1668A8'} />
-      </View>
-      <Text style={[styles.walletLabel, selected && styles.walletLabelOn]}>Wallet</Text>
-    </Pressable>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={styles.bar} />
+    </View>
   );
 }
 
@@ -48,18 +27,18 @@ export default function StudentLayout() {
 
   return (
     <Tabs
+      backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
           position: "absolute",
           borderTopWidth: 0,
-          backgroundColor: studentTheme.surface,
-          height: insets.bottom + 68,
+          backgroundColor: "#FFFFFF",
+          height: insets.bottom + 64 ,
           paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-          paddingTop: 8,
           overflow: "visible",
-          boxShadow: "0 -4px 16px rgba(75, 163, 232, 0.12)",
         },
+        tabBarBackground: () => <TabBarBackground />,
         tabBarActiveTintColor: studentTheme.accentDeep,
         tabBarInactiveTintColor: studentTheme.tabInactive,
         tabBarItemStyle: { overflow: "visible" },
@@ -86,17 +65,12 @@ export default function StudentLayout() {
         }}
       />
 
-      <Tabs.Screen
+    <Tabs.Screen
         name="wallet"
         options={{
-          tabBarShowLabel: false,
-          tabBarButton: (props) => (
-            <WalletTabButton
-              onPress={props.onPress}
-              onLongPress={props.onLongPress ?? undefined}
-              accessibilityState={props.accessibilityState}
-              style={props.style}
-            />
+          tabBarLabel: "Wallet",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? "wallet" : "wallet-outline"} color={color as string} size={23} />
           ),
         }}
       />
@@ -125,33 +99,12 @@ export default function StudentLayout() {
 }
 
 const styles = StyleSheet.create({
-  walletSlot: {
-    alignItems: "center",
-    justifyContent: "flex-end",
-    overflow: "visible",
-    top: -16,
-  },
-  walletCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: studentTheme.circle,
-    borderWidth: 4,
-    borderColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    boxShadow: "0 8px 16px rgba(75, 163, 232, 0.38)",
-  },
-  walletCircleOn: {
-    backgroundColor: studentTheme.accent,
-  },
-  walletLabel: {
-    marginTop: 4,
-    fontSize: 11,
-    fontWeight: "600",
-    color: studentTheme.tabInactive,
-  },
-  walletLabelOn: {
-    color: studentTheme.accentDeep,
+  bar: {
+    position: "absolute",
+    flex: 1,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#FFFFFF",
   },
 });

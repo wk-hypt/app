@@ -1,5 +1,6 @@
 import { api } from '@/services/api'
 import { Alert } from 'react-native'
+import { consumeResetCode, issueResetCode } from '../services/resetCode'
 
 export const AuthController = {
   async handleStudentAuthAction(studentId: string, pass: string, onSuccess: (user: any) => void) {
@@ -47,6 +48,49 @@ export const AuthController = {
     } catch (error: any) {
       console.log('Login error:', error)
       Alert.alert('Login Failed', 'Invalid Staff ID or Password.')
+    }
+  },
+
+  async requestPasswordReset(email: string) {
+    if (!email.trim() || !email.includes('@')) {
+      Alert.alert('Email', 'Enter the email on the student account.')
+      return false
+    }
+    try {
+      const student = await api.students.findByEmail(email)
+      if (!student) {
+        Alert.alert('Email not found', 'Use the email saved on the student account.')
+        return false
+      }
+      const code = await issueResetCode(email)
+      Alert.alert('Reset code', `Code for ${email.trim()}: ${code}. It expires in 5 minutes.`)
+      return true
+    } catch (error: any) {
+      Alert.alert('Could not create a code', error.message || 'Please try again.')
+      return false
+    }
+  },
+
+  async confirmPasswordReset(email: string, code: string, nextPassword: string) {
+    if (nextPassword.trim().length < 4) {
+      Alert.alert('Password', 'Enter a new password of at least 4 characters.')
+      return false
+    }
+    try {
+      await consumeResetCode(email, code)
+      const student = await api.students.findByEmail(email)
+      if (!student) throw new Error('Student account not found.')
+      await api.students.update(student.student_id, {
+        full_name: student.full_name,
+        email: student.email || email.trim(),
+        programme: student.programme || '',
+        password: nextPassword.trim(),
+      })
+      Alert.alert('Password updated', 'Sign in with the new password.')
+      return true
+    } catch (error: any) {
+      Alert.alert('Reset failed', error.message || 'Please try again.')
+      return false
     }
   },
 

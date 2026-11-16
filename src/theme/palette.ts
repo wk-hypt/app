@@ -9,10 +9,15 @@ export const studentTheme = {
   muted: '#6B8499',
   line: '#D7E8F5',
   tabInactive: '#8AA4B8',
+  hero: '#2F80ED',
+  heroDeep: '#1B6FE0',
+  canvas: '#F3F8FE',
+  success: '#16A34A',
+  danger: '#E11D48',
 } as const;
 
 export const staffTheme = {
-  page: '#F7F5FB',
+  page: '#F6F3FC',
   surface: '#FFFFFF',
   accent: '#7C3AED',
   accentDeep: '#5B21B6',
