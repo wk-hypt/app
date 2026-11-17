@@ -4,6 +4,6 @@ export interface Vehicles {
   plate_number: string;
   car_model: string;
   color?: string;
-  road_tax_url?: string;
+  road_tax_url: string;
   created_at?: string;
 }

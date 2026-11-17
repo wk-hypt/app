@@ -54,3 +54,26 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+
+##Project Structure
+1. models folder (src/models)
+- purpose: entities linked with the supabase table, define the attributes behaviour
+
+2. dto (src/dto)
+- purpose: the data transfer object, define the request and responce object
+
+3. rules (src/rules)
+- purpose: define the rules of the parking system
+
+4. theme folder (src/theme)
+- purpose: set the default theme color for student page and staff page
+
+5. services (src/services/api)
+- purpose: define the crud operations of the data rows in supabase
+
+6. Auth Context (src/context/AuthContext)
+- purpose: let the system to remember who are the one currently using the system, and his/her role 
+
+7. controller (src/controllers)
+- purpose: define the business logic that needed by the system to perform seamless operation

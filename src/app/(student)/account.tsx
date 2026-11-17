@@ -235,8 +235,8 @@ export default function StudentAccountScreen() {
               style={styles.save}
               disabled={savingVehicle}
               onPress={async () => {
-                if (!student?.student_id || !plateNumber.trim() || !carModel.trim() || !carColor.trim()) {
-                  Alert.alert('Missing details', 'Please fill in plate, model, and color.');
+                if (!student?.student_id || !plateNumber.trim() || !carModel.trim() || !carColor.trim() || !roadTaxUri.trim()) {
+                  Alert.alert('Missing details', 'Please fill in plate, model, color, and a road tax photo.');
                   return;
                 }
                 try {

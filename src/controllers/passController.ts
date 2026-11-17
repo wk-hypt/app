@@ -138,31 +138,35 @@ export const passController = {
     const ext = localUri.split('.').pop()?.toLowerCase() || 'jpg';
     const path = `road-tax/${studentId}/${Date.now()}.${ext}`;
     const arrayBuffer = await fetch(localUri).then((res) => res.arrayBuffer());
-    const { error } = await supabase.storage.from('avatars').upload(path, arrayBuffer, {
+    const { error } = await supabase.storage.from('banner').upload(path, arrayBuffer, {
       contentType: mimeType ?? 'image/jpeg',
       upsert: true,
     });
     if (error) throw error;
-    const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+    const { data } = supabase.storage.from('banner').getPublicUrl(path);
     return data.publicUrl || path;
   },
 
-  async registerVehicle(studentId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl?: string) {
+  async registerVehicle(studentId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl: string) {
+    const taxUrl = roadTaxUrl.trim();
+    if (!taxUrl) throw new Error('A road tax photo is required.');
     return api.vehicles.register({
       student_id: studentId,
       plate_number: plateNumber.trim().toUpperCase(),
       car_model: carModel.trim(),
       color: color.trim(),
-      road_tax_url: roadTaxUrl,
+      road_tax_url: taxUrl,
     });
   },
 
-  async updateVehicle(carId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl?: string) {
+  async updateVehicle(carId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl: string) {
+    const taxUrl = roadTaxUrl.trim();
+    if (!taxUrl) throw new Error('A road tax photo is required.');
     return api.vehicles.update(carId, {
       plate_number: plateNumber.trim().toUpperCase(),
       car_model: carModel.trim(),
       color: color.trim(),
-      ...(roadTaxUrl ? { road_tax_url: roadTaxUrl } : {}),
+      road_tax_url: taxUrl,
     });
   },
 

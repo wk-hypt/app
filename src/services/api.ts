@@ -132,7 +132,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async register(carData: { student_id: string; plate_number: string; car_model: string; color?: string; road_tax_url?: string }): Promise<Vehicles[]> {
+    async register(carData: { student_id: string; plate_number: string; car_model: string; color?: string; road_tax_url: string }): Promise<Vehicles[]> {
       const ownerId = await accountId('students', carData.student_id)
       const { data, error } = await supabase.from('vehicles').insert([{
         student_id: ownerId,
