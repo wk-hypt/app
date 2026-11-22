@@ -121,6 +121,28 @@ export default function StudentHomeScreen() {
         <Text style={styles.hello}>{greeting()}, {firstName(student?.full_name)}!</Text>
         <Text style={styles.helloSub}>Let&apos;s find a parking spot today.</Text>
 
+        {(announcements || []).length > 0 ? (
+          <LinearGradient colors={['#F97316', '#DC2626']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.alertCard}>
+            <View style={styles.alertBadge}><Text style={styles.alertBadgeText}>ALERT</Text></View>
+            <Text style={styles.alertTitle}>{announcements?.[0].title}</Text>
+            <Text style={styles.alertBody}>{announcements?.[0].body}</Text>
+            {(announcements || []).length > 1 ? (
+              <Text style={styles.alertMore}>{(announcements || []).length - 1} more notice{(announcements || []).length > 2 ? 's' : ''}</Text>
+            ) : null}
+          </LinearGradient>
+        ) : null}
+
+        {(cars || []).length === 0 ? (
+          <TouchableOpacity style={styles.registerBanner} onPress={() => router.push({ pathname: '/account', params: { register: '1' } })}>
+            <MaterialIcons name="directions-car" color={theme.hero} size={22} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.registerTitle}>Register your vehicle</Text>
+              <Text style={styles.zoneMeta}>A plate and road-tax photo are required before a pass or a parking session.</Text>
+            </View>
+            <MaterialIcons name="chevron-right" color={theme.hero} size={20} />
+          </TouchableOpacity>
+        ) : null}
+
         <LinearGradient colors={[theme.hero, theme.heroDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroCard}>
           <Text style={styles.heroLabel}>{openLog ? 'Active Parking' : activePass ? 'Parking Pass' : 'No session yet'}</Text>
           <Text style={styles.heroPlate}>{openLog ? plate : activePass ? activePass.pass_type : 'Park when you arrive'}</Text>
@@ -141,16 +163,17 @@ export default function StudentHomeScreen() {
         </View>
         <View style={styles.actions}>
           {[
-            { label: 'Find\nParking', icon: 'place' as const, href: '/maps' },
-            { label: 'Top Up\nWallet', icon: 'account-balance-wallet' as const, href: '/wallet' },
-            { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, href: '/wallet?scan=1' },
-            { label: 'Get\nPass', icon: 'confirmation-number' as const, href: '/pass' },
+            { label: 'Find\nParking', icon: 'place' as const, href: '/maps' as const, featured: false },
+            { label: 'Register\nVehicle', icon: 'directions-car' as const, href: '/account?register=1' as const, featured: true },
+            { label: 'Top Up\nWallet', icon: 'account-balance-wallet' as const, href: '/wallet' as const, featured: false },
+            { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, href: '/wallet?scan=1' as const, featured: false },
+            { label: 'Get\nPass', icon: 'confirmation-number' as const, href: '/pass' as const, featured: false },
           ].map((action) => (
-            <TouchableOpacity key={action.label} style={styles.action} onPress={() => router.push(action.href as '/maps')}>
-              <View style={styles.actionIcon}>
-                <MaterialIcons name={action.icon} color={theme.hero} size={22} />
+            <TouchableOpacity key={action.label} style={[styles.action, action.featured && styles.actionFeatured]} onPress={() => router.push(action.href)}>
+              <View style={[styles.actionIcon, action.featured && styles.actionIconFeatured]}>
+                <MaterialIcons name={action.icon} color={action.featured ? '#FFFFFF' : theme.hero} size={22} />
               </View>
-              <Text style={styles.actionLabel}>{action.label}</Text>
+              <Text style={[styles.actionLabel, action.featured && styles.actionLabelFeatured]}>{action.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -163,16 +186,15 @@ export default function StudentHomeScreen() {
         </View>
         {zones.slice(0, 3).map((zone) => {
           const marker = markerForZone(zone.status, zone.availableSlot, zone.total_slots);
-          const dot = marker.color;
+          const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
+          const dot = closed ? '#64748B' : marker.color;
           return (
             <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push({ pathname: '/maps', params: { zone: zone.id } })}>
-              <View style={[styles.zoneIcon, { backgroundColor: theme.soft }]}>
-                <MaterialIcons name="local-parking" color={theme.hero} size={20} />
-              </View>
+              <Image source={require('../../../assets/images/logo(horizontal).png')} style={styles.zonePhoto} contentFit="cover" />
               <View style={styles.zoneBody}>
                 <Text style={styles.zoneName}>{zone.zone_name}</Text>
-                <Text style={styles.zoneMeta}>
-                  {zone.status === 'Under Maintenance' || zone.status === 'Closed' ? (
+                <Text style={[styles.zoneMeta, closed ? { color: '#64748B' } : null]}>
+                  {closed ? (
                     zone.status
                   ) : (
                     <>
@@ -229,10 +251,22 @@ const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 6 },
   sectionTitle: { fontSize: 17, fontWeight: '800', color: theme.ink },
   link: { color: theme.hero, fontWeight: '700' },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 },
-  action: { width: '23%', backgroundColor: theme.surface, borderRadius: 18, paddingVertical: 12, alignItems: 'center', boxShadow: '0 8px 18px rgba(47, 128, 237, 0.08)' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
+  action: { width: '31%', backgroundColor: theme.surface, borderRadius: 18, paddingVertical: 12, alignItems: 'center', boxShadow: '0 8px 18px rgba(47, 128, 237, 0.08)' },
+  actionFeatured: { backgroundColor: '#1D4ED8' },
   actionIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  actionIconFeatured: { backgroundColor: 'rgba(255,255,255,0.18)' },
   actionLabel: { textAlign: 'center', color: theme.ink, fontSize: 11, fontWeight: '700', lineHeight: 14 },
+  actionLabelFeatured: { color: '#FFFFFF' },
+  alertCard: { borderRadius: 22, padding: 16, marginBottom: 16 },
+  alertBadge: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 },
+  alertBadgeText: { color: '#DC2626', fontWeight: '800', fontSize: 11, letterSpacing: 0.6 },
+  alertTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  alertBody: { color: '#FFF7ED', marginTop: 6, lineHeight: 20 },
+  alertMore: { color: '#FFFFFF', fontWeight: '700', marginTop: 10, fontSize: 12 },
+  registerBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 14, marginBottom: 16, borderWidth: 1.5, borderColor: theme.hero },
+  registerTitle: { fontWeight: '800', color: theme.ink, marginBottom: 2 },
+  zonePhoto: { width: 72, height: 48, borderRadius: 12, backgroundColor: theme.soft },
   zoneCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10, gap: 12 },
   zoneIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   zoneBody: { flex: 1 },

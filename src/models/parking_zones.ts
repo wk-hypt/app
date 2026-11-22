@@ -60,9 +60,9 @@ export interface CampusParkingLot extends SelectedParkingZone {
 
   export function occupancyLabel(level: OccupancyLevel) {
     return {
-      green: 'Lots of spots',
-      yellow: '70%-90% full',
-      red: 'Completely full',
+      green: 'Below 80% full',
+      yellow: '80% to under 90% full',
+      red: '90% or more, or no slots left',
       unknown: 'No live count yet',
     }[level];
   }

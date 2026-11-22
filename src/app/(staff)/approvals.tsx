@@ -56,6 +56,10 @@ export default function StaffApprovalsScreen() {
   }, [load]);
 
   const handleAction = (item: PendingPassView, action: 'Approve' | 'Reject') => {
+    if (action === 'Reject' && !feedback.trim()) {
+      Alert.alert('Reason required', 'Enter a rejection reason before rejecting this pass.');
+      return;
+    }
     Alert.alert(
       action === 'Approve' ? 'Confirm Approval' : 'Confirm Rejection',
       `${action} this pass for ${item.studentName}?`,
@@ -69,7 +73,7 @@ export default function StaffApprovalsScreen() {
                 item.pass.id,
                 action === 'Approve' ? 'Approved & Active' : 'Rejected',
                 staffId,
-                action === 'Reject' ? feedback || 'Application declined.' : undefined,
+                action === 'Reject' ? feedback.trim() : undefined,
               );
               setFeedback('');
               await load();
@@ -115,7 +119,7 @@ export default function StaffApprovalsScreen() {
         <TextInput value={query} onChangeText={setQuery} placeholder="Search by name or plate..." placeholderTextColor={theme.muted} style={styles.searchInput} />
       </View>
       {tab === 'Pending' ? (
-        <TextInput value={feedback} onChangeText={setFeedback} placeholder="Rejection note, optional" placeholderTextColor={theme.muted} style={styles.note} />
+        <TextInput value={feedback} onChangeText={setFeedback} placeholder="Rejection reason, required to reject" placeholderTextColor={theme.muted} style={styles.note} />
       ) : null}
       {visible.length === 0 ? <Text style={styles.empty}>No {tab === 'Approved & Active' ? 'approved' : tab.toLowerCase()} applications.</Text> : null}
       {visible.map((item) => (
@@ -126,6 +130,7 @@ export default function StaffApprovalsScreen() {
               <Text style={styles.name}>{item.studentName}</Text>
               <Text style={styles.meta}>{item.carModel || item.pass.pass_type}</Text>
               <Text style={styles.meta}>{item.plateNumber || item.studentId} · {item.pass.pass_type}</Text>
+              <Text style={styles.meta}>{item.pass.valid_from?.slice(0, 10)} – {item.pass.valid_until?.slice(0, 10)}</Text>
               <Text style={styles.meta}>{when(item.pass.created_at)}</Text>
             </View>
             <View style={styles.badge}><Text style={styles.badgeText}>{tab === 'Approved & Active' ? 'Approved' : tab}</Text></View>

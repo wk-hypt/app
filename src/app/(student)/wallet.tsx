@@ -10,6 +10,7 @@ import { parkingController } from '../../controllers/parkingController';
 import { Transaction, TransactionType } from '../../models/transactions';
 import { api } from '../../services/api';
 import { studentTheme as theme } from '../../theme/palette';
+import { penaltyNoticeCode } from '../../rules/penaltyNotice';
 
 const TX_LABEL: Record<TransactionType, string> = {
   topup: 'Top Up Wallet',
@@ -30,6 +31,9 @@ export default function WalletScreen() {
   const [cardNumber, setCardNumber] = useState('');
   const [topping, setTopping] = useState(false);
   const [qrText, setQrText] = useState('');
+  const [dueAmount, setDueAmount] = useState<number | null>(null);
+  const [dueCount, setDueCount] = useState(0);
+  const [dueLabel, setDueLabel] = useState('Amount to pay');
   const [paying, setPaying] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const scanned = useRef(false);
@@ -54,15 +58,35 @@ export default function WalletScreen() {
     return () => clearTimeout(timer);
   }, [params.scan]);
 
-  const payQr = async (code: string) => {
-    if (!studentId || !code.trim() || paying) return;
+  const fillAmount = async (code: string) => {
+    if (!studentId || !code.trim()) return;
+    try {
+      const due = await parkingController.amountForNotice(studentId, code);
+      setQrText(code.trim());
+      setDueAmount(due.amount);
+      setDueCount(due.count);
+      setDueLabel(due.label);
+    } catch (error: any) {
+      setDueAmount(null);
+      setDueCount(0);
+      setDueLabel('Amount to pay');
+      scanned.current = false;
+      Alert.alert('Penalty', error.message || 'Please try again.');
+    }
+  };
+
+  const payQr = async () => {
+    if (!studentId || !qrText.trim() || paying || dueAmount == null) return;
     try {
       setPaying(true);
-      const paid = await parkingController.payPenaltyByQr(studentId, code);
+      const paid = await parkingController.payPenaltyByQr(studentId, qrText);
       setScanning(false);
       setQrText('');
+      setDueAmount(null);
+      setDueCount(0);
+      setDueLabel('Amount to pay');
       await load();
-      Alert.alert('Paid', `RM ${Number(paid?.amount ?? parkingController.fees.penalty).toFixed(2)} was taken from your wallet.`);
+      Alert.alert('Paid', `RM ${Number(paid.amount).toFixed(2)} was taken from your wallet.`);
     } catch (error: any) {
       Alert.alert('Payment failed', error.message || 'Please try again.');
     } finally {
@@ -72,6 +96,9 @@ export default function WalletScreen() {
 
   const openScan = () => {
     scanned.current = false;
+    setDueAmount(null);
+    setDueCount(0);
+    setDueLabel('Amount to pay');
     setScanning(true);
   };
 
@@ -87,16 +114,7 @@ export default function WalletScreen() {
             <MaterialIcons name="account-balance-wallet" color="#FFFFFF" size={22} />
           </View>
           <Text style={styles.balanceAmount}>RM {balance.toFixed(2)}</Text>
-          <View style={styles.cardActions}>
-            <TouchableOpacity style={styles.whiteButton} onPress={() => setTopUpOpen(true)}>
-              <MaterialIcons name="add-circle" color={theme.hero} size={18} />
-              <Text style={styles.whiteButtonText}>Top Up</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.ghostButton} onPress={openScan}>
-              <MaterialIcons name="qr-code-scanner" color="#FFFFFF" size={18} />
-              <Text style={styles.ghostButtonText}>Scan</Text>
-            </TouchableOpacity>
-          </View>
+          <Text style={styles.balanceHint}>Use the actions below to top up or pay a penalty.</Text>
         </LinearGradient>
 
         <View style={styles.shortcuts}>
@@ -135,76 +153,103 @@ export default function WalletScreen() {
         })}
       </ScrollView>
 
-      <Modal visible={topUpOpen} animationType="slide" onRequestClose={() => setTopUpOpen(false)}>
-        <SafeAreaView style={styles.scanScreen}>
-          <Text style={styles.modalTitle}>Top up</Text>
-          <Text style={styles.txDate}>Choose an amount. The card number is checked only, then thrown away.</Text>
-          <View style={styles.amountRow}>
-            {['20', '50', '100'].map((value) => (
-              <TouchableOpacity key={value} style={[styles.amountChip, topUpAmount === value && styles.amountChipOn]} onPress={() => setTopUpAmount(value)}>
-                <Text style={[styles.amountChipText, topUpAmount === value && styles.amountChipTextOn]}>RM {value}</Text>
-              </TouchableOpacity>
-            ))}
+      <Modal visible={topUpOpen} transparent animationType="slide" onRequestClose={() => setTopUpOpen(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.modalTitle}>Top up</Text>
+            <Text style={styles.txDate}>The card number is checked and then discarded.</Text>
+            <LinearGradient colors={[theme.hero, theme.heroDeep]} style={styles.miniCard}>
+              <Text style={styles.balanceLabel}>Adding</Text>
+              <Text style={styles.miniAmount}>RM {Number(topUpAmount || 0).toFixed(2)}</Text>
+            </LinearGradient>
+            <View style={styles.amountRow}>
+              {['20', '50', '100'].map((value) => (
+                <TouchableOpacity key={value} style={[styles.amountChip, topUpAmount === value && styles.amountChipOn]} onPress={() => setTopUpAmount(value)}>
+                  <Text style={[styles.amountChipText, topUpAmount === value && styles.amountChipTextOn]}>RM {value}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput value={topUpAmount} onChangeText={setTopUpAmount} keyboardType="decimal-pad" placeholder="Other amount" placeholderTextColor={theme.muted} style={styles.input} />
+            <TextInput value={cardNumber} onChangeText={setCardNumber} keyboardType="number-pad" placeholder="Card number, 13 to 19 digits" placeholderTextColor={theme.muted} style={styles.input} />
+            <TouchableOpacity
+              style={styles.primary}
+              onPress={async () => {
+                if (!studentId || topping) return;
+                const digits = cardNumber.replace(/\s/g, '');
+                if (!/^\d{13,19}$/.test(digits)) {
+                  Alert.alert('Card number', 'Enter 13 to 19 digits. Any number is accepted.');
+                  return;
+                }
+                try {
+                  setTopping(true);
+                  const next = await parkingController.topUp(studentId, Number(topUpAmount), digits);
+                  setBalance(next);
+                  setTopUpOpen(false);
+                  setCardNumber('');
+                  await load();
+                  Alert.alert('Top up', `RM ${Number(topUpAmount).toFixed(2)} was added with card ending ${digits.slice(-4)}.`);
+                } catch (error: unknown) {
+                  Alert.alert('Top up failed', error instanceof Error ? error.message : 'Please try again.');
+                } finally {
+                  setTopping(false);
+                }
+              }}
+            >
+              <Text style={styles.primaryText}>{topping ? 'Adding...' : 'Add to wallet'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.secondary} onPress={() => setTopUpOpen(false)}>
+              <Text style={styles.secondaryText}>Close</Text>
+            </TouchableOpacity>
           </View>
-          <TextInput value={topUpAmount} onChangeText={setTopUpAmount} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor={theme.muted} style={styles.input} />
-          <TextInput value={cardNumber} onChangeText={setCardNumber} keyboardType="number-pad" placeholder="Card number" placeholderTextColor={theme.muted} style={styles.input} />
-          <TouchableOpacity
-            style={styles.primary}
-            onPress={async () => {
-              if (!studentId || topping) return;
-              const digits = cardNumber.replace(/\s/g, '');
-              if (!/^\d{13,19}$/.test(digits)) {
-                Alert.alert('Card number', 'Enter 13 to 19 digits. Any number is accepted.');
-                return;
-              }
-              try {
-                setTopping(true);
-                const next = await parkingController.topUp(studentId, Number(topUpAmount));
-                setBalance(next);
-                setTopUpOpen(false);
-                setCardNumber('');
-                await load();
-                Alert.alert('Top up', `RM ${Number(topUpAmount).toFixed(2)} was added with card ending ${digits.slice(-4)}.`);
-              } catch (error: any) {
-                Alert.alert('Top up failed', error.message || 'Please try again.');
-              } finally {
-                setTopping(false);
-              }
-            }}
-          >
-            <Text style={styles.primaryText}>{topping ? 'Adding...' : 'Add to wallet'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.secondary} onPress={() => setTopUpOpen(false)}>
-            <Text style={styles.secondaryText}>Close</Text>
-          </TouchableOpacity>
-        </SafeAreaView>
+        </View>
       </Modal>
 
       <Modal visible={scanning} animationType="slide" onRequestClose={() => setScanning(false)}>
-        <SafeAreaView style={styles.scanScreen}>
-          <Text style={styles.modalTitle}>Scan penalty QR</Text>
-          {Platform.OS !== 'web' && permission?.granted ? (
-            <CameraView
-              style={styles.camera}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={({ data }) => {
-                if (scanned.current || paying) return;
-                scanned.current = true;
-                payQr(data);
-              }}
-            />
-          ) : (
-            <TouchableOpacity style={styles.primary} onPress={requestPermission}>
-              <Text style={styles.primaryText}>{Platform.OS === 'web' ? 'Type the code below' : 'Allow camera'}</Text>
+        <SafeAreaView style={styles.scanPage}>
+          <View style={styles.scanHead}>
+            <TouchableOpacity onPress={() => setScanning(false)} style={styles.closeChip}>
+              <MaterialIcons name="close" color="#FFFFFF" size={18} />
             </TouchableOpacity>
-          )}
-          <TextInput value={qrText} onChangeText={setQrText} autoCapitalize="characters" placeholder="Or type the QR code" placeholderTextColor={theme.muted} style={styles.input} />
-          <TouchableOpacity style={styles.primary} onPress={() => payQr(qrText)}>
+            <Text style={styles.scanTitle}>Scan to pay</Text>
+          </View>
+          <Text style={styles.scanHint}>Point the camera at the notice QR. Each violation type has its own code, and only that fine fills in.</Text>
+          <View style={styles.cameraFrame}>
+            {Platform.OS !== 'web' && permission?.granted ? (
+              <CameraView
+                style={styles.camera}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={({ data }) => {
+                  if (scanned.current || paying) return;
+                  scanned.current = true;
+                  void fillAmount(data);
+                }}
+              />
+            ) : (
+              <TouchableOpacity style={styles.primary} onPress={requestPermission}>
+                <Text style={styles.primaryText}>{Platform.OS === 'web' ? 'Type the code below' : 'Allow camera'}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <TextInput
+            value={qrText}
+            onChangeText={(text) => {
+              setQrText(text);
+              setDueAmount(null);
+            }}
+            onEndEditing={() => { if (qrText.trim()) void fillAmount(qrText); }}
+            autoCapitalize="characters"
+            placeholder={penaltyNoticeCode('double-park')}
+            placeholderTextColor="#94A3B8"
+            style={styles.scanInput}
+          />
+          <View style={styles.dueBox}>
+            <Text style={styles.dueLabel}>{dueCount > 1 ? `${dueCount} unpaid · ${dueLabel}` : dueLabel}</Text>
+            <Text style={styles.dueAmount}>{dueAmount == null ? 'RM —' : `RM ${dueAmount.toFixed(2)}`}</Text>
+          </View>
+          <TouchableOpacity style={styles.primary} onPress={payQr} disabled={dueAmount == null || paying}>
             <Text style={styles.primaryText}>{paying ? 'Paying...' : 'Pay from wallet'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.secondary} onPress={() => setScanning(false)}>
-            <Text style={styles.secondaryText}>Close</Text>
           </TouchableOpacity>
         </SafeAreaView>
       </Modal>
@@ -219,12 +264,8 @@ const styles = StyleSheet.create({
   balanceCard: { borderRadius: 24, padding: 20 },
   balanceHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   balanceLabel: { color: '#D6E9FF', fontWeight: '600' },
-  balanceAmount: { color: '#FFFFFF', fontSize: 36, fontWeight: '800', marginVertical: 12 },
-  cardActions: { flexDirection: 'row', gap: 12 },
-  whiteButton: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 24, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
-  whiteButtonText: { color: theme.heroDeep, fontWeight: '800' },
-  ghostButton: { flex: 1, borderRadius: 24, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
-  ghostButtonText: { color: '#FFFFFF', fontWeight: '800' },
+  balanceAmount: { color: '#FFFFFF', fontSize: 36, fontWeight: '800', marginTop: 8 },
+  balanceHint: { color: '#D6E9FF', marginTop: 8, fontSize: 13 },
   shortcuts: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 18 },
   shortcut: { alignItems: 'center', width: 90 },
   shortcutIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
@@ -237,9 +278,23 @@ const styles = StyleSheet.create({
   txTitle: { fontWeight: '700', color: theme.ink },
   txDate: { color: theme.muted, fontSize: 12, marginTop: 2 },
   txAmount: { fontWeight: '800' },
-  scanScreen: { flex: 1, backgroundColor: theme.canvas, padding: 20, gap: 12 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: theme.canvas, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 32, gap: 12 },
+  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: theme.line },
   modalTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
-  camera: { flex: 1, borderRadius: 16, overflow: 'hidden', minHeight: 240 },
+  miniCard: { borderRadius: 18, padding: 16 },
+  miniAmount: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 4 },
+  scanPage: { flex: 1, backgroundColor: '#0F172A', padding: 20, gap: 12 },
+  scanHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  closeChip: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  scanTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
+  scanHint: { color: '#CBD5E1', fontSize: 13 },
+  cameraFrame: { flex: 1, borderRadius: 24, overflow: 'hidden', borderWidth: 2, borderColor: '#38BDF8', minHeight: 280, justifyContent: 'center' },
+  camera: { flex: 1, minHeight: 280 },
+  scanInput: { backgroundColor: '#1E293B', color: '#FFFFFF', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 14 },
+  dueBox: { backgroundColor: '#1E293B', borderRadius: 16, padding: 16 },
+  dueLabel: { color: '#94A3B8', fontSize: 13, fontWeight: '700' },
+  dueAmount: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 4 },
   amountRow: { flexDirection: 'row', gap: 8 },
   amountChip: { flex: 1, backgroundColor: theme.surface, borderRadius: 12, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
   amountChipOn: { backgroundColor: theme.hero, borderColor: theme.hero },

@@ -1,7 +1,17 @@
+import { File } from 'expo-file-system';
 import { supabase } from '../../lib/supabase';
 import { ParkingPasses, PassType } from '../models/parking_passes';
 import { CAMPUS_PASS_LIMIT, isVipZoneName, semesterPassFee, VIP_STUDENT_LIMIT } from '../rules/parkingFees';
 import { api } from '../services/api';
+
+async function readLocalImage(uri: string) {
+  if (uri.startsWith('http://') || uri.startsWith('https://') || uri.startsWith('blob:') || uri.startsWith('data:')) {
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error('Could not read the road tax photo.');
+    return response.arrayBuffer();
+  }
+  return new File(uri).arrayBuffer();
+}
 
 function durationForType(passType: string) {
   if (passType.startsWith('Semester')) return 120;
@@ -109,6 +119,9 @@ export const passController = {
     let validUntil = new Date(now);
     if (type === 'Semester') {
       if (!semester?.from || !semester.until) throw new Error('Enter the semester start and end dates.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(semester.from) || !/^\d{4}-\d{2}-\d{2}$/.test(semester.until)) {
+        throw new Error('Semester dates must be YYYY-MM-DD.');
+      }
       semesterPassFee(semester.from, semester.until);
       validFrom = new Date(`${semester.from}T00:00:00`).toISOString();
       validUntil = new Date(`${semester.until}T00:00:00`);
@@ -137,41 +150,76 @@ export const passController = {
   async uploadRoadTax(studentId: string, localUri: string, mimeType?: string) {
     const ext = localUri.split('.').pop()?.toLowerCase() || 'jpg';
     const path = `road-tax/${studentId}/${Date.now()}.${ext}`;
-    const arrayBuffer = await fetch(localUri).then((res) => res.arrayBuffer());
-    const { error } = await supabase.storage.from('banner').upload(path, arrayBuffer, {
+    const arrayBuffer = await readLocalImage(localUri);
+    if (arrayBuffer.byteLength < 100) throw new Error('Could not read the road tax photo. Please choose it again.');
+    const { error } = await supabase.storage.from('road_tax').upload(path, arrayBuffer, {
       contentType: mimeType ?? 'image/jpeg',
       upsert: true,
     });
     if (error) throw error;
-    const { data } = supabase.storage.from('banner').getPublicUrl(path);
+    const { data } = supabase.storage.from('road_tax').getPublicUrl(path);
     return data.publicUrl || path;
   },
 
   async registerVehicle(studentId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl: string) {
     const taxUrl = roadTaxUrl.trim();
     if (!taxUrl) throw new Error('A road tax photo is required.');
-    return api.vehicles.register({
+    const plate = plateNumber.trim().toUpperCase();
+    const created = await api.vehicles.register({
       student_id: studentId,
-      plate_number: plateNumber.trim().toUpperCase(),
+      plate_number: plate,
       car_model: carModel.trim(),
       color: color.trim(),
       road_tax_url: taxUrl,
     });
+    await this.attachPenalties(studentId, plate);
+    return created;
   },
 
   async updateVehicle(carId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl: string) {
     const taxUrl = roadTaxUrl.trim();
     if (!taxUrl) throw new Error('A road tax photo is required.');
-    return api.vehicles.update(carId, {
-      plate_number: plateNumber.trim().toUpperCase(),
+    const plate = plateNumber.trim().toUpperCase();
+    const updated = await api.vehicles.update(carId, {
+      plate_number: plate,
       car_model: carModel.trim(),
       color: color.trim(),
       road_tax_url: taxUrl,
     });
+    const ownerId = updated[0]?.student_id;
+    if (ownerId) await this.attachPenalties(ownerId, plate);
+    return updated;
+  },
+
+  async attachPenalties(studentId: string, plateNumber: string) {
+    const claimed = await api.penalties.claimByPlate(plateNumber, studentId);
+    if (claimed.length === 0) return claimed;
+    const total = claimed.reduce((sum, penalty) => sum + Number(penalty.amount), 0);
+    try {
+      await api.notifications.create({
+        student_id: studentId,
+        title: 'Parking penalty on your plate',
+        body: `${claimed.length} unpaid fine${claimed.length === 1 ? '' : 's'} for ${plateNumber.trim().toUpperCase()} totalling RM ${total.toFixed(2)}. A parking pass does not reduce this. Scan the notice QR in Wallet.`,
+      });
+    } catch (error) {
+      console.log(error);
+    }
+    return claimed;
   },
 
   async deleteVehicle(carId: string) {
-    return api.vehicles.delete(carId);
+    try {
+      return await api.vehicles.delete(carId);
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      if (message.includes('passes_vehicle_fk')) {
+        throw new Error('This vehicle still has a parking pass. Cancel the pass first.');
+      }
+      if (message.includes('logs_vehicle_fk')) {
+        throw new Error('This vehicle has parking history, so it cannot be removed.');
+      }
+      throw error;
+    }
   },
 
   async cancelPass(passId: string) {

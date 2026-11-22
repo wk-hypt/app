@@ -9,7 +9,7 @@ export default function LoginScreen() {
     return <Redirect href="/(staff)/dashboard" />;
   }
 
-  if (currentUser != null) {
+  if (currentUserRole === 'student' && currentUser != null) {
     return <Redirect href="/(student)/home" />;
   }
 

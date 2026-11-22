@@ -1,48 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { DbPicker } from '../../component/DbPicker';
 import { useAuth } from '../../context/AuthContext';
 import { staffController, ZoneOccupancy } from '../../controllers/staffController';
 import { staffTheme as theme } from '../../theme/palette';
 import { ZONE_STATUSES } from '../../models/parking_zones';
 
-type SlotTone = 'Available' | 'Occupied' | 'Reserved' | 'Maintenance';
-
-const toneStyle: Record<SlotTone, { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }> = {
-  Available: { icon: 'checkmark-circle', color: '#16A34A', bg: '#DCFCE7' },
-  Occupied: { icon: 'car', color: '#E11D48', bg: '#FFE4E6' },
-  Reserved: { icon: 'time', color: '#D97706', bg: '#FEF3C7' },
-  Maintenance: { icon: 'construct', color: '#64748B', bg: '#F1F5F9' },
-};
-
 function heat(percent: number) {
   if (percent >= 85) return '#F43F5E';
   if (percent >= 70) return '#F59E0B';
   return '#22C55E';
-}
-
-function slotRows(zone: ZoneOccupancy, count: number) {
-  const total = Math.max(0, zone.totalSlots);
-  const limit = Math.min(total, count);
-  const rows: { label: string; tone: SlotTone }[] = [];
-  let occupied = zone.occupiedSlots;
-  let reserved = zone.reservedSlots;
-  let maintenance = zone.maintenanceSlots;
-  for (let index = 1; index <= limit; index += 1) {
-    let tone: SlotTone = 'Available';
-    if (occupied > 0) {
-      tone = 'Occupied';
-      occupied -= 1;
-    } else if (reserved > 0) {
-      tone = 'Reserved';
-      reserved -= 1;
-    } else if (maintenance > 0) {
-      tone = 'Maintenance';
-      maintenance -= 1;
-    }
-    rows.push({ label: String(index).padStart(2, '0'), tone });
-  }
-  return rows;
 }
 
 export default function StaffSlotScreen() {
@@ -56,8 +24,8 @@ export default function StaffSlotScreen() {
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState('All Zones');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [visibleCount, setVisibleCount] = useState(6);
   const [managing, setManaging] = useState(false);
+  const [sessions, setSessions] = useState<{ id: string; plate: string; zone: string; parkedAt: string }[]>([]);
   const [eventTitle, setEventTitle] = useState('');
   const [eventStart, setEventStart] = useState('');
   const [eventEnd, setEventEnd] = useState('');
@@ -66,7 +34,12 @@ export default function StaffSlotScreen() {
 
   const load = useCallback(async () => {
     try {
-      setZones(await staffController.getZoneOverview());
+      const [overview, parked] = await Promise.all([
+        staffController.getZoneOverview(),
+        staffController.currentSessions(),
+      ]);
+      setZones(overview);
+      setSessions(parked);
     } catch (error: any) {
       Alert.alert('Could not load zones', error.message || 'Check parking_zones.');
     } finally {
@@ -97,13 +70,9 @@ export default function StaffSlotScreen() {
   };
 
   const needle = query.trim().toLowerCase();
-  const shown = zones.filter((zone) => {
-    const matchesChip = chip === 'All Zones' || zone.name === chip;
-    const matchesQuery = !needle || zone.name.toLowerCase().includes(needle);
-    return matchesChip && matchesQuery;
-  });
+  const shown = zones.filter((zone) => !needle || zone.name.toLowerCase().includes(needle));
   const selected = zones.find((zone) => zone.id === selectedId) || shown[0];
-  const rows = selected ? slotRows(selected, visibleCount) : [];
+  const parkedHere = sessions.filter((session) => session.zone === selected?.name);
 
   if (loading) {
     return (
@@ -127,16 +96,22 @@ export default function StaffSlotScreen() {
         <TextInput value={query} onChangeText={setQuery} placeholder="Search by zone..." placeholderTextColor={theme.muted} style={styles.searchInput} />
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {['All Zones', ...zones.map((zone) => zone.name)].map((name) => {
-          const on = chip === name;
-          return (
-            <TouchableOpacity key={name} style={[styles.chip, on && styles.chipOn]} onPress={() => setChip(name)}>
-              <Text style={[styles.chipText, on && styles.chipTextOn]}>{name}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <DbPicker
+        label="Zone"
+        tint={theme.accent}
+        ink={theme.ink}
+        muted={theme.muted}
+        field={theme.page}
+        surface={theme.surface}
+        value={chip === 'All Zones' ? (zones[0]?.id || '') : (zones.find((zone) => zone.name === chip)?.id || zones[0]?.id || '')}
+        options={zones.map((zone) => ({ value: zone.id, label: zone.name }))}
+        onChange={(id) => {
+          const zone = zones.find((item) => item.id === id);
+          if (!zone) return;
+          setChip(zone.name);
+          setSelectedId(zone.id);
+        }}
+      />
 
       {creating ? (
         <View style={styles.card}>
@@ -157,6 +132,7 @@ export default function StaffSlotScreen() {
                 setNewZoneName('');
                 setCreating(false);
                 load();
+                Alert.alert('Zone created', `${newZoneName.trim()} is Open and will appear on the student map.`);
               } catch (error: any) {
                 Alert.alert('Could not create zone', error.message || 'Check parking_zones.');
               }
@@ -170,17 +146,18 @@ export default function StaffSlotScreen() {
       <View style={styles.grid}>
         {shown.map((zone) => {
           const percent = zone.totalSlots > 0 ? Math.round((zone.occupiedSlots / zone.totalSlots) * 100) : 0;
-          const color = heat(percent);
+          const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
+          const color = closed ? '#64748B' : heat(percent);
           const on = selected?.id === zone.id;
           return (
-            <TouchableOpacity key={zone.id} style={[styles.zoneCard, on && styles.zoneOn]} onPress={() => { setSelectedId(zone.id); setVisibleCount(6); }}>
+            <TouchableOpacity key={zone.id} style={[styles.zoneCard, on && styles.zoneOn]} onPress={() => { setSelectedId(zone.id); setChip(zone.name); }}>
               <View style={styles.zoneTop}>
                 <Text style={styles.zoneName} numberOfLines={1}>{zone.name}</Text>
                 <View style={styles.carBubble}><Ionicons name="car-sport" size={16} color={color} /></View>
               </View>
               <Text style={styles.zoneCount}>{zone.occupiedSlots}/{zone.totalSlots}</Text>
               <View style={styles.track}><View style={[styles.fill, { width: `${percent}%`, backgroundColor: color }]} /></View>
-              <Text style={[styles.percent, { color }]}>{percent}%</Text>
+              <Text style={[styles.percent, { color }]}>{closed ? zone.status : `${percent}%`}</Text>
             </TouchableOpacity>
           );
         })}
@@ -189,27 +166,23 @@ export default function StaffSlotScreen() {
       {selected ? (
         <>
           <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>Slot List – {selected.name}</Text>
+            <Text style={styles.sectionTitle}>{selected.name}</Text>
           </View>
-          <Text style={styles.caption}>Positions follow this zone total: occupied, reserved, then open.</Text>
-          {rows.map((row) => {
-            const tone = toneStyle[row.tone];
-            return (
-              <View key={row.label} style={styles.slotRow}>
-                <View style={[styles.slotIcon, { backgroundColor: tone.bg }]}>
-                  <Ionicons name={tone.icon} size={16} color={tone.color} />
-                </View>
-                <Text style={styles.slotLabel}>{row.label}</Text>
-                <Text style={[styles.slotTone, { color: tone.color }]}>{row.tone}</Text>
-              </View>
-            );
-          })}
-          {selected.totalSlots > rows.length ? (
-            <TouchableOpacity style={styles.more} onPress={() => setVisibleCount((count) => count + 6)}>
-              <Text style={styles.moreText}>Load more ({selected.totalSlots - rows.length} more)</Text>
-              <Ionicons name="chevron-down" size={16} color={theme.accent} />
-            </TouchableOpacity>
-          ) : null}
+          <Text style={styles.caption}>Sessions are stored by zone. A log does not include a bay number, so this page shows the zone count and who is parked there.</Text>
+          <View style={styles.summaryRow}>
+            <View style={styles.summary}><Text style={styles.summaryValue}>{selected.availableSlots}</Text><Text style={styles.caption}>Available</Text></View>
+            <View style={styles.summary}><Text style={styles.summaryValue}>{selected.occupiedSlots}</Text><Text style={styles.caption}>Occupied</Text></View>
+            <View style={styles.summary}><Text style={styles.summaryValue}>{selected.totalSlots}</Text><Text style={styles.caption}>Capacity</Text></View>
+          </View>
+          <Text style={styles.sectionTitle}>Parked now</Text>
+          {parkedHere.length === 0 ? <Text style={styles.caption}>No open session in this zone.</Text> : null}
+          {parkedHere.map((session) => (
+            <View key={session.id} style={styles.slotRow}>
+              <View style={styles.slotIcon}><Ionicons name="car" size={16} color={theme.accent} /></View>
+              <Text style={styles.slotLabel}>{session.plate}</Text>
+              <Text style={styles.slotTone}>{new Date(session.parkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            </View>
+          ))}
 
           <TouchableOpacity style={styles.manageToggle} onPress={() => setManaging((open) => !open)}>
             <Text style={styles.sectionTitle}>Manage this zone</Text>
@@ -353,6 +326,9 @@ const styles = StyleSheet.create({
   percent: { marginTop: 6, fontWeight: '800', fontSize: 12 },
   sectionRow: { marginTop: 18, marginBottom: 4 },
   sectionTitle: { fontSize: 17, fontWeight: '800', color: theme.ink },
+  summaryRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  summary: { flex: 1, backgroundColor: theme.surface, borderRadius: 16, padding: 12, alignItems: 'center' },
+  summaryValue: { fontSize: 22, fontWeight: '800', color: theme.ink },
   caption: { color: theme.muted, fontSize: 12, marginBottom: 10 },
   slotRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 16, padding: 12, marginBottom: 8 },
   slotIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

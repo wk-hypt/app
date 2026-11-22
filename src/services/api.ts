@@ -93,6 +93,11 @@ export const api = {
       if (error) throw error
       return data
     },
+    async findByEmail(email: string): Promise<Staff | null> {
+      const { data, error } = await supabase.from('staff').select('*').ilike('email', email.trim()).maybeSingle()
+      if (error) throw error
+      return data
+    },
     async create(staff: Omit<Staff, 'user_type' | 'created_at'>): Promise<Staff> {
       const { data, error } = await supabase.from('staff').insert([staff]).select().single()
       if (error) throw error
@@ -174,7 +179,7 @@ export const api = {
         occupied_slots: zone.occupied_slots ?? 0,
         latitude: zone.latitude,
         longitude: zone.longitude,
-        ...(zone.status ? { status: zone.status } : {}),
+        status: 'Open',
       }]).select(zoneColumns).single()
       if (error) throw error
       return data
@@ -403,15 +408,27 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(penalty: Omit<Penalties, 'id' | 'issued_at'>): Promise<Penalties> {
-      const ownerId = await accountId('students', penalty.student_id)
+    async create(penalty: Omit<Penalties, 'id' | 'issued_at' | 'student_id'> & { issued_at?: string; student_id?: string | null }): Promise<Penalties> {
       const issuerId = await accountId('staff', penalty.issued_by_staff_id)
+      const ownerId = penalty.student_id ? await accountId('students', penalty.student_id) : null
       const { data, error } = await supabase.from('penalties').insert([{
         ...penalty,
         student_id: ownerId,
         issued_by_staff_id: issuerId,
         plate_number: penalty.plate_number.trim().toUpperCase(),
       }]).select().single()
+      if (error) throw error
+      return data
+    },
+    async claimByPlate(plateNumber: string, studentId: string): Promise<Penalties[]> {
+      const ownerId = await accountId('students', studentId)
+      const { data, error } = await supabase
+        .from('penalties')
+        .update({ student_id: ownerId })
+        .eq('plate_number', plateNumber.trim().toUpperCase())
+        .is('student_id', null)
+        .eq('status', 'unpaid')
+        .select()
       if (error) throw error
       return data
     },

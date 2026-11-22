@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 import { useState } from 'react'
-import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { AuthController } from '../controllers/AuthController'
 import { AuthUser, UserRole } from '../models/user'
 
@@ -23,6 +23,19 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
   const [newPassword, setNewPassword] = useState('')
   const [codeSent, setCodeSent] = useState(false)
 
+  const idLabel = role === 'staff' ? 'Staff ID' : 'Student ID'
+  const idPlaceholder = isSignUp
+    ? 'e.g. 2312345'
+    : role === 'staff'? 'Staff ID': 'Student ID'
+
+  function selectRole(next: 'student' | 'staff') {
+    setRole(next)
+    setIsSignUp(false)
+    setResetting(false)
+    setCodeSent(false)
+    setIdentifier('')
+  }
+
   async function onSubmit() {
     setLoading(true)
 
@@ -32,16 +45,10 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
         setEmail('')
         setPassword('')
       })
-    } else if (role === 'staff') {
-      await AuthController.handleStaffAuthAction(identifier, password, (staffUser) => {
-        if (onLoginSuccess) {
-          onLoginSuccess(staffUser, 'staff')
-        }
-      })
     } else {
-      await AuthController.handleStudentAuthAction(identifier, password, (studentUser) => {
+      await AuthController.handleLogin(identifier, password, (user, signedInRole) => {
         if (onLoginSuccess) {
-          onLoginSuccess(studentUser, 'student')
+          onLoginSuccess(user, signedInRole)
         }
       })
     }
@@ -54,10 +61,11 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
       <View style={[styles.glowCircle, { top: 60, left: 30, backgroundColor: '#7EC8F5' }]} />
       <View style={[styles.glowCircle, { bottom: 80, right: 30, backgroundColor: '#C4B5FD' }]} />
 
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
       >
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false}>
         <View style={styles.topBox}>
           <Image
             source={
@@ -75,14 +83,14 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
           <View style={styles.roleContainer}>
             <TouchableOpacity 
               style={[styles.roleTab, role === 'student' && styles.activeRoleTab]}
-              onPress={() => { setRole('student'); setIsSignUp(false); }}
+              onPress={() => selectRole('student')}
             >
               <Text style={[styles.roleText, role === 'student' && styles.activeRoleText, role === 'student' && { color: '#1D74B8' }]}>Student</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
               style={[styles.roleTab, role === 'staff' && styles.activeRoleTab]}
-              onPress={() => { setRole('staff'); setIsSignUp(false); setResetting(false); setCodeSent(false); }}
+              onPress={() => selectRole('staff')}
             >
               <Text style={[styles.roleText, role === 'staff' && styles.activeRoleText, role === 'staff' && { color: '#7C3AED' }]}>Staff</Text>
             </TouchableOpacity>
@@ -106,11 +114,13 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
           {!resetting && (
             <>
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>{role === 'student' ? 'Student ID' : 'Staff ID'}</Text>
+                <Text style={styles.label}>{idLabel}</Text>
                 <TextInput
+                  key={`${role}-${isSignUp ? 'up' : 'in'}`}
                   onChangeText={(text) => setIdentifier(text)}
                   value={identifier}
-                  placeholder={role === 'student' ? 'e.g. 2312345' : ''}
+                  placeholder={idPlaceholder}
+                  keyboardType="email-address"
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="none"
                   style={styles.input}
@@ -140,6 +150,21 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                     />
                   </TouchableOpacity>
                 </View>
+                {role === 'student' && !isSignUp ? (
+                  <TouchableOpacity
+                    style={styles.forgotWrap}
+                    onPress={() => {
+                      setIdentifier('')
+                      setPassword('')
+                      setCodeSent(false)
+                      setResetCode('')
+                      setNewPassword('')
+                      setResetting(true)
+                    }}
+                  >
+                    <Text style={styles.forgotText}>Forgot password?</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
 
               <TouchableOpacity
@@ -148,7 +173,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 disabled={loading}
               >
                 <Text style={styles.buttonText}>
-                  {loading ? 'Processing...' : (isSignUp ? 'Register Account' : 'Sign In')}
+                  {loading ? 'Processing...' : isSignUp ? 'Register Account' : 'Sign in'}
                 </Text>
               </TouchableOpacity>
             </>
@@ -165,26 +190,17 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
             </TouchableOpacity>
           )}
 
-          {role === 'student' && !isSignUp && (
+          {role === 'student' && resetting && (
             <TouchableOpacity
               onPress={() => {
-                if (resetting) {
-                  setResetting(false)
-                  setCodeSent(false)
-                  setResetCode('')
-                  setNewPassword('')
-                  return
-                }
-                setIdentifier('')
-                setPassword('')
+                setResetting(false)
                 setCodeSent(false)
                 setResetCode('')
                 setNewPassword('')
-                setResetting(true)
               }}
               style={styles.switchModeContainer}
             >
-              <Text style={styles.switchModeText}>{resetting ? 'Back to sign in' : 'Forgot password?'}</Text>
+              <Text style={styles.forgotText}>Back to sign in</Text>
             </TouchableOpacity>
           )}
 
@@ -229,6 +245,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
           )}
 
         </BlurView>
+        </ScrollView>
       </KeyboardAvoidingView>
     </View>
   )
@@ -249,11 +266,15 @@ const styles = StyleSheet.create({
         borderRadius: 100, 
         opacity: 0.35 
     },
-    keyboardView: { 
-        flex: 1, 
-        justifyContent: 'center', 
-        padding: 20, 
+    keyboardView: {
+        flex: 1,
         zIndex: 2 },
+    scroll: {
+        flexGrow: 1,
+        justifyContent: 'center',
+        padding: 20,
+        alignItems: 'center',
+    },
     topBox: { 
         alignItems: 'center', 
         marginBottom: 10 
@@ -264,6 +285,7 @@ const styles = StyleSheet.create({
     },
     loginCard: {
       width: '100%',
+      maxWidth: 480,
       backgroundColor: 'rgba(255, 255, 255, 0.7)',
       borderRadius: 24,
       borderWidth: 1.5,
@@ -330,4 +352,6 @@ const styles = StyleSheet.create({
     buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
     switchModeContainer: { marginTop: 18, alignItems: 'center', width: '100%' },
     switchModeText: { color: '#2E8AD4', fontSize: 14, fontWeight: '600' },
+    forgotWrap: { alignSelf: 'flex-end', marginTop: 6, paddingRight: 4 },
+    forgotText: { color: '#2E8AD4', fontSize: 11, fontWeight: '600' },
   })

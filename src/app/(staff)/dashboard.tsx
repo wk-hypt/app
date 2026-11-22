@@ -1,13 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { DbPicker } from '../../component/DbPicker';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staffController';
+import { AuditLog } from '../../models/audit_logs';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
 import { ParkingPasses } from '../../models/parking_passes';
 import { ParkingZone } from '../../models/parking_zones';
+import { Student } from '../../models/user';
+import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
 
 function heat(percent: number) {
@@ -39,13 +43,14 @@ export default function StaffDashboardScreen() {
   const [notices, setNotices] = useState<BroadcastAlert[]>([]);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [studentToRemove, setStudentToRemove] = useState('');
-  const [composerOpen, setComposerOpen] = useState(false);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [sessions, setSessions] = useState<{ id: string; plate: string; zone: string; parkedAt: string }[]>([]);
   const [fromDate, setFromDate] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
   const [untilDate, setUntilDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [summary, setSummary] = useState({ parking: 0, passFee: 0, penalty: 0, unpaid: 0 });
+  const [audits, setAudits] = useState<AuditLog[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -61,6 +66,8 @@ export default function StaffDashboardScreen() {
       setZones(data.zones);
       setNotices(data.notices);
       setSessions(await staffController.currentSessions());
+      setAudits(await api.auditLogs.getAll());
+      setStudents(await api.students.getAll());
     } catch (error: any) {
       Alert.alert('Could not load dashboard', error.message || 'Check your parking tables in Supabase.');
     } finally {
@@ -101,27 +108,22 @@ export default function StaffDashboardScreen() {
   const displayName = (staff?.full_name || staff?.staff_id || 'Staff').split('@')[0];
   const available = Math.max(0, stats.totalCapacity - stats.occupiedSlots);
 
-  const handleBroadcastAlert = () => {
-    Alert.alert('Campus Broadcast', 'Send a parking congestion alert to all students?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Confirm',
-        onPress: async () => {
-          try {
-            if (!staffId) return;
-            await staffController.broadcast(
-              staffId,
-              'Parking congestion alert',
-              `Campus occupancy is currently ${occupancyRate}%. Please use alternative zones if possible.`,
-            );
-            load();
-            Alert.alert('Sent', 'The alert is now visible on the student home page.');
-          } catch (error: any) {
-            Alert.alert('Broadcast failed', error.message || 'Please try again.');
-          }
-        },
-      },
-    ]);
+  const sendBroadcast = async () => {
+    if (!staffId) return;
+    if (!title.trim() || !message.trim()) {
+      Alert.alert('Missing details', 'Enter a title and a message.');
+      return;
+    }
+    try {
+      await staffController.broadcast(staffId, title.trim(), message.trim());
+      setTitle('');
+      setMessage('');
+      setBroadcastOpen(false);
+      load();
+      Alert.alert('Sent', 'Students will see this on Home.');
+    } catch (error: unknown) {
+      Alert.alert('Broadcast failed', error instanceof Error ? error.message : 'Please try again.');
+    }
   };
 
   if (loading) {
@@ -139,7 +141,7 @@ export default function StaffDashboardScreen() {
           <Text style={styles.hello}>Hello, {displayName}</Text>
           <Text style={styles.helloSub}>Smart Parking Management</Text>
         </View>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => setComposerOpen(true)}>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/notices' as Href)}>
           <Ionicons name="notifications-outline" size={20} color={theme.accent} />
           {notices.length > 0 ? <View style={styles.dot} /> : null}
         </TouchableOpacity>
@@ -178,7 +180,7 @@ export default function StaffDashboardScreen() {
           { label: 'View\nSlots', icon: 'grid-outline' as const, onPress: () => router.push('/slot') },
           { label: 'Manage\nPass', icon: 'checkmark-circle-outline' as const, onPress: () => router.push('/approvals') },
           { label: 'Issue\nPenalty', icon: 'warning-outline' as const, onPress: () => router.push('/penalty') },
-          { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: handleBroadcastAlert },
+          { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: () => setBroadcastOpen(true) },
         ].map((item) => (
           <TouchableOpacity key={item.label} style={styles.action} onPress={item.onPress}>
             <View style={styles.actionIcon}>
@@ -198,11 +200,12 @@ export default function StaffDashboardScreen() {
           const total = Number(zone.total_slots) || 0;
           const occupied = Number(zone.occupied_slots) || 0;
           const percent = total > 0 ? Math.round((occupied / total) * 100) : 0;
+          const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           return (
             <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push('/slot')}>
               <Text style={styles.zoneName} numberOfLines={1}>{zone.zone_name}</Text>
               <Text style={styles.zoneCount}>{occupied}/{total}</Text>
-              <Text style={[styles.zonePercent, { color: heat(percent) }]}>{percent}%</Text>
+              <Text style={[styles.zonePercent, { color: closed ? '#64748B' : heat(percent) }]}>{closed ? zone.status : `${percent}%`}</Text>
             </TouchableOpacity>
           );
         })}
@@ -258,7 +261,20 @@ export default function StaffDashboardScreen() {
       </View>
       <Text style={styles.muted}>Unpaid penalties: {summary.unpaid}</Text>
 
-      <TouchableOpacity style={styles.banner} onPress={handleBroadcastAlert}>
+      <Text style={styles.sectionTitle}>Audit trail</Text>
+      {audits.length === 0 ? <Text style={styles.muted}>No staff actions recorded yet.</Text> : null}
+      {audits.slice(0, 8).map((entry) => (
+        <TouchableOpacity key={entry.id} style={styles.activity} onPress={() => router.push('/audit' as Href)}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.activityTitle}>{entry.action}</Text>
+            <Text style={styles.muted}>{entry.details}</Text>
+          </View>
+          <Text style={styles.time}>{when(entry.timestamp)}</Text>
+        </TouchableOpacity>
+      ))}
+      <TouchableOpacity onPress={() => router.push('/audit' as Href)}><Text style={styles.link}>Open the full audit log</Text></TouchableOpacity>
+
+      <TouchableOpacity style={styles.banner} onPress={() => setBroadcastOpen(true)}>
         <View style={{ flex: 1 }}>
           <Text style={styles.bannerTitle}>Keep Our Campus{'\n'}Parking Orderly</Text>
           <Text style={styles.bannerSub}>Report congestion to every student.</Text>
@@ -268,55 +284,22 @@ export default function StaffDashboardScreen() {
         </View>
       </TouchableOpacity>
 
-      {composerOpen ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Broadcasts</Text>
-          <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
-          <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} style={styles.input} />
-          <TouchableOpacity
-            style={styles.primary}
-            onPress={async () => {
-              if (!title.trim() || !message.trim()) {
-                Alert.alert('Missing details', 'Enter a title and message.');
-                return;
-              }
-              try {
-                if (editingId) {
-                  await staffController.updateBroadcast(editingId, title.trim(), message.trim(), staffId);
-                  setEditingId(null);
-                } else if (staffId) {
-                  await staffController.broadcast(staffId, title.trim(), message.trim());
-                }
-                setTitle('');
-                setMessage('');
-                load();
-              } catch (error: any) {
-                Alert.alert('Save failed', error.message || 'Please try again.');
-              }
-            }}
-          >
-            <Text style={styles.primaryText}>{editingId ? 'Update broadcast' : 'Create broadcast'}</Text>
-          </TouchableOpacity>
-          {notices.map((notice) => (
-            <View key={notice.id} style={styles.notice}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.activityTitle}>{notice.title}</Text>
-                <Text style={styles.muted}>{notice.message}</Text>
-              </View>
-              <TouchableOpacity onPress={() => { setEditingId(notice.id); setTitle(notice.title); setMessage(notice.message); }}>
-                <Text style={styles.link}>Edit</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={async () => { await staffController.deleteBroadcast(notice.id, staffId); load(); }}>
-                <Text style={styles.danger}>Delete</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Remove a student</Text>
-        <TextInput placeholder="Student ID" placeholderTextColor={theme.muted} value={studentToRemove} onChangeText={setStudentToRemove} autoCapitalize="none" style={styles.input} />
+        <DbPicker
+          label="Student account"
+          tint={theme.accent}
+          ink={theme.ink}
+          muted={theme.muted}
+          field={theme.page}
+          surface={theme.surface}
+          value={studentToRemove}
+          options={students.map((student) => ({
+            value: student.student_id,
+            label: `${student.student_id} · ${student.full_name || 'Student'}`,
+          }))}
+          onChange={setStudentToRemove}
+        />
         <TouchableOpacity
           style={styles.dangerButton}
           onPress={() => {
@@ -341,6 +324,22 @@ export default function StaffDashboardScreen() {
           <Text style={styles.danger}>Delete student account</Text>
         </TouchableOpacity>
       </View>
+      <Modal visible={broadcastOpen} transparent animationType="slide" onRequestClose={() => setBroadcastOpen(false)}>
+        <View style={styles.sheetBackdrop}>
+          <View style={styles.sheet}>
+            <Text style={styles.sectionTitle}>New broadcast</Text>
+            <Text style={styles.muted}>Students see the title and message on Home.</Text>
+            <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
+            <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.input, styles.message]} />
+            <TouchableOpacity style={styles.primary} onPress={() => void sendBroadcast()}>
+              <Text style={styles.primaryText}>Send to students</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.secondary} onPress={() => setBroadcastOpen(false)}>
+              <Text style={styles.link}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -389,9 +388,13 @@ const styles = StyleSheet.create({
   bannerIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: theme.surface, borderRadius: 20, padding: 16, marginTop: 14 },
   input: { backgroundColor: theme.page, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, marginTop: 8, color: theme.ink },
-  primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
+  primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 16, marginBottom: 18 },
   primaryText: { color: '#FFFFFF', fontWeight: '800' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   danger: { color: '#DC2626', fontWeight: '700' },
   dangerButton: { backgroundColor: '#FEF2F2', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 10 },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(46, 16, 101, 0.35)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: theme.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36 },
+  message: { minHeight: 110, textAlignVertical: 'top' },
+  secondary: { alignItems: 'center', paddingVertical: 12 },
 });

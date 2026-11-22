@@ -1,14 +1,33 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { DbPicker } from '../../component/DbPicker';
+import { ThemedDatePicker } from '../../component/ThemedDatePicker';
 import { useAuth } from '../../context/AuthContext';
 import { passController } from '../../controllers/passController';
 import { ParkingPasses, PassType } from '../../models/parking_passes';
 import { Vehicles } from '../../models/vehicles';
-import { PASS_FEE, semesterPassFee } from '../../rules/parkingFees';
+import { MONTHLY_PASS_FEE, semesterPassFee, YEARLY_PASS_FEE } from '../../rules/parkingFees';
 import { studentTheme as theme } from '../../theme/palette';
+import { useLayout } from '../../theme/useLayout';
 
 const PASS_TYPES: PassType[] = ['Monthly', 'Yearly', 'Semester'];
+
+function dateKey(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function parseDateKey(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return startOfDay(new Date());
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
 
 function semesterQuote(from: string, until: string) {
   try {
@@ -17,12 +36,6 @@ function semesterQuote(from: string, until: string) {
   } catch {
     return 'Enter both dates. RM 20 for every 30 days.';
   }
-}
-
-function addDays(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
 }
 
 export default function StudentPassScreen() {
@@ -36,7 +49,10 @@ export default function StudentPassScreen() {
   const [selectedPlate, setSelectedPlate] = useState('');
   const [semesterFrom, setSemesterFrom] = useState('');
   const [semesterUntil, setSemesterUntil] = useState('');
+  const [picking, setPicking] = useState<'from' | 'until' | null>(null);
+  const [draft, setDraft] = useState<Date | null>(null);
   const [quota, setQuota] = useState({ used: 0, limit: 500 });
+  const layout = useLayout();
 
   const load = useCallback(async () => {
     if (!studentId) {
@@ -97,8 +113,8 @@ export default function StudentPassScreen() {
   const validity = selectedType === 'Semester'
     ? semesterQuote(semesterFrom, semesterUntil)
     : selectedType === 'Yearly'
-      ? `Today – ${addDays(365)} · RM ${PASS_FEE.toFixed(2)}`
-      : `Today – ${addDays(30)} · RM ${PASS_FEE.toFixed(2)}`;
+      ? `Starts on approval · 365 days · RM ${YEARLY_PASS_FEE.toFixed(2)}`
+      : `Starts on approval · 30 days · RM ${MONTHLY_PASS_FEE.toFixed(2)}`;
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -123,27 +139,40 @@ export default function StudentPassScreen() {
 
       <Text style={styles.label}>Vehicle plate</Text>
       <View style={styles.card}>
-        <View style={styles.plateRow}>
-          <MaterialIcons name="directions-car" color={theme.hero} size={18} />
-          <Text style={styles.plateValue}>{selectedPlate || 'No vehicle yet'}</Text>
-        </View>
-        <View style={styles.chips}>
-          {cars.map((car) => {
-            const on = selectedPlate === car.plate_number;
-            return (
-              <TouchableOpacity key={car.id} style={[styles.chip, on && styles.chipOn]} onPress={() => setSelectedPlate(car.plate_number)}>
-                <Text style={[styles.chipText, on && styles.chipTextOn]}>{car.plate_number}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <DbPicker
+          label="Registered vehicles"
+          tint={theme.hero}
+          ink={theme.ink}
+          muted={theme.muted}
+          field={theme.canvas}
+          surface={theme.surface}
+          value={selectedPlate}
+          options={cars.map((car) => ({ value: car.plate_number, label: `${car.plate_number} · ${car.car_model}` }))}
+          onChange={setSelectedPlate}
+        />
         {cars.length === 0 ? <Text style={styles.hint}>Add a vehicle from Account first.</Text> : null}
       </View>
 
       {selectedType === 'Semester' ? (
-        <View style={styles.card}>
-          <TextInput value={semesterFrom} onChangeText={setSemesterFrom} placeholder="Start date YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-          <TextInput value={semesterUntil} onChangeText={setSemesterUntil} placeholder="End date YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
+        <View style={[styles.card, layout.tablet && styles.datePair]}>
+          <View style={layout.tablet ? styles.dateHalf : undefined}>
+            <Text style={styles.fieldLabel}>Semester start</Text>
+            <TouchableOpacity style={styles.dateField} onPress={() => { setDraft(parseDateKey(semesterFrom)); setPicking('from'); }}>
+              <MaterialIcons name="calendar-today" color={theme.hero} size={18} />
+              <Text style={[styles.dateText, !semesterFrom && styles.datePlaceholder]}>
+                {semesterFrom ? parseDateKey(semesterFrom).toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' }) : 'Choose start date'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View style={layout.tablet ? styles.dateHalf : undefined}>
+            <Text style={styles.fieldLabel}>Semester end</Text>
+            <TouchableOpacity style={styles.dateField} onPress={() => { setDraft(parseDateKey(semesterUntil)); setPicking('until'); }}>
+              <MaterialIcons name="calendar-today" color={theme.hero} size={18} />
+              <Text style={[styles.dateText, !semesterUntil && styles.datePlaceholder]}>
+                {semesterUntil ? parseDateKey(semesterUntil).toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' }) : 'Choose end date'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : null}
 
@@ -157,6 +186,38 @@ export default function StudentPassScreen() {
         <Text style={styles.primaryText}>{applying ? 'Submitting...' : 'Submit application'}</Text>
         <MaterialIcons name="arrow-forward" color="#FFFFFF" size={18} />
       </TouchableOpacity>
+
+      <Modal visible={picking !== null} transparent animationType="fade" onRequestClose={() => setPicking(null)}>
+        <View style={[styles.backdrop, (layout.tablet || layout.landscape) && styles.backdropCenter]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(null)} />
+          <View style={[styles.sheet, (layout.tablet || layout.landscape) && styles.sheetWide]}>
+            <Text style={styles.sectionTitle}>{picking === 'until' ? 'Semester end' : 'Semester start'}</Text>
+            <View style={styles.calendar}>
+              {draft ? (
+                <ThemedDatePicker
+                  mode="date"
+                  tint={theme.hero}
+                  value={draft}
+                  minimumDate={picking === 'until' && semesterFrom ? new Date(Math.max(parseDateKey(semesterFrom).getTime(), startOfDay(new Date()).getTime())) : startOfDay(new Date())}
+                  onChange={(date) => {
+                    const day = startOfDay(date);
+                    setDraft(day);
+                    const key = dateKey(day);
+                    if (picking === 'until') setSemesterUntil(key);
+                    else {
+                      setSemesterFrom(key);
+                      if (semesterUntil && semesterUntil < key) setSemesterUntil(key);
+                    }
+                  }}
+                />
+              ) : null}
+            </View>
+            <TouchableOpacity style={styles.primary} onPress={() => setPicking(null)}>
+              <Text style={styles.primaryText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>My passes</Text>
@@ -173,27 +234,31 @@ export default function StudentPassScreen() {
               <Text style={styles.passTitle}>{item.pass_type}</Text>
               <Text style={styles.hint}>{cars.find((car) => car.id === item.vehicle_id)?.plate_number || '—'} · {item.valid_from?.slice(0, 10)} – {item.valid_until?.slice(0, 10)}</Text>
             </View>
-            <TouchableOpacity
-              onPress={() => {
-                Alert.alert('Cancel pass', 'Set this pass to Cancelled? It leaves the 500 quota. The vehicle stays.', [
-                  { text: 'Back', style: 'cancel' },
-                  {
-                    text: 'Cancel pass',
-                    style: 'destructive',
-                    onPress: async () => {
-                      try {
-                        await passController.cancelPass(item.id);
-                        load();
-                      } catch (error: any) {
-                        Alert.alert('Could not delete', error.message || 'Please try again.');
-                      }
+            {item.status === 'Pending' || item.status === 'Approved & Active' ? (
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.alert('Cancel pass', 'Set this pass to Cancelled? It leaves the 500 quota. The vehicle stays.', [
+                    { text: 'Back', style: 'cancel' },
+                    {
+                      text: 'Cancel pass',
+                      style: 'destructive',
+                      onPress: async () => {
+                        try {
+                          await passController.cancelPass(item.id);
+                          load();
+                        } catch (error: any) {
+                          Alert.alert('Could not cancel', error.message || 'Please try again.');
+                        }
+                      },
                     },
-                  },
-                ]);
-              }}
-            >
-              <Text style={[styles.status, { color: active ? theme.success : '#D97706' }]}>{item.status}</Text>
-            </TouchableOpacity>
+                  ]);
+                }}
+              >
+                <Text style={[styles.status, { color: item.status === 'Approved & Active' ? theme.success : '#D97706' }]}>{item.status}</Text>
+              </TouchableOpacity>
+            ) : (
+              <Text style={[styles.status, { color: item.status === 'Cancelled' ? theme.muted : theme.danger }]}>{item.status}</Text>
+            )}
           </View>
         );
       })}
@@ -217,7 +282,17 @@ const styles = StyleSheet.create({
   plateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   plateValue: { fontSize: 18, fontWeight: '800', color: theme.ink },
   hint: { color: theme.muted, fontSize: 12 },
-  input: { backgroundColor: theme.canvas, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
+  fieldLabel: { fontSize: 14, fontWeight: '700', color: theme.ink },
+  datePair: { flexDirection: 'row', alignItems: 'flex-start' },
+  dateHalf: { flex: 1, gap: 8 },
+  dateField: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14, minHeight: 52 },
+  dateText: { flex: 1, color: theme.hero, fontSize: 16, fontWeight: '700' },
+  datePlaceholder: { color: theme.muted, fontWeight: '600' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(22, 50, 79, 0.45)', justifyContent: 'flex-end' },
+  backdropCenter: { justifyContent: 'center', padding: 24 },
+  sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingBottom: 28 },
+  sheetWide: { width: '100%', maxWidth: 520, alignSelf: 'center', borderRadius: 24 },
+  calendar: { backgroundColor: '#FFFFFF', borderRadius: 18 },
   validity: { fontSize: 16, fontWeight: '700', color: theme.ink },
   primary: { marginTop: 8, backgroundColor: theme.hero, borderRadius: 16, paddingVertical: 16, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
   primaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },

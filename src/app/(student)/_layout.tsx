@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { studentTheme } from "../../theme/palette";
+import { useLayout } from "../../theme/useLayout";
 
 export const unstable_settings = {
   anchor: "home",
@@ -20,6 +21,8 @@ function TabBarBackground() {
 export default function StudentLayout() {
   const { currentUserRole } = useAuth();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
+  const side = Math.max(layout.gutter, insets.left, insets.right);
 
   if (currentUserRole === "staff") {
     return <Redirect href="/(staff)/dashboard" />;
@@ -30,19 +33,25 @@ export default function StudentLayout() {
       backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
+        sceneStyle: { marginHorizontal: side },
         tabBarStyle: {
           position: "absolute",
           borderTopWidth: 0,
           backgroundColor: "#FFFFFF",
-          height: insets.bottom + 64 ,
+          height: insets.bottom + layout.tabHeight,
           paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-          overflow: "visible",
+          paddingTop: layout.tablet ? 10 : 0,
+          left: side,
+          right: side,
+          borderRadius: layout.tablet ? 24 : 0,
+          marginBottom: layout.tablet ? 10 : 0,
+          overflow: layout.tablet ? "hidden" : "visible",
         },
         tabBarBackground: () => <TabBarBackground />,
         tabBarActiveTintColor: studentTheme.accentDeep,
         tabBarInactiveTintColor: studentTheme.tabInactive,
         tabBarItemStyle: { overflow: "visible" },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        tabBarLabelStyle: { fontSize: layout.label, fontWeight: "600" },
       }}
     >
       <Tabs.Screen
@@ -50,7 +59,7 @@ export default function StudentLayout() {
         options={{
           tabBarLabel: "Home",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "home" : "home-outline"} color={color as string} size={23} />
+            <Ionicons name={focused ? "home" : "home-outline"} color={color as string} size={layout.icon} />
           ),
         }}
       />
@@ -59,8 +68,9 @@ export default function StudentLayout() {
         name="maps"
         options={{
           tabBarLabel: "Maps",
+          sceneStyle: { marginHorizontal: 0 },
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "map" : "map-outline"} color={color as string} size={23} />
+            <Ionicons name={focused ? "map" : "map-outline"} color={color as string} size={layout.icon} />
           ),
         }}
       />
@@ -70,7 +80,7 @@ export default function StudentLayout() {
         options={{
           tabBarLabel: "Wallet",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "wallet" : "wallet-outline"} color={color as string} size={23} />
+            <Ionicons name={focused ? "wallet" : "wallet-outline"} color={color as string} size={layout.icon} />
           ),
         }}
       />
@@ -80,7 +90,7 @@ export default function StudentLayout() {
         options={{
           tabBarLabel: "Pass",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "ticket" : "ticket-outline"} color={color as string} size={23} />
+            <Ionicons name={focused ? "ticket" : "ticket-outline"} color={color as string} size={layout.icon} />
           ),
         }}
       />
@@ -90,8 +100,16 @@ export default function StudentLayout() {
         options={{
           tabBarLabel: "Account",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "person" : "person-outline"} color={color as string} size={23} />
+            <Ionicons name={focused ? "person" : "person-outline"} color={color as string} size={layout.icon} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          tabBarButton: () => null,
+          tabBarItemStyle: { display: 'none' },
+          tabBarStyle: { display: 'none' },
         }}
       />
     </Tabs>

@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
@@ -22,6 +22,7 @@ function initialOf(value?: string | null) {
 
 export default function StudentAccountScreen() {
   const { currentUser, signOut, updateCurrentUser } = useAuth();
+  const params = useLocalSearchParams<{ register?: string }>();
   const student = currentUser?.user_type === 'student' ? currentUser : null;
   const [fullName, setFullName] = useState(student?.full_name || '');
   const [program, setProgram] = useState(student?.programme || '');
@@ -60,6 +61,24 @@ export default function StudentAccountScreen() {
     }
   }, [student]);
 
+  const confirmDelete = (car: Vehicles) => {
+    Alert.alert('Delete vehicle', `Remove ${car.plate_number}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await passController.deleteVehicle(car.id);
+            loadCars();
+          } catch (error: any) {
+            Alert.alert('Could not delete', error.message || 'Please try again.');
+          }
+        },
+      },
+    ]);
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => {
       void loadCars();
@@ -67,14 +86,20 @@ export default function StudentAccountScreen() {
     return () => clearTimeout(timer);
   }, [loadCars]);
 
-  const openVehicle = (car?: Vehicles) => {
+  const openVehicle = useCallback((car?: Vehicles) => {
     setEditingCarId(car?.id ?? null);
     setPlateNumber(car?.plate_number ?? '');
     setCarModel(car?.car_model ?? '');
     setCarColor(car?.color ?? '');
     setRoadTaxUri(car?.road_tax_url ?? '');
     setVehicleModal(true);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (params.register !== '1') return;
+    const timer = setTimeout(() => openVehicle(), 0);
+    return () => clearTimeout(timer);
+  }, [params.register, openVehicle]);
 
   const handleSave = async () => {
     if (!student?.student_id) return;
@@ -113,25 +138,52 @@ export default function StudentAccountScreen() {
         </View>
       </View>
 
+      <TouchableOpacity style={styles.registerCard} onPress={() => openVehicle()}>
+        <MaterialIcons name="directions-car" color="#FFFFFF" size={22} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.registerTitle}>Register a vehicle</Text>
+          <Text style={styles.registerSub}>Plate, model, colour, and road tax. Required for a pass.</Text>
+        </View>
+      </TouchableOpacity>
       <Text style={styles.sectionTitle}>Vehicles</Text>
       {cars.length === 0 ? <Text style={styles.email}>No vehicles yet.</Text> : null}
       {cars.map((car) => (
-        <Text key={car.id} style={styles.menuText}>{car.plate_number} · {car.car_model}</Text>
+        <View key={car.id} style={styles.vehicle}>
+          {car.road_tax_url ? <Image source={{ uri: car.road_tax_url }} style={styles.taxThumb} /> : null}
+          <View style={styles.vehicleBody}>
+            <Text style={styles.vehiclePlate}>{car.plate_number}</Text>
+            <Text style={styles.vehicleMeta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
+          </View>
+          <TouchableOpacity onPress={() => confirmDelete(car)} hitSlop={8}>
+            <MaterialIcons name="delete-outline" color={theme.danger} size={22} />
+          </TouchableOpacity>
+        </View>
       ))}
       <Text style={styles.sectionTitle}>Passes</Text>
       {passes.length === 0 ? <Text style={styles.email}>No passes yet.</Text> : null}
       {passes.map((pass) => (
-        <Text key={pass.id} style={styles.menuText}>{pass.pass_type} · {pass.status}</Text>
+        <View key={pass.id} style={styles.menuRow}>
+          <Text style={styles.menuText}>{pass.pass_type} · {pass.status}</Text>
+        </View>
       ))}
       <Text style={styles.sectionTitle}>Parking history</Text>
       {logs.length === 0 ? <Text style={styles.email}>No parking records yet.</Text> : null}
       {logs.map((log) => (
-        <Text key={log.id} style={styles.menuText}>{log.status} · {log.parked_at?.slice(0, 16).replace('T', ' ')}</Text>
+        <View key={log.id} style={styles.menuRow}>
+          <Text style={styles.menuText}>{log.status} · {log.parked_at?.slice(0, 16).replace('T', ' ')}</Text>
+        </View>
       ))}
       <Text style={styles.sectionTitle}>Wallet</Text>
-      <Text style={styles.menuText}>Balance RM {balance.toFixed(2)}</Text>
+      <View style={styles.balanceCard}>
+        <Text style={styles.balanceLabel}>Balance</Text>
+        <Text style={styles.balanceValue}>RM {balance.toFixed(2)}</Text>
+      </View>
+      {transactions.length === 0 ? <Text style={styles.email}>No top-ups or payments yet.</Text> : null}
       {transactions.map((row) => (
-        <Text key={row.id} style={styles.menuText}>{row.type} · RM {Number(row.amount).toFixed(2)} · {row.created_at?.slice(0, 10)}</Text>
+        <View key={row.id} style={styles.menuRow}>
+          <Text style={styles.menuText}>{row.type === 'topup' ? 'Top up' : row.type.replace('_', ' ')} · RM {Number(row.amount).toFixed(2)}</Text>
+          <Text style={styles.email}>{row.created_at?.slice(0, 10)}</Text>
+        </View>
       ))}
 
       <TouchableOpacity onPress={() => setEditing((open) => !open)}>
@@ -146,36 +198,24 @@ export default function StudentAccountScreen() {
         </TouchableOpacity>
       </View>
       {cars.map((car) => (
-        <TouchableOpacity key={car.id} style={styles.vehicle} onPress={() => openVehicle(car)}>
-          <View style={styles.vehicleIcon}>
-            <MaterialIcons name="directions-car" color={theme.hero} size={18} />
-          </View>
-          <View style={styles.vehicleBody}>
-            <Text style={styles.vehiclePlate}>{car.plate_number}</Text>
-            <Text style={styles.vehicleMeta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => {
-              Alert.alert('Delete vehicle', `Remove ${car.plate_number}?`, [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Delete',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      await passController.deleteVehicle(car.id);
-                      loadCars();
-                    } catch (error: any) {
-                      Alert.alert('Could not delete', error.message || 'Please try again.');
-                    }
-                  },
-                },
-              ]);
-            }}
-          >
-            <MaterialIcons name="delete-outline" color={theme.danger} size={18} />
+        <View key={car.id} style={styles.vehicle}>
+          <TouchableOpacity style={styles.vehicleMain} onPress={() => openVehicle(car)}>
+            {car.road_tax_url ? (
+              <Image source={{ uri: car.road_tax_url }} style={styles.taxThumb} />
+            ) : (
+              <View style={styles.vehicleIcon}>
+                <MaterialIcons name="directions-car" color={theme.hero} size={18} />
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.vehiclePlate}>{car.plate_number}</Text>
+              <Text style={styles.vehicleMeta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
+            </View>
           </TouchableOpacity>
-        </TouchableOpacity>
+          <TouchableOpacity onPress={() => confirmDelete(car)} hitSlop={8}>
+            <MaterialIcons name="delete-outline" color={theme.danger} size={22} />
+          </TouchableOpacity>
+        </View>
       ))}
 
       <Text style={styles.sectionTitle}>Profile</Text>
@@ -195,9 +235,9 @@ export default function StudentAccountScreen() {
       </>
       ) : null}
 
-      <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/maps')}>
+      <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/history' as Href)}>
         <MaterialIcons name="history" color={theme.hero} size={18} />
-        <Text style={styles.menuText}>Parking map</Text>
+        <Text style={styles.menuText}>Parking history</Text>
         <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
       </TouchableOpacity>
       <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/wallet')}>

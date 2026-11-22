@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staffController';
-import { AuditLog } from '../../models/audit_logs';
-import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
 
 export default function StaffProfileScreen() {
@@ -12,13 +11,10 @@ export default function StaffProfileScreen() {
   const staff = currentUser?.user_type === 'staff' ? currentUser : null;
   const [isOnDuty, setIsOnDuty] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [showAudit, setShowAudit] = useState(false);
   const [fullName, setFullName] = useState(staff?.full_name || '');
   const [email, setEmail] = useState(staff?.email || '');
   const [department, setDepartment] = useState(staff?.department || '');
   const [saving, setSaving] = useState(false);
-  const [audits, setAudits] = useState<AuditLog[]>([]);
-  const [auditNote, setAuditNote] = useState('');
   const [staffMetrics, setStaffMetrics] = useState({
     approvalsToday: 0,
     overridesCount: 0,
@@ -34,20 +30,6 @@ export default function StaffProfileScreen() {
         pendingTaskCount: data.pendingTaskCount,
       });
     }).catch(() => undefined);
-    const loadAudits = () => {
-      api.auditLogs.getAll()
-        .then((rows) => {
-          setAudits(rows);
-          setAuditNote('');
-        })
-        .catch((error: { message?: string }) => {
-          setAudits([]);
-          setAuditNote(error.message || 'Audit report is not available yet.');
-        });
-    };
-    loadAudits();
-    const poll = setInterval(loadAudits, 15000);
-    return () => clearInterval(poll);
   }, [staff?.staff_id]);
 
   const toggleShiftStatus = () => {
@@ -75,8 +57,6 @@ export default function StaffProfileScreen() {
         department: department.trim(),
       });
       updateCurrentUser(updated);
-      const rows = await api.auditLogs.getAll();
-      setAudits(rows);
       setEditing(false);
       Alert.alert('Saved', 'Staff profile updated.');
     } catch (error: any) {
@@ -154,24 +134,11 @@ export default function StaffProfileScreen() {
           <Text style={styles.menuText}>{isOnDuty ? 'On duty' : 'Off duty'}</Text>
           <Switch value={isOnDuty} onValueChange={toggleShiftStatus} trackColor={{ true: '#C4B5FD', false: '#E7E0F4' }} thumbColor={isOnDuty ? theme.accent : '#FFFFFF'} />
         </View>
-        <TouchableOpacity style={styles.menuRow} onPress={() => setShowAudit((open) => !open)}>
+        <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/audit' as Href)}>
           <View style={styles.infoIcon}><Ionicons name="document-text-outline" size={16} color={theme.accent} /></View>
           <Text style={styles.menuText}>Audit report</Text>
-          <Ionicons name={showAudit ? 'chevron-up' : 'chevron-forward'} size={16} color={theme.muted} />
+          <Ionicons name="chevron-forward" size={16} color={theme.muted} />
         </TouchableOpacity>
-        {showAudit ? (
-          <View style={styles.form}>
-            {auditNote ? <Text style={styles.meta}>{auditNote}</Text> : null}
-            {audits.length === 0 && !auditNote ? <Text style={styles.meta}>No staff actions recorded yet.</Text> : null}
-            {audits.map((entry) => (
-              <View key={entry.id} style={styles.audit}>
-                <Text style={styles.menuText}>{entry.action}</Text>
-                <Text style={styles.meta}>{entry.target_resource} · {entry.details}</Text>
-                <Text style={styles.meta}>{entry.timestamp ? new Date(entry.timestamp).toLocaleString() : ''}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
       </View>
 
       <TouchableOpacity style={styles.logout} onPress={handleSignOut}>

@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Dimensions, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { DbPicker } from '../../component/DbPicker';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/MapController';
 import { parkingController } from '../../controllers/parkingController';
@@ -87,31 +89,15 @@ export default function StudentMapScreen() {
     return () => clearTimeout(timer);
   }, [focusId, zones]);
 
-  const openMaps = (lat: number, lng: number, name: string) => {
-    const destination = `${lat},${lng}`;
-    const label = encodeURIComponent(`TAR UMT Parking: ${name}`);
-    const url = Platform.select({
-      ios: `maps:0,0?q=${label}@${destination}`,
-      android: `geo:0,0?q=${destination}(${label})`,
-      default: `https://www.google.com/maps/dir/?api=1&destination=${destination}`,
-    });
-    if (url) {
-      Linking.openURL(url).catch((err) => console.error('Error opening navigation app:', err));
-    }
+  const openExternal = (url: string) => {
+    Linking.openURL(url).catch((err) => console.error('Error opening navigation app:', err));
   };
 
   const handleNavigate = (lat: number, lng: number, name: string) => {
     Alert.alert('Navigate', `Open directions to ${name}?`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Google Maps', onPress: () => openMaps(lat, lng, name) },
-      {
-        text: 'Waze',
-        onPress: () => {
-          Linking.openURL(`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`).catch((err) =>
-            console.error('Error opening Waze:', err),
-          );
-        },
-      },
+      { text: 'Google Maps', onPress: () => openExternal(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`) },
+      { text: 'Waze', onPress: () => openExternal(`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`) },
     ]);
   };
 
@@ -218,6 +204,21 @@ export default function StudentMapScreen() {
         </View>
       )}
 
+      <View style={styles.zonePicker}>
+        <DbPicker
+          compact
+          label="Parking zone"
+          tint="#2E8AD4"
+          ink="#16324F"
+          field="#FFFFFF"
+          value={selectedZone?.id || zones[0]?.id || ''}
+          options={zones.map((zone) => ({ value: zone.id, label: zone.zone_name }))}
+          onChange={(id) => {
+            const zone = zones.find((item) => item.id === id);
+            if (zone) focusZone(zone);
+          }}
+        />
+      </View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -243,6 +244,7 @@ export default function StudentMapScreen() {
 
       {selectedZone && (
         <BlurView intensity={80} tint="light" style={styles.cardOverlay}>
+          <Image source={require('../../../assets/images/logo(horizontal).png')} style={styles.zonePhoto} contentFit="cover" />
           <View>
             <Text style={styles.zoneArea}>{selectedZone.area}</Text>
             <Text style={styles.zoneTitle}>{selectedZone.zone_name}</Text>
@@ -250,7 +252,7 @@ export default function StudentMapScreen() {
               <Text style={styles.zoneSub}>VIP zone: {VIP_STUDENT_LIMIT} students with an active pass.</Text>
             ) : null}
             {selectedZone.status === 'Under Maintenance' || selectedZone.status === 'Closed' ? (
-              <Text style={styles.zoneSub}>{selectedZone.status}</Text>
+              <Text style={[styles.zoneSub, { color: '#64748B', fontWeight: '700' }]}>{selectedZone.status}</Text>
             ) : (
               <Text style={styles.zoneSub}>
                 Spaces left:{' '}
@@ -363,10 +365,18 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: '#92400E', marginBottom: 4 },
   emptyBody: { fontSize: 13, color: '#57534E', lineHeight: 18 },
-  map: { flex: 1, width: Dimensions.get('window').width, height: Dimensions.get('window').height },
+  map: { flex: 1 },
+  zonePicker: {
+    position: 'absolute',
+    top: 12,
+    left: 16,
+    right: 16,
+    zIndex: 3,
+  },
+  zonePhoto: { width: '100%', height: 64, borderRadius: 12, backgroundColor: '#E7F4FC' },
   lotScroller: {
     position: 'absolute',
-    top: 16,
+    top: 72,
     left: 0,
     right: 0,
     maxHeight: 88,

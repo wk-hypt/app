@@ -3,6 +3,58 @@ import { Alert } from 'react-native'
 import { consumeResetCode, issueResetCode } from '../services/resetCode'
 
 export const AuthController = {
+  async handleLogin(identifier: string, pass: string, onSuccess: (user: any, role: 'student' | 'staff') => void) {
+    const id = identifier.trim()
+    if (!id) {
+      Alert.alert('Error', 'Enter a student ID, staff ID, or account email.')
+      return
+    }
+    if (!pass) {
+      Alert.alert('Error', 'Please enter your password.')
+      return
+    }
+
+    try {
+      if (id.includes('@')) {
+        const student = await api.students.findByEmail(id)
+        if (student && student.password === pass) {
+          Alert.alert('Success', 'Logged in successfully!', [
+            { text: 'OK', onPress: () => onSuccess({ ...student, user_type: 'student' }, 'student') },
+          ])
+          return
+        }
+        const staff = await api.staff.findByEmail(id)
+        if (staff && staff.password === pass) {
+          Alert.alert('Success', 'Logged in successfully!', [
+            { text: 'OK', onPress: () => onSuccess({ ...staff, user_type: 'staff' }, 'staff') },
+          ])
+          return
+        }
+        Alert.alert('Login Failed', 'Invalid email or password.')
+        return
+      }
+
+      const student = await api.students.getById(id, pass)
+      if (student) {
+        Alert.alert('Success', 'Logged in successfully!', [
+          { text: 'OK', onPress: () => onSuccess({ ...student, user_type: 'student' }, 'student') },
+        ])
+        return
+      }
+      const staff = await api.staff.getById(id, pass)
+      if (staff) {
+        Alert.alert('Success', 'Logged in successfully!', [
+          { text: 'OK', onPress: () => onSuccess({ ...staff, user_type: 'staff' }, 'staff') },
+        ])
+        return
+      }
+      Alert.alert('Login Failed', 'Invalid ID or password.')
+    } catch (error: any) {
+      console.log('Login error:', error)
+      Alert.alert('Login Failed', 'Invalid ID or password.')
+    }
+  },
+
   async handleStudentAuthAction(studentId: string, pass: string, onSuccess: (user: any) => void) {
     if (!studentId) {
       Alert.alert('Error', 'Please enter your Student ID')

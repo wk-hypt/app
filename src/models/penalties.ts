@@ -1,6 +1,6 @@
 export interface Penalties {
     id: string;
-    student_id: string;
+    student_id: string | null;
     issued_by_staff_id: string;
     qr_code_hash: string;
     reason: string;

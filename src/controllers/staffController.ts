@@ -45,6 +45,14 @@ async function vehicleFor(vehicleId: string) {
   }
 }
 
+async function requireStaff(staffId: string) {
+  try {
+    return await api.staff.getByStaffId(staffId);
+  } catch {
+    throw new Error('The signed-in account must be a staff member.');
+  }
+}
+
 async function notifyStudent(studentId: string, title: string, body: string) {
   try {
     await api.notifications.create({ student_id: studentId, title, body });
@@ -81,18 +89,21 @@ export const staffController = {
   },
 
   async broadcast(staffId: string, title: string, message: string): Promise<BroadcastAlert> {
-    const alert = await api.broadcastAlerts.create({ issued_by_staff_id: staffId, title, message });
-    await recordAudit(staffId, 'Broadcast sent', alert.id, `${title}: ${message}`);
+    const staff = await requireStaff(staffId);
+    const alert = await api.broadcastAlerts.create({ issued_by_staff_id: staff.staff_id, title, message });
+    await recordAudit(staff.staff_id, 'Broadcast sent', alert.id, `${title}: ${message}`);
     return alert;
   },
 
   async updateBroadcast(id: string, title: string, message: string, staffId: string) {
+    await requireStaff(staffId);
     const rows = await api.broadcastAlerts.update(id, { title, message });
     await recordAudit(staffId, 'Broadcast updated', id, `${title}: ${message}`);
     return rows;
   },
 
   async deleteBroadcast(id: string, staffId: string) {
+    await requireStaff(staffId);
     const removed = await api.broadcastAlerts.remove(id);
     await recordAudit(staffId, 'Broadcast deleted', id, 'Broadcast removed');
     return removed;
@@ -119,6 +130,7 @@ export const staffController = {
   },
 
   async adjustOccupancy(zone: ZoneOccupancy, delta: number, staffId: string) {
+    await requireStaff(staffId);
     const next = Math.min(zone.totalSlots, Math.max(0, zone.occupiedSlots + delta));
     await api.parking_zones.update(zone.id, { occupied_slots: next });
     await recordAudit(staffId, 'Zone occupancy changed', zone.id, `${zone.name}: ${zone.occupiedSlots} -> ${next}`);
@@ -145,15 +157,18 @@ export const staffController = {
   },
 
   async decidePass(passId: string, status: 'Approved & Active' | 'Rejected', staffId: string, feedback?: string) {
+    await requireStaff(staffId);
     const pass = await api.parking_passes.getById(passId);
     if (pass.status !== 'Pending') {
       throw new Error('This application is no longer pending.');
     }
 
     if (status === 'Rejected') {
+      const reason = feedback?.trim();
+      if (!reason) throw new Error('A rejection reason is required.');
       const updated = await api.parking_passes.updateStatus(passId, 'Rejected');
-      await notifyStudent(pass.student_id, 'Pass application rejected', feedback || 'Your pass application was rejected. No fee was charged.');
-      await recordAudit(staffId, 'Pass rejected', passId, feedback || 'No fee charged');
+      await notifyStudent(pass.student_id, 'Pass application rejected', reason);
+      await recordAudit(staffId, 'Pass rejected', passId, reason);
       return updated;
     }
 
@@ -193,19 +208,22 @@ export const staffController = {
   },
 
   async createZone(zone: { zone_name: string; total_slots: number; latitude: number; longitude: number; description?: string }, staffId: string) {
+    await requireStaff(staffId);
     const created = await api.parking_zones.create({ ...zone, status: 'Open' });
     await recordAudit(staffId, 'Zone created', created.id, `${zone.zone_name}, ${zone.total_slots} slots`);
     return created;
   },
 
   async updateZone(zoneId: string, updates: { zone_name?: string; total_slots?: number; status?: string; description?: string }, staffId: string) {
+    await requireStaff(staffId);
     if (updates.status) assertZoneStatus(updates.status);
     const rows = await api.parking_zones.update(zoneId, updates);
-    await recordAudit(staffId, 'Zone updated', zoneId, updates.zone_name || zoneId);
+    await recordAudit(staffId, 'Zone updated', zoneId, `${updates.zone_name || zoneId} status ${updates.status || 'unchanged'}`);
     return rows;
   },
 
   async holdSlots(staffId: string, zoneId: string, title: string, start: string, end: string, quantity: number) {
+    await requireStaff(staffId);
     const zone = await api.parking_zones.getById(zoneId);
     const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0));
     const count = Number(quantity);
@@ -254,12 +272,14 @@ export const staffController = {
   },
 
   async deleteZone(zoneId: string, staffId: string) {
+    await requireStaff(staffId);
     const removed = await api.parking_zones.delete(zoneId);
     await recordAudit(staffId, 'Zone deleted', zoneId, 'Zone removed');
     return removed;
   },
 
   async deactivateStudent(studentId: string, staffId: string) {
+    await requireStaff(staffId);
     const student = await api.students.checkExists(studentId.trim());
     if (!student) {
       throw new Error('Student ID not found.');
@@ -270,6 +290,7 @@ export const staffController = {
   },
 
   async updateProfile(staff: Staff, updates: staffAccRequests): Promise<Staff> {
+    await requireStaff(staff.staff_id);
     const rows = await api.staff.update(staff.staff_id, updates);
     const saved = rows[0];
     await recordAudit(staff.staff_id, 'Staff profile updated', staff.staff_id, updates.full_name);

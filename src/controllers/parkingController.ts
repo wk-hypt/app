@@ -2,7 +2,9 @@ import { ParkingPasses } from '../models/parking_passes';
 import { Penalties } from '../models/penalties';
 import { TransactionType } from '../models/transactions';
 import { Wallet } from '../models/wallets';
-import { isVipZoneName, PARKING_FEE_WITH_PASS, PARKING_FEE_WITHOUT_PASS, PASS_FEE, UNREGISTERED_PENALTY } from '../rules/parkingFees';
+import { isVipZoneName, PARKING_FEE_WITH_PASS, PARKING_FEE_WITHOUT_PASS, PENALTY_AMOUNT } from '../rules/parkingFees';
+import { PENALTY_NOTICE_QR, noticeViolation, penaltyMatchesViolation } from '../rules/penaltyNotice';
+import { ViolationType } from '../rules/violations';
 import { api } from '../services/api';
 import { recordAudit } from './dashboardController';
 import { assertVipStudentRoom } from './passController';
@@ -61,9 +63,7 @@ export const parkingController = {
   fees: {
     withPass: PARKING_FEE_WITH_PASS,
     withoutPass: PARKING_FEE_WITHOUT_PASS,
-    pass: PASS_FEE,
-    penalty: UNREGISTERED_PENALTY,
-    topUp: PASS_FEE,
+    penalty: PENALTY_AMOUNT,
   },
 
   async walletBalance(studentId: string) {
@@ -71,7 +71,9 @@ export const parkingController = {
     return Number(wallet?.balance ?? 0);
   },
 
-  async topUp(studentId: string, amount: number) {
+  async topUp(studentId: string, amount: number, cardNumber: string) {
+    const digits = cardNumber.replace(/\s/g, '');
+    if (!/^\d{13,19}$/.test(digits)) throw new Error('Enter a card number of 13 to 19 digits.');
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) throw new Error('Enter a top-up amount greater than 0.');
     const wallet = await ensureWallet(studentId);
@@ -82,6 +84,9 @@ export const parkingController = {
       amount: value,
       type: 'topup',
       status: 'completed',
+      pass_id: null,
+      penalty_id: null,
+      parking_log_id: null,
     });
     return Number(updated[0]?.balance ?? balance);
   },
@@ -90,14 +95,62 @@ export const parkingController = {
     return chargeWallet(studentId, amount, 'pass_fee', passId, { pass_id: passId });
   },
 
+  async unpaidPenalties(studentId: string) {
+    const rows = await api.penalties.getByStudent(studentId);
+    return rows.filter((penalty) => penalty.status !== 'paid');
+  },
+
+  async noticePenalties(studentId: string, qr: string) {
+    const code = qr.trim();
+    const violation = noticeViolation(code);
+    if (code !== PENALTY_NOTICE_QR && !violation) return null;
+    const unpaid = await this.unpaidPenalties(studentId);
+    const matched = violation ? unpaid.filter((penalty) => penaltyMatchesViolation(penalty.reason, violation)) : unpaid;
+    if (matched.length === 0) {
+      throw new Error(violation ? `No unpaid ${violation.label.toLowerCase()} fine on this account.` : 'No unpaid penalty on this account.');
+    }
+    const amount = matched.reduce((sum, penalty) => sum + Number(penalty.amount), 0);
+    return { penalties: matched, amount, count: matched.length, label: violation?.label ?? 'Penalty' };
+  },
+
+  async amountForNotice(studentId: string, qr: string) {
+    const notice = await this.noticePenalties(studentId, qr);
+    if (notice) return { amount: notice.amount, count: notice.count, label: notice.label, shared: true };
+    const penalty = await api.penalties.getByQr(qr.trim());
+    if (!penalty) throw new Error('This QR is not a penalty.');
+    if (penalty.student_id !== studentId) throw new Error('This penalty belongs to another student.');
+    if (penalty.status === 'paid') throw new Error('This penalty is already paid.');
+    return { amount: Number(penalty.amount), count: 1, label: penalty.reason, shared: false };
+  },
+
   async payPenaltyByQr(studentId: string, qr: string) {
+    const notice = await this.noticePenalties(studentId, qr);
+    if (notice) {
+      let paid = 0;
+      for (const penalty of notice.penalties) {
+        await chargeWallet(studentId, Number(penalty.amount), 'penalty_fine', penalty.id, { penalty_id: penalty.id });
+        await api.penalties.update(penalty.id, { status: 'paid' });
+        paid += Number(penalty.amount);
+      }
+      await api.notifications.create({
+        student_id: studentId,
+        title: 'Penalty paid',
+        body: `RM ${paid.toFixed(2)} was paid for ${notice.count} ${notice.label} notice${notice.count === 1 ? '' : 's'}.`,
+      });
+      return { amount: paid, count: notice.count };
+    }
     const penalty = await api.penalties.getByQr(qr.trim());
     if (!penalty) throw new Error('This QR is not a penalty.');
     if (penalty.student_id !== studentId) throw new Error('This penalty belongs to another student.');
     if (penalty.status === 'paid') throw new Error('This penalty is already paid.');
     await chargeWallet(studentId, Number(penalty.amount), 'penalty_fine', penalty.id, { penalty_id: penalty.id });
-    const rows = await api.penalties.update(penalty.id, { status: 'paid' });
-    return rows[0];
+    await api.penalties.update(penalty.id, { status: 'paid' });
+    await api.notifications.create({
+      student_id: studentId,
+      title: 'Penalty paid',
+      body: `RM ${Number(penalty.amount).toFixed(2)} penalty ${penalty.id} is paid.`,
+    });
+    return { amount: Number(penalty.amount), count: 1 };
   },
 
   async openSession(studentId: string) {
@@ -127,30 +180,37 @@ export const parkingController = {
     return { fee, discounted: fee === PARKING_FEE_WITH_PASS };
   },
 
-  async issueUnregisteredPenalty(plateNumber: string, staffId: string, remarks?: string): Promise<Penalties> {
-    const car = await api.vehicles.getByPlate(plateNumber);
-    if (!car) throw new Error('This plate is not registered to a student.');
-    const open = await api.parking_logs.getOpenByVehicle(car.id);
-    if (open) throw new Error('This vehicle is already registered as parked. No penalty.');
-    const issued = await api.penalties.create({
-      student_id: car.student_id,
-      issued_by_staff_id: staffId,
-      qr_code_hash: `PEN-${Date.now()}-${car.plate_number.replace(/\s/g, '')}`,
-      reason: remarks?.trim() || 'Did not register parking',
-      amount: UNREGISTERED_PENALTY,
-      status: 'unpaid',
-      plate_number: car.plate_number,
-    });
+  async issuePenalty(plateNumber: string, staffId: string, violation: ViolationType, issuedAt: string, remarks?: string): Promise<Penalties> {
     try {
-      await api.notifications.create({
-        student_id: car.student_id,
-        title: 'Parking penalty',
-        body: `RM ${UNREGISTERED_PENALTY.toFixed(2)} for ${car.plate_number}. Scan the QR in Wallet to pay.`,
-      });
-    } catch (error) {
-      console.log(error);
+      await api.staff.getByStaffId(staffId);
+    } catch {
+      throw new Error('The signed-in account must be a staff member.');
     }
-    await recordAudit(staffId, 'Penalty issued', issued.id, `${issued.plate_number} RM ${Number(issued.amount).toFixed(2)} ${issued.qr_code_hash}`);
+    const plate = plateNumber.trim().toUpperCase();
+    const car = await api.vehicles.getByPlate(plate);
+    const reason = remarks?.trim() ? `${violation.label}. ${remarks.trim()}` : violation.label;
+    const issued = await api.penalties.create({
+      student_id: car?.student_id ?? null,
+      issued_by_staff_id: staffId,
+      qr_code_hash: `PEN-${Date.now()}-${plate.replace(/\s/g, '')}`,
+      reason,
+      amount: violation.amount,
+      status: 'unpaid',
+      plate_number: plate,
+      issued_at: issuedAt,
+    });
+    if (car?.student_id) {
+      try {
+        await api.notifications.create({
+          student_id: car.student_id,
+          title: 'Parking penalty',
+          body: `RM ${violation.amount.toFixed(2)} for ${plate}: ${violation.label}. A parking pass does not change this fine. Scan the notice QR in Wallet.`,
+        });
+      } catch (error) {
+        console.log(error);
+      }
+    }
+    await recordAudit(staffId, 'Penalty issued', issued.id, `${issued.plate_number} ${violation.label} RM ${Number(issued.amount).toFixed(2)} ${issued.qr_code_hash}`);
     return issued;
   },
 

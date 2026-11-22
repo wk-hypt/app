@@ -1,9 +1,9 @@
 export const PARKING_FEE_WITH_PASS = 2;
 export const PARKING_FEE_WITHOUT_PASS = 5;
-export const PASS_FEE = 20;
+export const MONTHLY_PASS_FEE = 30;
+export const YEARLY_PASS_FEE = 70;
 export const PASS_FEE_PER_30_DAYS = 20;
-export const UNREGISTERED_PENALTY = 30;
-export const FAKE_TOP_UP = 20;
+export const PENALTY_AMOUNT = 50;
 export const CAMPUS_PASS_LIMIT = 500;
 export const VIP_STUDENT_LIMIT = 20;
 
@@ -22,6 +22,9 @@ export function semesterPassFee(from: string, until: string) {
 }
 
 export function passFeeFor(passType: string, from?: string, until?: string) {
-  if (passType === 'Semester') return semesterPassFee(from || '', until || '');
-  return PASS_FEE;
+  if (passType === 'Semester' || passType.startsWith('Semester')) {
+    return semesterPassFee(from || '', until || '');
+  }
+  if (passType === 'Yearly' || passType.startsWith('Yearly')) return YEARLY_PASS_FEE;
+  return MONTHLY_PASS_FEE;
 }
