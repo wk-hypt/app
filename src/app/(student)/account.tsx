@@ -8,6 +8,7 @@ import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { AccountController } from '../../controllers/AccountController';
 import { passController } from '../../controllers/passController';
+import { Notification } from '../../models/notifications';
 import { ParkingLog } from '../../models/parking_logs';
 import { ParkingPasses } from '../../models/parking_passes';
 import { Transaction } from '../../models/transactions';
@@ -33,6 +34,7 @@ export default function StudentAccountScreen() {
   const [cars, setCars] = useState<Vehicles[]>([]);
   const [passes, setPasses] = useState<ParkingPasses[]>([]);
   const [logs, setLogs] = useState<ParkingLog[]>([]);
+  const [notices, setNotices] = useState<Notification[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [balance, setBalance] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -47,14 +49,16 @@ export default function StudentAccountScreen() {
   const loadCars = useCallback(async () => {
     if (!student?.student_id) return;
     try {
-      const [data, history, wallet] = await Promise.all([
+      const [data, history, wallet, notes] = await Promise.all([
         passController.getStudentPasses(student.student_id),
         api.parking_logs.getByStudent(student.student_id),
         api.wallets.getByStudent(student.student_id),
+        api.notifications.getByStudent(student.student_id).catch(() => []),
       ]);
       setCars(data.cars);
       setPasses(data.passes);
       setLogs(history);
+      setNotices(notes);
       setBalance(Number(wallet?.balance ?? 0));
       setTransactions(wallet ? await api.transactions.getByWallet(wallet.id) : []);
     } catch (error) {
@@ -166,6 +170,35 @@ export default function StudentAccountScreen() {
       {passes.map((pass) => (
         <View key={pass.id} style={styles.menuRow}>
           <Text style={styles.menuText}>{pass.pass_type} · {pass.status}</Text>
+        </View>
+      ))}
+      <Text style={styles.sectionTitle}>Notices</Text>
+      {notices.length === 0 ? <Text style={styles.email}>No personal notices yet.</Text> : null}
+      {notices.map((notice) => (
+        <View key={notice.id} style={styles.menuRow}>
+          <Text style={styles.menuText}>{notice.title}</Text>
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert('Delete notice', notice.title, [
+                { text: 'Back', style: 'cancel' },
+                {
+                  text: 'Delete',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      await api.notifications.remove(notice.id);
+                      loadCars();
+                      showToast('Notice removed.');
+                    } catch (error: any) {
+                      showToast(error.message || 'Could not delete the notice.', 'error');
+                    }
+                  },
+                },
+              ]);
+            }}
+          >
+            <Text style={styles.link}>Delete</Text>
+          </TouchableOpacity>
         </View>
       ))}
       <Text style={styles.sectionTitle}>Parking history</Text>

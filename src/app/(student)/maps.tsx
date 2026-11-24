@@ -2,20 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import * as Linking from 'expo-linking';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { DbPicker } from '../../component/DbPicker';
-import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/MapController';
 import { parkingController } from '../../controllers/parkingController';
 import { CAMPUS_CENTER, CampusParkingLot, markerForZone, occupancyColor, occupancyLabel, occupancyLevel } from '../../models/parking_zones';
 import { isVipZoneName, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
-import { Vehicles } from '../../models/vehicles';
-import { api } from '../../services/api';
-import { confirmPaymentBiometric } from '../../services/biometric';
 
 export default function StudentMapScreen() {
   const { currentUser } = useAuth();
@@ -25,11 +21,7 @@ export default function StudentMapScreen() {
   const [zones, setZones] = useState<CampusParkingLot[]>([]);
   const [selectedZone, setSelectedZone] = useState<CampusParkingLot | null>(null);
   const [loading, setLoading] = useState(true);
-  const [cars, setCars] = useState<Vehicles[]>([]);
-  const [selectedCarId, setSelectedCarId] = useState('');
-  const [balance, setBalance] = useState(0);
   const [parkedZoneId, setParkedZoneId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const loadZones = () => {
     return MapController.loadAllZonesWithAvailability()
@@ -48,27 +40,19 @@ export default function StudentMapScreen() {
 
   const loadParking = useCallback(async (id: string) => {
     try {
-      const [vehicleRows, walletBalance, open] = await Promise.all([
-        api.vehicles.getByUserId(id),
-        parkingController.walletBalance(id),
-        parkingController.openSession(id),
-      ]);
-      setCars(vehicleRows);
-      setSelectedCarId((current) => current || vehicleRows[0]?.id || '');
-      setBalance(walletBalance);
+      const open = await parkingController.openSession(id);
       setParkedZoneId(open?.zone_id ?? null);
     } catch (error) {
       console.error(error);
     }
   }, []);
 
-  useEffect(() => {
-    if (!studentId) return;
-    const timer = setTimeout(() => {
+  useFocusEffect(
+    useCallback(() => {
+      if (!studentId) return;
       void loadParking(studentId);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [studentId, loadParking]);
+    }, [studentId, loadParking]),
+  );
 
   const focusZone = (zone: CampusParkingLot) => {
     setSelectedZone(zone);
@@ -272,80 +256,14 @@ export default function StudentMapScreen() {
             <Ionicons name="navigate" size={20} color="#FFFFFF" />
             <Text style={styles.navButtonText}>Navigate</Text>
           </TouchableOpacity>
-          {studentId && (
-            <View style={styles.parkBox}>
-              <Text style={styles.zoneSub}>
-                Wallet RM {balance.toFixed(2)}. Pass holders pay RM {parkingController.fees.withPass.toFixed(2)}. Others pay RM {parkingController.fees.withoutPass.toFixed(2)}.
-              </Text>
-              {cars.length > 1 && !parkedZoneId && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {cars.map((car) => (
-                    <TouchableOpacity key={car.id} style={[styles.plateChip, selectedCarId === car.id && styles.plateChipActive]} onPress={() => setSelectedCarId(car.id)}>
-                      <Text style={[styles.plateChipText, selectedCarId === car.id && styles.plateChipTextActive]}>{car.plate_number}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              )}
-              <View style={styles.parkActions}>
-                <TouchableOpacity
-                  style={styles.secondaryButton}
-                  disabled={busy}
-                  onPress={async () => {
-                    showToast('Top up from the Wallet tab. The card number is only a check, then it is discarded.', 'info');
-                  }}
-                >
-                  <Text style={styles.secondaryButtonText}>Top up in Wallet</Text>
-                </TouchableOpacity>
-                {parkedZoneId ? (
-                  <TouchableOpacity
-                    style={styles.navButton}
-                    disabled={busy}
-                    onPress={async () => {
-                      try {
-                        setBusy(true);
-                        await confirmPaymentBiometric(studentId);
-                        const result = await parkingController.exitParking(studentId);
-                        showToast(`Parked session closed. RM ${result.fee.toFixed(2)} was taken from your wallet${result.discounted ? ' (pass rate)' : ''}.`);
-                        await Promise.all([loadParking(studentId), loadZones()]);
-                      } catch (error: any) {
-                        showToast(error.message || 'Could not exit.', 'error');
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    <Text style={styles.navButtonText}>Exit and pay</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.navButton}
-                    disabled={busy}
-                    onPress={async () => {
-                      if (!selectedCarId) {
-                        Alert.alert('Add a vehicle', 'Register a vehicle on Account before parking.', [
-                          { text: 'Cancel', style: 'cancel' },
-                          { text: 'Open Account', onPress: () => router.push('/account') },
-                        ]);
-                        return;
-                      }
-                      try {
-                        setBusy(true);
-                        await parkingController.registerParking(studentId, selectedCarId, selectedZone.id);
-                        showToast('Parking recorded. Pay from your wallet when you exit.');
-                        await Promise.all([loadParking(studentId), loadZones()]);
-                      } catch (error: any) {
-                        showToast(error.message || 'Could not register parking.', 'error');
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    <Text style={styles.navButtonText}>Register parking</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-          )}
+          {studentId ? (
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={() => router.push({ pathname: '/park', params: { zone: parkedZoneId || selectedZone.id } } as unknown as Href)}
+            >
+              <Text style={styles.secondaryButtonText}>{parkedZoneId ? 'Parking session' : 'Register parking'}</Text>
+            </TouchableOpacity>
+          ) : null}
         </BlurView>
       )}
     </View>
@@ -432,10 +350,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   navButtonText: { color: '#FFFFFF', fontWeight: '600', fontSize: 14 },
-  parkBox: { gap: 8 },
-  parkActions: { flexDirection: 'row', gap: 8 },
   secondaryButton: {
-    flex: 1,
     backgroundColor: '#E2E8F0',
     paddingVertical: 12,
     borderRadius: 12,
@@ -443,15 +358,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryButtonText: { color: '#1E293B', fontWeight: '600', fontSize: 14 },
-  plateChip: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginRight: 8,
-  },
-  plateChipActive: { backgroundColor: '#2E8AD4', borderColor: '#2E8AD4' },
-  plateChipText: { color: '#1E293B', fontWeight: '700', fontSize: 12 },
-  plateChipTextActive: { color: '#FFFFFF' },
 });

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
@@ -13,6 +13,9 @@ export default function StaffNoticesScreen() {
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [notices, setNotices] = useState<BroadcastAlert[]>([]);
   const [note, setNote] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -44,12 +47,24 @@ export default function StaffNoticesScreen() {
       {notices.length === 0 && !note ? <Text style={styles.note}>No broadcasts yet. Use Broadcast on the dashboard to write one.</Text> : null}
       {notices.map((notice) => (
         <View key={notice.id} style={styles.card}>
+          <View style={styles.row}>
           <View style={styles.icon}><Ionicons name="megaphone" size={18} color={theme.accent} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{notice.title}</Text>
             <Text style={styles.body}>{notice.message}</Text>
             <Text style={styles.time}>{notice.created_at ? new Date(notice.created_at).toLocaleString() : ''}</Text>
           </View>
+          <View style={styles.actions}>
+          <Text
+            style={styles.edit}
+            onPress={() => {
+              setEditingId(notice.id);
+              setTitle(notice.title);
+              setMessage(notice.message);
+            }}
+          >
+            Edit
+          </Text>
           <Text
             style={styles.delete}
             onPress={() => {
@@ -73,6 +88,33 @@ export default function StaffNoticesScreen() {
           >
             Remove
           </Text>
+          </View>
+          </View>
+          {editingId === notice.id ? (
+            <View style={styles.editor}>
+              <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={theme.muted} style={styles.input} />
+              <TextInput value={message} onChangeText={setMessage} placeholder="Message" placeholderTextColor={theme.muted} style={styles.input} multiline />
+              <Text
+                style={styles.edit}
+                onPress={async () => {
+                  if (!title.trim() || !message.trim()) {
+                    showToast('Enter a title and a message.', 'error');
+                    return;
+                  }
+                  try {
+                    await staffController.updateBroadcast(notice.id, title.trim(), message.trim(), staffId);
+                    setEditingId(null);
+                    load();
+                    showToast('Broadcast updated.');
+                  } catch (error: unknown) {
+                    showToast(error instanceof Error ? error.message : 'Could not update the broadcast.', 'error');
+                  }
+                }}
+              >
+                Save
+              </Text>
+            </View>
+          ) : null}
         </View>
       ))}
     </ScrollView>
@@ -83,10 +125,15 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
   content: { padding: 20, paddingBottom: 48 },
   note: { color: theme.muted, marginBottom: 12 },
-  card: { flexDirection: 'row', gap: 12, backgroundColor: theme.surface, borderRadius: 20, padding: 14, marginBottom: 12, alignItems: 'flex-start' },
+  card: { backgroundColor: theme.surface, borderRadius: 20, padding: 14, marginBottom: 12, gap: 12 },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   icon: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center' },
   title: { fontWeight: '800', color: theme.ink, fontSize: 16 },
   body: { color: theme.ink, marginTop: 4, lineHeight: 20 },
   time: { color: theme.muted, marginTop: 8, fontSize: 12 },
+  actions: { gap: 10 },
+  edit: { color: theme.accent, fontWeight: '700', fontSize: 12 },
   delete: { color: '#DC2626', fontWeight: '700', fontSize: 12 },
+  editor: { gap: 8 },
+  input: { borderWidth: 1, borderColor: theme.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: theme.ink },
 });

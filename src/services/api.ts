@@ -300,6 +300,11 @@ export const api = {
       if (error) throw error
       return data
     },
+    async remove(logId: string): Promise<boolean> {
+      const { error } = await supabase.from('parking_logs').delete().eq('id', logId)
+      if (error) throw error
+      return true
+    },
   },
 
   wallets: {

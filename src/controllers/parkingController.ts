@@ -180,6 +180,13 @@ export const parkingController = {
     return { fee, discounted: fee === PARKING_FEE_WITH_PASS };
   },
 
+  async cancelParking(studentId: string) {
+    const open = await api.parking_logs.getOpenByStudent(studentId);
+    if (!open) throw new Error('You have not registered a parking session.');
+    await api.parking_logs.remove(open.id);
+    await shiftOccupied(open.zone_id, -1);
+  },
+
   async issuePenalty(plateNumber: string, staffId: string, violation: ViolationType, issuedAt: string, remarks?: string): Promise<Penalties> {
     try {
       await api.staff.getByStaffId(staffId);
