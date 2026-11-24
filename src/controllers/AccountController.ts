@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import { showToast } from '../component/Toast';
 import { studAccRequests } from '../dto/requests/studAccRequests';
 import { AuthUser, Student, UserRole } from '../models/user';
 import { api } from '../services/api';
@@ -40,14 +41,14 @@ export const AccountController = {
       const rows = await api.students.update(studentId, updates);
       const updated = rows[0];
       if (!updated) {
-        Alert.alert('Update failed', 'Please try again.');
+        showToast('Could not update your profile.', 'error');
         return null;
       }
-      Alert.alert('Saved', 'Your student profile was updated.');
+      showToast('Your student profile was updated.');
       return { ...updated, user_type: 'student' };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Please try again.';
-      Alert.alert('Update failed', message);
+      showToast(message, 'error');
       return null;
     }
   },

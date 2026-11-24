@@ -58,6 +58,7 @@ export default function StudentLayout() {
         name="home"
         options={{
           tabBarLabel: "Home",
+          sceneStyle: { marginHorizontal: 0 },
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "home" : "home-outline"} color={color as string} size={layout.icon} />
           ),

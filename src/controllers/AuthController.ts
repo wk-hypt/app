@@ -1,16 +1,17 @@
 import { api } from '@/services/api'
 import { Alert } from 'react-native'
+import { showToast } from '../component/Toast'
 import { consumeResetCode, issueResetCode } from '../services/resetCode'
 
 export const AuthController = {
   async handleLogin(identifier: string, pass: string, onSuccess: (user: any, role: 'student' | 'staff') => void) {
     const id = identifier.trim()
     if (!id) {
-      Alert.alert('Error', 'Enter a student ID, staff ID, or account email.')
+      showToast('Enter a student ID, staff ID, or account email.', 'error')
       return
     }
     if (!pass) {
-      Alert.alert('Error', 'Please enter your password.')
+      showToast('Please enter your password.', 'error')
       return
     }
 
@@ -18,114 +19,102 @@ export const AuthController = {
       if (id.includes('@')) {
         const student = await api.students.findByEmail(id)
         if (student && student.password === pass) {
-          Alert.alert('Success', 'Logged in successfully!', [
-            { text: 'OK', onPress: () => onSuccess({ ...student, user_type: 'student' }, 'student') },
-          ])
+          await onSuccess({ ...student, user_type: 'student' }, 'student')
           return
         }
         const staff = await api.staff.findByEmail(id)
         if (staff && staff.password === pass) {
-          Alert.alert('Success', 'Logged in successfully!', [
-            { text: 'OK', onPress: () => onSuccess({ ...staff, user_type: 'staff' }, 'staff') },
-          ])
+          await onSuccess({ ...staff, user_type: 'staff' }, 'staff')
           return
         }
-        Alert.alert('Login Failed', 'Invalid email or password.')
+        showToast('Invalid email or password.', 'error')
         return
       }
 
       const student = await api.students.getById(id, pass)
       if (student) {
-        Alert.alert('Success', 'Logged in successfully!', [
-          { text: 'OK', onPress: () => onSuccess({ ...student, user_type: 'student' }, 'student') },
-        ])
+        await onSuccess({ ...student, user_type: 'student' }, 'student')
         return
       }
       const staff = await api.staff.getById(id, pass)
       if (staff) {
-        Alert.alert('Success', 'Logged in successfully!', [
-          { text: 'OK', onPress: () => onSuccess({ ...staff, user_type: 'staff' }, 'staff') },
-        ])
+        await onSuccess({ ...staff, user_type: 'staff' }, 'staff')
         return
       }
-      Alert.alert('Login Failed', 'Invalid ID or password.')
+      showToast('Invalid ID or password.', 'error')
     } catch (error: any) {
       console.log('Login error:', error)
-      Alert.alert('Login Failed', 'Invalid ID or password.')
+      showToast('Invalid ID or password.', 'error')
     }
   },
 
   async handleStudentAuthAction(studentId: string, pass: string, onSuccess: (user: any) => void) {
     if (!studentId) {
-      Alert.alert('Error', 'Please enter your Student ID')
+      showToast('Please enter your Student ID.', 'error')
       return
     } else if (!pass) {
-      Alert.alert('Error', 'Please enter your password.')
+      showToast('Please enter your password.', 'error')
       return
     }
 
     try {
       const student = await api.students.getById(studentId.trim(), pass)
       if (student) {
-        Alert.alert('Success', 'Logged in successfully!', [
-          { text: 'OK', onPress: () => onSuccess({ ...student, user_type: 'student' }) }
-        ])
+        await onSuccess({ ...student, user_type: 'student' })
       } else {
-        Alert.alert('Login Failed', 'Invalid Student ID or Password.')
+        showToast('Invalid Student ID or password.', 'error')
       }
     } catch (error: any) {
       console.log('Login error:', error)
-      Alert.alert('Login Failed', 'Invalid Student ID or Password.')
+      showToast('Invalid Student ID or password.', 'error')
     }
   },
 
   async handleStaffAuthAction(staffId: string, pass: string, onSuccess: (user: any) => void) {
     if (!staffId) {
-      Alert.alert('Error', 'Please enter your Staff ID')
+      showToast('Please enter your Staff ID.', 'error')
       return
     } else if (!pass) {
-      Alert.alert('Error', 'Please enter your password.')
+      showToast('Please enter your password.', 'error')
       return
     }
 
     try {
       const staff = await api.staff.getById(staffId.trim(), pass)
       if (staff) {
-        Alert.alert('Success', 'Logged in successfully!', [
-          { text: 'OK', onPress: () => onSuccess({ ...staff, user_type: 'staff' }) }
-        ])
+        await onSuccess({ ...staff, user_type: 'staff' })
       } else {
-        Alert.alert('Login Failed', 'Invalid Staff ID or Password.')
+        showToast('Invalid Staff ID or password.', 'error')
       }
     } catch (error: any) {
       console.log('Login error:', error)
-      Alert.alert('Login Failed', 'Invalid Staff ID or Password.')
+      showToast('Invalid Staff ID or password.', 'error')
     }
   },
 
   async requestPasswordReset(email: string) {
     if (!email.trim() || !email.includes('@')) {
-      Alert.alert('Email', 'Enter the email on the student account.')
+      showToast('Enter the email on the student account.', 'error')
       return false
     }
     try {
       const student = await api.students.findByEmail(email)
       if (!student) {
-        Alert.alert('Email not found', 'Use the email saved on the student account.')
+        showToast('Use the email saved on the student account.', 'error')
         return false
       }
       const code = await issueResetCode(email)
       Alert.alert('Reset code', `Code for ${email.trim()}: ${code}. It expires in 5 minutes.`)
       return true
     } catch (error: any) {
-      Alert.alert('Could not create a code', error.message || 'Please try again.')
+      showToast(error.message || 'Could not create a code.', 'error')
       return false
     }
   },
 
   async confirmPasswordReset(email: string, code: string, nextPassword: string) {
     if (nextPassword.trim().length < 4) {
-      Alert.alert('Password', 'Enter a new password of at least 4 characters.')
+      showToast('Enter a new password of at least 4 characters.', 'error')
       return false
     }
     try {
@@ -138,23 +127,23 @@ export const AuthController = {
         programme: student.programme || '',
         password: nextPassword.trim(),
       })
-      Alert.alert('Password updated', 'Sign in with the new password.')
+      showToast('Password updated. Sign in with the new password.')
       return true
     } catch (error: any) {
-      Alert.alert('Reset failed', error.message || 'Please try again.')
+      showToast(error.message || 'Reset failed.', 'error')
       return false
     }
   },
 
   async handleSignUp(studentId: string, email: string, pass: string, onSuccess: (user: any) => void) {
     if (!studentId) {
-      Alert.alert('Error', 'Please enter your Student ID')
+      showToast('Please enter your Student ID.', 'error')
       return
     } else if (!pass) {
-      Alert.alert('Error', 'Please enter your password.')
+      showToast('Please enter your password.', 'error')
       return
     } else if (!email.trim() || !email.includes('@')) {
-      Alert.alert('Error', 'Please enter a valid email.')
+      showToast('Please enter a valid email.', 'error')
       return
     }
 
@@ -162,7 +151,7 @@ export const AuthController = {
       const existingStudent = await api.students.checkExists(studentId.trim())
       
       if (existingStudent) {
-        Alert.alert('Error', 'Student ID already exists. Please log in.')
+        showToast('Student ID already exists. Please log in.', 'error')
         return
       }
 
@@ -172,12 +161,11 @@ export const AuthController = {
       } catch (walletError) {
         console.log(walletError)
       }
-      Alert.alert('Success', 'Account created successfully! Please log in.', [
-        { text: 'OK', onPress: () => onSuccess(newStudent) }
-      ])
+      showToast('Account created. Sign in with your new password.')
+      onSuccess(newStudent)
     } catch (error: any) {
       console.log('Sign Up error:', error)
-      Alert.alert('Sign Up Failed', error.message || 'An error occurred during sign up.')
+      showToast(error.message || 'Sign up failed.', 'error')
     }
   }
 }

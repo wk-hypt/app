@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { AccountController } from '../../controllers/AccountController';
 import { passController } from '../../controllers/passController';
@@ -71,8 +72,9 @@ export default function StudentAccountScreen() {
           try {
             await passController.deleteVehicle(car.id);
             loadCars();
+            showToast(`${car.plate_number} was removed.`);
           } catch (error: any) {
-            Alert.alert('Could not delete', error.message || 'Please try again.');
+            showToast(error.message || 'Could not delete the vehicle.', 'error');
           }
         },
       },
@@ -292,6 +294,7 @@ export default function StudentAccountScreen() {
                   }
                   setVehicleModal(false);
                   loadCars();
+                  showToast(editingCarId ? 'Vehicle updated.' : 'Vehicle saved.');
                 } catch (error: any) {
                   Alert.alert('Could not save vehicle', error.message || 'Please try again.');
                 } finally {

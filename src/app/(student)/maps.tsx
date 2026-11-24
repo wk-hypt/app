@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { DbPicker } from '../../component/DbPicker';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/MapController';
 import { parkingController } from '../../controllers/parkingController';
@@ -14,6 +15,7 @@ import { CAMPUS_CENTER, CampusParkingLot, markerForZone, occupancyColor, occupan
 import { isVipZoneName, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
 import { Vehicles } from '../../models/vehicles';
 import { api } from '../../services/api';
+import { confirmPaymentBiometric } from '../../services/biometric';
 
 export default function StudentMapScreen() {
   const { currentUser } = useAuth();
@@ -289,7 +291,7 @@ export default function StudentMapScreen() {
                   style={styles.secondaryButton}
                   disabled={busy}
                   onPress={async () => {
-                    Alert.alert('Top up on Wallet', 'Choose an amount and enter a card number on the Wallet tab. The card is only a simulation.');
+                    showToast('Top up from the Wallet tab. The card number is only a check, then it is discarded.', 'info');
                   }}
                 >
                   <Text style={styles.secondaryButtonText}>Top up in Wallet</Text>
@@ -301,11 +303,12 @@ export default function StudentMapScreen() {
                     onPress={async () => {
                       try {
                         setBusy(true);
+                        await confirmPaymentBiometric(studentId);
                         const result = await parkingController.exitParking(studentId);
-                        Alert.alert('Exited', `RM ${result.fee.toFixed(2)} was taken from your wallet${result.discounted ? ' (pass discount)' : ''}.`);
+                        showToast(`Parked session closed. RM ${result.fee.toFixed(2)} was taken from your wallet${result.discounted ? ' (pass rate)' : ''}.`);
                         await Promise.all([loadParking(studentId), loadZones()]);
                       } catch (error: any) {
-                        Alert.alert('Could not exit', error.message || 'Please try again.');
+                        showToast(error.message || 'Could not exit.', 'error');
                       } finally {
                         setBusy(false);
                       }
@@ -328,10 +331,10 @@ export default function StudentMapScreen() {
                       try {
                         setBusy(true);
                         await parkingController.registerParking(studentId, selectedCarId, selectedZone.id);
-                        Alert.alert('Registered', 'Your parking is recorded. Pay from your wallet when you exit.');
+                        showToast('Parking recorded. Pay from your wallet when you exit.');
                         await Promise.all([loadParking(studentId), loadZones()]);
                       } catch (error: any) {
-                        Alert.alert('Could not register', error.message || 'Please try again.');
+                        showToast(error.message || 'Could not register parking.', 'error');
                       } finally {
                         setBusy(false);
                       }

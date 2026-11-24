@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staffController';
 import { staffTheme as theme } from '../../theme/palette';
@@ -35,7 +36,7 @@ export default function StaffProfileScreen() {
   const toggleShiftStatus = () => {
     setIsOnDuty((prev) => {
       const nextState = !prev;
-      Alert.alert('Shift Status', `You are now marked as ${nextState ? 'ON DUTY' : 'OFF DUTY'}.`);
+      showToast(nextState ? 'You are marked on duty.' : 'You are marked off duty.');
       return nextState;
     });
   };
@@ -58,9 +59,9 @@ export default function StaffProfileScreen() {
       });
       updateCurrentUser(updated);
       setEditing(false);
-      Alert.alert('Saved', 'Staff profile updated.');
+      showToast('Staff profile updated.');
     } catch (error: any) {
-      Alert.alert('Update failed', error.message || 'Please try again.');
+      showToast(error.message || 'Could not update the profile.', 'error');
     } finally {
       setSaving(false);
     }

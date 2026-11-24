@@ -5,8 +5,10 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { parkingController } from '../../controllers/parkingController';
+import { confirmPaymentBiometric } from '../../services/biometric';
 import { Transaction, TransactionType } from '../../models/transactions';
 import { api } from '../../services/api';
 import { studentTheme as theme } from '../../theme/palette';
@@ -79,6 +81,7 @@ export default function WalletScreen() {
     if (!studentId || !qrText.trim() || paying || dueAmount == null) return;
     try {
       setPaying(true);
+      await confirmPaymentBiometric(studentId);
       const paid = await parkingController.payPenaltyByQr(studentId, qrText);
       setScanning(false);
       setQrText('');
@@ -86,7 +89,7 @@ export default function WalletScreen() {
       setDueCount(0);
       setDueLabel('Amount to pay');
       await load();
-      Alert.alert('Paid', `RM ${Number(paid.amount).toFixed(2)} was taken from your wallet.`);
+      showToast(`Paid RM ${Number(paid.amount).toFixed(2)} from your wallet.`);
     } catch (error: any) {
       Alert.alert('Payment failed', error.message || 'Please try again.');
     } finally {
@@ -188,7 +191,7 @@ export default function WalletScreen() {
                   setTopUpOpen(false);
                   setCardNumber('');
                   await load();
-                  Alert.alert('Top up', `RM ${Number(topUpAmount).toFixed(2)} was added with card ending ${digits.slice(-4)}.`);
+                  showToast(`RM ${Number(topUpAmount).toFixed(2)} added. Card ending ${digits.slice(-4)} was not stored.`);
                 } catch (error: unknown) {
                   Alert.alert('Top up failed', error instanceof Error ? error.message : 'Please try again.');
                 } finally {

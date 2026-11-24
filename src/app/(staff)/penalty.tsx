@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
 import { ThemedDatePicker } from '../../component/ThemedDatePicker';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { parkingController } from '../../controllers/parkingController';
 import { Penalties } from '../../models/penalties';
@@ -64,10 +65,11 @@ export default function StaffPenaltyScreen() {
       const penalty = await parkingController.issuePenalty(plate.trim(), staffId, violation, when.toISOString(), remarks);
       setIssued(penalty);
       setRemarks('');
+      showToast(`Penalty issued for ${penalty.plate_number}. RM ${Number(penalty.amount).toFixed(2)}.`);
       await load();
     } catch (error: unknown) {
       setIssued(null);
-      Alert.alert('No penalty issued', error instanceof Error ? error.message : 'Please try again.');
+      showToast(error instanceof Error ? error.message : 'No penalty issued.', 'error');
     } finally {
       setIssuing(false);
     }

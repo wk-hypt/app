@@ -4,6 +4,7 @@ import { Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staffController';
 import { AuditLog } from '../../models/audit_logs';
@@ -69,7 +70,7 @@ export default function StaffDashboardScreen() {
       setAudits(await api.auditLogs.getAll());
       setStudents(await api.students.getAll());
     } catch (error: any) {
-      Alert.alert('Could not load dashboard', error.message || 'Check your parking tables in Supabase.');
+      showToast(error.message || 'Could not load the dashboard.', 'error');
     } finally {
       setLoading(false);
     }
@@ -120,7 +121,7 @@ export default function StaffDashboardScreen() {
       setMessage('');
       setBroadcastOpen(false);
       load();
-      Alert.alert('Sent', 'Students will see this on Home.');
+      showToast('Broadcast sent. Students will see it on Home.');
     } catch (error: unknown) {
       Alert.alert('Broadcast failed', error instanceof Error ? error.message : 'Please try again.');
     }
@@ -312,9 +313,9 @@ export default function StaffDashboardScreen() {
                   try {
                     await staffController.deactivateStudent(studentToRemove, staffId);
                     setStudentToRemove('');
-                    Alert.alert('Removed', 'The student account has been deleted.');
+                    showToast('The student account has been deleted.');
                   } catch (error: any) {
-                    Alert.alert('Could not remove student', error.message || 'Check the student ID.');
+                    showToast(error.message || 'Could not remove the student.', 'error');
                   }
                 },
               },

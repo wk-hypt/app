@@ -6,7 +6,7 @@ import { AuthController } from '../controllers/AuthController'
 import { AuthUser, UserRole } from '../models/user'
 
 interface AuthProps {
-  onLoginSuccess?: (user: AuthUser, role: UserRole) => void;
+  onLoginSuccess?: (user: AuthUser, role: UserRole) => void | Promise<void>;
 }
 
 export default function Auth({ onLoginSuccess }: AuthProps) {
@@ -46,9 +46,9 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
         setPassword('')
       })
     } else {
-      await AuthController.handleLogin(identifier, password, (user, signedInRole) => {
+      await AuthController.handleLogin(identifier, password, async (user, signedInRole) => {
         if (onLoginSuccess) {
-          onLoginSuccess(user, signedInRole)
+          await onLoginSuccess(user, signedInRole)
         }
       })
     }

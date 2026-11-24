@@ -2,6 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
+import { showToast } from '../../component/Toast';
 import { ThemedDatePicker } from '../../component/ThemedDatePicker';
 import { useAuth } from '../../context/AuthContext';
 import { passController } from '../../controllers/passController';
@@ -66,7 +67,7 @@ export default function StudentPassScreen() {
       setQuota(await passController.campusPassQuota());
       setSelectedPlate((current) => current || data.cars[0]?.plate_number || '');
     } catch (error: any) {
-      Alert.alert('Could not load passes', error.message || 'Please try again.');
+      showToast(error.message || 'Could not load passes.', 'error');
     } finally {
       setLoading(false);
     }
@@ -82,7 +83,7 @@ export default function StudentPassScreen() {
   const handleApply = async () => {
     if (!studentId) return;
     if (!selectedPlate) {
-      Alert.alert('Register a vehicle first', 'Add a vehicle on Account before applying for a pass.');
+      showToast('Add a vehicle on Account before applying for a pass.', 'error');
       return;
     }
     try {
@@ -93,10 +94,12 @@ export default function StudentPassScreen() {
         selectedType,
         selectedType === 'Semester' ? { from: semesterFrom.trim(), until: semesterUntil.trim() } : undefined,
       );
-      Alert.alert('Submitted', 'Your pass stays pending until staff approve it. The wallet is charged only after approval.');
+      showToast('Pass submitted. It stays pending until staff approve it. The wallet is charged only then.');
       await load();
     } catch (error: any) {
-      Alert.alert('Application failed', error.message || 'Please try again.');
+      console.error(error);
+      showToast(error.message || 'Application failed.', 'error');
+      
     } finally {
       setApplying(false);
     }
@@ -246,8 +249,9 @@ export default function StudentPassScreen() {
                         try {
                           await passController.cancelPass(item.id);
                           load();
+                          showToast('Pass cancelled. It no longer counts toward the campus quota.');
                         } catch (error: any) {
-                          Alert.alert('Could not cancel', error.message || 'Please try again.');
+                          showToast(error.message || 'Could not cancel the pass.', 'error');
                         }
                       },
                     },

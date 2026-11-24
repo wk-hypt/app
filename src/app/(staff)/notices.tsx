@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScreenHeader } from '../../component/ScreenHeader';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staffController';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
@@ -58,8 +59,13 @@ export default function StaffNoticesScreen() {
                   text: 'Remove',
                   style: 'destructive',
                   onPress: async () => {
-                    await staffController.deleteBroadcast(notice.id, staffId);
-                    load();
+                    try {
+                      await staffController.deleteBroadcast(notice.id, staffId);
+                      load();
+                      showToast('Broadcast removed.');
+                    } catch (error: unknown) {
+                      showToast(error instanceof Error ? error.message : 'Could not remove the broadcast.', 'error');
+                    }
                   },
                 },
               ]);

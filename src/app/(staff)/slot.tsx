@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController, ZoneOccupancy } from '../../controllers/staffController';
 import { staffTheme as theme } from '../../theme/palette';
@@ -41,7 +42,7 @@ export default function StaffSlotScreen() {
       setZones(overview);
       setSessions(parked);
     } catch (error: any) {
-      Alert.alert('Could not load zones', error.message || 'Check parking_zones.');
+      showToast(error.message || 'Could not load zones.', 'error');
     } finally {
       setLoading(false);
     }
@@ -65,7 +66,7 @@ export default function StaffSlotScreen() {
       await staffController.adjustOccupancy(zone, delta, staffId);
       await load();
     } catch (error: any) {
-      Alert.alert('Cannot update slot', error.message || 'Please try again.');
+      showToast(error.message || 'Cannot update the slot count.', 'error');
     }
   };
 
@@ -120,10 +121,11 @@ export default function StaffSlotScreen() {
           <TouchableOpacity
             style={styles.primary}
             onPress={async () => {
-              if (!newZoneName.trim()) return;
+              const name = newZoneName.trim();
+              if (!name) return;
               try {
                 await staffController.createZone({
-                  zone_name: newZoneName.trim(),
+                  zone_name: name,
                   total_slots: Number(newZoneSlots) || 20,
                   latitude: 3.2144,
                   longitude: 101.7288,
@@ -132,9 +134,9 @@ export default function StaffSlotScreen() {
                 setNewZoneName('');
                 setCreating(false);
                 load();
-                Alert.alert('Zone created', `${newZoneName.trim()} is Open and will appear on the student map.`);
+                showToast(`${name} is open and will appear on the student map.`);
               } catch (error: any) {
-                Alert.alert('Could not create zone', error.message || 'Check parking_zones.');
+                showToast(error.message || 'Could not create the zone.', 'error');
               }
             }}
           >
@@ -240,9 +242,9 @@ export default function StaffSlotScreen() {
                       status: draft?.status ?? (ZONE_STATUSES.includes(selected.status as (typeof ZONE_STATUSES)[number]) ? selected.status : 'Open'),
                     }, staffId);
                     load();
-                    Alert.alert('Saved', 'Zone details updated.');
+                    showToast('Zone details updated.');
                   } catch (error: any) {
-                    Alert.alert('Update failed', error.message || 'Please try again.');
+                    showToast(error.message || 'Could not update the zone.', 'error');
                   }
                 }}
               >
@@ -272,9 +274,9 @@ export default function StaffSlotScreen() {
                     await staffController.holdSlots(staffId, selected.id, eventTitle, eventStart, eventEnd, Number(eventQty));
                     setEventTitle('');
                     load();
-                    Alert.alert('Held', 'Those slots are now occupied. This does not change passes or the VIP count.');
+                    showToast('Those slots are now occupied. Passes and the VIP count are unchanged.');
                   } catch (error: any) {
-                    Alert.alert('Could not hold slots', error.message || 'Please try again.');
+                    showToast(error.message || 'Could not hold the slots.', 'error');
                   }
                 }}
               >
@@ -284,7 +286,16 @@ export default function StaffSlotScreen() {
                 onPress={() => {
                   Alert.alert('Delete zone', `Remove ${selected.name}?`, [
                     { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: async () => { await staffController.deleteZone(selected.id, staffId); setSelectedId(null); load(); } },
+                    { text: 'Delete', style: 'destructive', onPress: async () => {
+                      try {
+                        await staffController.deleteZone(selected.id, staffId);
+                        setSelectedId(null);
+                        load();
+                        showToast(`${selected.name} was removed.`);
+                      } catch (error: any) {
+                        showToast(error.message || 'Could not delete the zone.', 'error');
+                      }
+                    } },
                   ]);
                 }}
               >

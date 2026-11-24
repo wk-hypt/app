@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/MapController';
 import { parkingController } from '../../controllers/parkingController';
@@ -11,7 +12,6 @@ import { homeController, HomeDashboardData } from '../../controllers/stuHomeCont
 import { ParkingLog } from '../../models/parking_logs';
 import { CampusParkingLot, markerForZone } from '../../models/parking_zones';
 import { studentTheme as theme } from '../../theme/palette';
-import { supabase } from '../../../lib/supabase';
 
 function greeting() {
   const hour = new Date().getHours();
@@ -108,6 +108,7 @@ export default function StudentHomeScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchDashboard(); }} tintColor={theme.hero} />}
       >
+        <View style={styles.padded}>
         <View style={styles.topRow}>
           <View style={styles.brand}>
             <Image source={require('../../../assets/images/logo_park.png')} style={styles.logo} contentFit="cover" />
@@ -117,10 +118,22 @@ export default function StudentHomeScreen() {
             <Text style={styles.avatarText}>{initial}</Text>
           </TouchableOpacity>
         </View>
+        </View>
 
-        <Text style={styles.hello}>{greeting()}, {firstName(student?.full_name)}!</Text>
-        <Text style={styles.helloSub}>Let&apos;s find a parking spot today.</Text>
+        <View style={styles.cityContainer}>
+          <Image
+            source={require('../../../assets/images/city_car.png')}
+            style={styles.cityImage}
+            contentFit="cover"
+            contentPosition="center"
+          />
+          <View style={styles.columnLeft}>
+            <Text style={styles.hello}>{greeting()}, {firstName(student?.full_name)}!</Text>
+            <Text style={styles.helloSub}>Let&apos;s find a parking spot today.</Text>
+          </View>
+        </View>
 
+        <View style={styles.padded}>
         {(announcements || []).length > 0 ? (
           <LinearGradient colors={['#F97316', '#DC2626']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.alertCard}>
             <View style={styles.alertBadge}><Text style={styles.alertBadgeText}>ALERT</Text></View>
@@ -143,19 +156,33 @@ export default function StudentHomeScreen() {
           </TouchableOpacity>
         ) : null}
 
-        <LinearGradient colors={[theme.hero, theme.heroDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroCard}>
-          <Text style={styles.heroLabel}>{openLog ? 'Active Parking' : activePass ? 'Parking Pass' : 'No session yet'}</Text>
-          <Text style={styles.heroPlate}>{openLog ? plate : activePass ? activePass.pass_type : 'Park when you arrive'}</Text>
-          <Text style={styles.heroMeta}>
-            {openLog
-              ? `${zoneName}  ·  ${durationLabel(openLog.parked_at)}`
-              : activePass
-                ? `${activePass.status}  ·  ${plate}`
-                : 'Register on the map after you park'}
-          </Text>
-          <TouchableOpacity style={styles.heroButton} onPress={() => router.push(openLog ? '/maps' : '/pass')}>
-            <Text style={styles.heroButtonText}>{openLog ? 'View map' : 'View pass'}</Text>
-          </TouchableOpacity>
+        <LinearGradient colors={['#1C91F8', '#1C91F8']} style={styles.heroCard}>
+          <Image
+            source={require('../../../assets/images/car_image.png')}
+            style={styles.heroImage}
+            contentFit="cover"
+            contentPosition="right"
+          />
+          <LinearGradient
+            colors={['#1C91F8', 'rgba(28,145,248,0)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.heroFade}
+          />
+          <View style={styles.heroCopy}>
+            <Text style={styles.heroLabel}>{openLog ? 'Active Parking' : activePass ? 'Parking Pass' : 'No session yet'}</Text>
+            <Text style={styles.heroPlate}>{openLog ? plate : activePass ? activePass.pass_type : 'Park when you arrive'}</Text>
+            <Text style={styles.heroMeta}>
+              {openLog
+                ? `${zoneName}  ·  ${durationLabel(openLog.parked_at)}`
+                : activePass
+                  ? `${activePass.status}  ·  ${plate}`
+                  : 'Register on the map after you park'}
+            </Text>
+            <TouchableOpacity style={styles.heroButton} onPress={() => router.push(openLog ? '/maps' : '/pass')}>
+              <Text style={styles.heroButtonText}>{openLog ? 'View map' : 'View pass'}</Text>
+            </TouchableOpacity>
+          </View>
         </LinearGradient>
 
         <View style={styles.sectionRow}>
@@ -225,24 +252,29 @@ export default function StudentHomeScreen() {
           </View>
         ))}
         {!announcements?.length ? <Text style={styles.empty}>No notices yet.</Text> : null}
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: theme.canvas },
-  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.canvas },
-  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 150 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+  page: { flex: 1, backgroundColor: '#EEF5FE' },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF5FE' },
+  content: { paddingBottom: 150 },
+  padded: { paddingHorizontal: 20 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingTop: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   logo: { width: 44, height: 44, borderRadius: 12 },
   brandText: { fontSize: 18, fontWeight: '800', color: theme.ink },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.hero, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#FFFFFF', fontWeight: '800' },
-  hello: { fontSize: 26, fontWeight: '800', color: theme.ink },
-  helloSub: { marginTop: 4, marginBottom: 16, color: theme.muted, fontSize: 14 },
-  heroCard: { borderRadius: 22, padding: 18, marginBottom: 22 },
+  hello: { fontSize: 22, fontWeight: '800', color: theme.ink },
+  helloSub: { marginTop: 4, color: theme.muted, fontSize: 14 },
+  heroCard: { borderRadius: 22, marginBottom: 22, minHeight: 148, overflow: 'hidden', justifyContent: 'center' },
+  heroImage: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '62%' },
+  heroFade: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '72%' },
+  heroCopy: { maxWidth: '68%', padding: 18 },
   heroLabel: { color: '#D6E9FF', fontSize: 13, fontWeight: '600' },
   heroPlate: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 6 },
   heroMeta: { color: '#E7F2FF', marginTop: 6, fontSize: 13 },
@@ -275,4 +307,7 @@ const styles = StyleSheet.create({
   notice: { flexDirection: 'row', gap: 12, backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10 },
   noticeIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
   empty: { color: theme.muted, marginBottom: 12 },
+  columnLeft: { paddingHorizontal: 20, position: 'absolute', top: 14, left: 20, width: '52%' },
+  cityContainer: { marginRight: -40, marginLeft: -10, marginBottom: 16, aspectRatio: 779 / 335, overflow: 'hidden', backgroundColor: '#EEF5FE' },
+  cityImage: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
 });

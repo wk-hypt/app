@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ToastHost } from '../component/Toast';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 export const unstable_settings = {
@@ -12,6 +13,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <RootNavigator />
+        <ToastHost />
       </AuthProvider>
     </SafeAreaProvider>
   );

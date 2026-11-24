@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { PendingPassView, staffController } from '../../controllers/staffController';
 import { api } from '../../services/api';
@@ -42,7 +43,7 @@ export default function StaffApprovalsScreen() {
         Rejected: await Promise.all(rejected.map((pass) => staffController.toPassView(pass))),
       });
     } catch (error: any) {
-      Alert.alert('Could not load applications', error.message || 'Please try again.');
+      showToast(error.message || 'Could not load applications.', 'error');
     } finally {
       setLoading(false);
     }
@@ -57,7 +58,7 @@ export default function StaffApprovalsScreen() {
 
   const handleAction = (item: PendingPassView, action: 'Approve' | 'Reject') => {
     if (action === 'Reject' && !feedback.trim()) {
-      Alert.alert('Reason required', 'Enter a rejection reason before rejecting this pass.');
+      showToast('Enter a rejection reason before rejecting this pass.', 'error');
       return;
     }
     Alert.alert(
@@ -77,8 +78,9 @@ export default function StaffApprovalsScreen() {
               );
               setFeedback('');
               await load();
+              showToast(action === 'Approve' ? 'Pass approved. The student wallet was charged.' : 'Pass rejected. The student was notified.');
             } catch (error: any) {
-              Alert.alert('Update failed', error.message || 'Please try again.');
+              showToast(error.message || 'Could not update the application.', 'error');
             }
           },
         },
@@ -150,7 +152,15 @@ export default function StaffApprovalsScreen() {
             onPress={() => {
               Alert.alert('Delete application', 'Remove this pass record?', [
                 { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: async () => { await staffController.deletePass(item.pass.id); load(); } },
+                { text: 'Delete', style: 'destructive', onPress: async () => {
+                  try {
+                    await staffController.deletePass(item.pass.id);
+                    load();
+                    showToast('Pass record removed.');
+                  } catch (error: unknown) {
+                    showToast(error instanceof Error ? error.message : 'Could not delete the application.', 'error');
+                  }
+                } },
               ]);
             }}
           >
