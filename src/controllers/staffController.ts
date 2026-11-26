@@ -53,14 +53,6 @@ async function requireStaff(staffId: string) {
   }
 }
 
-async function notifyStudent(studentId: string, title: string, body: string) {
-  try {
-    await api.notifications.create({ student_id: studentId, title, body });
-  } catch (error) {
-    console.log(error);
-  }
-}
-
 export const staffController = {
   async getDashboard() {
     const [zones, pending, recentPasses, notices, approvedPasses] = await Promise.all([
@@ -167,7 +159,6 @@ export const staffController = {
       const reason = feedback?.trim();
       if (!reason) throw new Error('A rejection reason is required.');
       const updated = await api.parking_passes.updateStatus(passId, 'Rejected');
-      await notifyStudent(pass.student_id, 'Pass application rejected', reason);
       await recordAudit(staffId, 'Pass rejected', passId, reason);
       return updated;
     }
@@ -193,7 +184,6 @@ export const staffController = {
       await api.parking_passes.updateStatus(passId, 'Pending');
       throw error;
     }
-    await notifyStudent(pass.student_id, 'Pass approved', `Your pass is active. RM ${fee.toFixed(2)} was taken from your wallet.`);
     await recordAudit(staffId, 'Pass approved', passId, `RM ${fee.toFixed(2)} charged to ${pass.student_id}`);
     return updated;
   },

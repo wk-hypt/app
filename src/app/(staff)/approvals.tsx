@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import ApprovalScreen from '../../screens/approval';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { showToast } from '../../component/Toast';
-import { useAuth } from '../../context/AuthContext';
 import { PendingPassView, staffController } from '../../controllers/staffController';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
@@ -18,8 +19,7 @@ function when(value?: string) {
 }
 
 export default function StaffApprovalsScreen() {
-  const { currentUser } = useAuth();
-  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const [tab, setTab] = useState<Tab>('Pending');
   const [groups, setGroups] = useState<Record<Tab, PendingPassView[]>>({
     Pending: [],
@@ -28,7 +28,6 @@ export default function StaffApprovalsScreen() {
   });
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [feedback, setFeedback] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -56,43 +55,13 @@ export default function StaffApprovalsScreen() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const handleAction = (item: PendingPassView, action: 'Approve' | 'Reject') => {
-    if (action === 'Reject' && !feedback.trim()) {
-      showToast('Enter a rejection reason before rejecting this pass.', 'error');
-      return;
-    }
-    Alert.alert(
-      action === 'Approve' ? 'Confirm Approval' : 'Confirm Rejection',
-      `${action} this pass for ${item.studentName}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          onPress: async () => {
-            try {
-              await staffController.decidePass(
-                item.pass.id,
-                action === 'Approve' ? 'Approved & Active' : 'Rejected',
-                staffId,
-                action === 'Reject' ? feedback.trim() : undefined,
-              );
-              setFeedback('');
-              await load();
-              showToast(action === 'Approve' ? 'Pass approved. The student wallet was charged.' : 'Pass rejected. The student was notified.');
-            } catch (error: any) {
-              showToast(error.message || 'Could not update the application.', 'error');
-            }
-          },
-        },
-      ],
-    );
-  };
-
   const needle = query.trim().toLowerCase();
   const visible = groups[tab].filter((item) => {
     if (!needle) return true;
     return [item.studentName, item.studentId, item.plateNumber, item.carModel, item.pass.pass_type].join(' ').toLowerCase().includes(needle);
   });
+
+  if (section === 'review') return <ApprovalScreen />;
 
   if (loading) {
     return (
@@ -120,12 +89,9 @@ export default function StaffApprovalsScreen() {
         <Ionicons name="search" size={18} color={theme.muted} />
         <TextInput value={query} onChangeText={setQuery} placeholder="Search by name or plate..." placeholderTextColor={theme.muted} style={styles.searchInput} />
       </View>
-      {tab === 'Pending' ? (
-        <TextInput value={feedback} onChangeText={setFeedback} placeholder="Rejection reason, required to reject" placeholderTextColor={theme.muted} style={styles.note} />
-      ) : null}
       {visible.length === 0 ? <Text style={styles.empty}>No {tab === 'Approved & Active' ? 'approved' : tab.toLowerCase()} applications.</Text> : null}
       {visible.map((item) => (
-        <View key={item.pass.id} style={styles.card}>
+        <TouchableOpacity key={item.pass.id} style={styles.card} onPress={() => router.setParams({ section: 'review', id: item.pass.id })}>
           <View style={styles.cardTop}>
             <View style={styles.avatar}><Text style={styles.avatarText}>{(item.studentName || 'S').slice(0, 1).toUpperCase()}</Text></View>
             <View style={{ flex: 1 }}>
@@ -137,36 +103,7 @@ export default function StaffApprovalsScreen() {
             </View>
             <View style={styles.badge}><Text style={styles.badgeText}>{tab === 'Approved & Active' ? 'Approved' : tab}</Text></View>
           </View>
-          {item.roadTaxUrl ? <Image source={{ uri: item.roadTaxUrl }} style={styles.photo} /> : null}
-          {tab === 'Pending' ? (
-            <View style={styles.actions}>
-              <TouchableOpacity style={styles.reject} onPress={() => handleAction(item, 'Reject')}>
-                <Text style={styles.rejectText}>Reject</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.approve} onPress={() => handleAction(item, 'Approve')}>
-                <Text style={styles.approveText}>Approve</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-          <TouchableOpacity
-            onPress={() => {
-              Alert.alert('Delete application', 'Remove this pass record?', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: async () => {
-                  try {
-                    await staffController.deletePass(item.pass.id);
-                    load();
-                    showToast('Pass record removed.');
-                  } catch (error: unknown) {
-                    showToast(error instanceof Error ? error.message : 'Could not delete the application.', 'error');
-                  }
-                } },
-              ]);
-            }}
-          >
-            <Text style={styles.delete}>Delete</Text>
-          </TouchableOpacity>
-        </View>
+        </TouchableOpacity>
       ))}
       {tab === 'Pending' && groups.Pending.length > 0 ? (
         <View style={styles.footer}>

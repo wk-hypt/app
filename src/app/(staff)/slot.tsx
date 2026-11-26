@@ -1,12 +1,49 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import ZoneScreen from '../../screens/zone';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { DbPicker } from '../../component/DbPicker';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController, ZoneOccupancy } from '../../controllers/staffController';
 import { staffTheme as theme } from '../../theme/palette';
-import { ZONE_STATUSES } from '../../models/parking_zones';
+
+function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const [name, setName] = useState('');
+  const [slots, setSlots] = useState('20');
+
+  const create = async () => {
+    const zoneName = name.trim();
+    if (!zoneName) return;
+    try {
+      await staffController.createZone({
+        zone_name: zoneName,
+        total_slots: Number(slots) || 20,
+        latitude: 3.2144,
+        longitude: 101.7288,
+        description: 'Staff-created campus zone',
+      }, staffId);
+      showToast(`${zoneName} is open and will appear on the student map.`);
+      setName('');
+      onClose();
+    } catch (error: unknown) {
+      showToast(error instanceof Error ? error.message : 'Could not create the zone.', 'error');
+    }
+  };
+
+  return (
+    <EntrySheet open={open} onClose={onClose} title="Add a zone" subtitle="Opens with the campus map centre">
+      <TextInput placeholder="Zone name" placeholderTextColor={theme.muted} value={name} onChangeText={setName} style={styles.sheetInput} />
+      <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={setSlots} keyboardType="number-pad" style={styles.sheetInput} />
+      <TouchableOpacity style={styles.sheetButton} onPress={create}>
+        <Text style={styles.sheetButtonText}>Create zone</Text>
+      </TouchableOpacity>
+    </EntrySheet>
+  );
+}
 
 function heat(percent: number) {
   if (percent >= 85) return '#F43F5E';
@@ -15,34 +52,16 @@ function heat(percent: number) {
 }
 
 export default function StaffSlotScreen() {
-  const { currentUser } = useAuth();
-  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const [zones, setZones] = useState<ZoneOccupancy[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newZoneName, setNewZoneName] = useState('');
-  const [newZoneSlots, setNewZoneSlots] = useState('20');
-  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
-  const [chip, setChip] = useState('All Zones');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [managing, setManaging] = useState(false);
-  const [sessions, setSessions] = useState<{ id: string; plate: string; zone: string; parkedAt: string }[]>([]);
-  const [eventTitle, setEventTitle] = useState('');
-  const [eventStart, setEventStart] = useState('');
-  const [eventEnd, setEventEnd] = useState('');
-  const [eventQty, setEventQty] = useState('1');
-  const [edits, setEdits] = useState<Record<string, { name: string; slots: string; status: string }>>({});
 
   const load = useCallback(async () => {
     try {
-      const [overview, parked] = await Promise.all([
-        staffController.getZoneOverview(),
-        staffController.currentSessions(),
-      ]);
-      setZones(overview);
-      setSessions(parked);
-    } catch (error: any) {
-      showToast(error.message || 'Could not load zones.', 'error');
+      setZones(await staffController.getZoneOverview());
+    } catch (error: unknown) {
+      showToast(error instanceof Error ? error.message : 'Could not load zones.', 'error');
     } finally {
       setLoading(false);
     }
@@ -55,25 +74,10 @@ export default function StaffSlotScreen() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  useEffect(() => {
-    if (selectedId || zones.length === 0) return;
-    const timer = setTimeout(() => setSelectedId(zones[0].id), 0);
-    return () => clearTimeout(timer);
-  }, [selectedId, zones]);
-
-  const updateOccupancy = async (zone: ZoneOccupancy, delta: number) => {
-    try {
-      await staffController.adjustOccupancy(zone, delta, staffId);
-      await load();
-    } catch (error: any) {
-      showToast(error.message || 'Cannot update the slot count.', 'error');
-    }
-  };
-
   const needle = query.trim().toLowerCase();
   const shown = zones.filter((zone) => !needle || zone.name.toLowerCase().includes(needle));
-  const selected = zones.find((zone) => zone.id === selectedId) || shown[0];
-  const parkedHere = sessions.filter((session) => session.zone === selected?.name);
+
+  if (section === 'zone') return <ZoneScreen />;
 
   if (loading) {
     return (
@@ -84,11 +88,12 @@ export default function StaffSlotScreen() {
   }
 
   return (
+    <>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Text style={styles.title}>Parking Slots</Text>
-        <TouchableOpacity style={styles.headerBtn} onPress={() => setCreating((open) => !open)}>
-          <Ionicons name={creating ? 'close' : 'add'} size={20} color={theme.accent} />
+        <TouchableOpacity style={styles.headerBtn} onPress={() => router.setParams({ section: 'add' })}>
+          <Ionicons name="add" size={20} color={theme.accent} />
         </TouchableOpacity>
       </View>
 
@@ -97,62 +102,13 @@ export default function StaffSlotScreen() {
         <TextInput value={query} onChangeText={setQuery} placeholder="Search by zone..." placeholderTextColor={theme.muted} style={styles.searchInput} />
       </View>
 
-      <DbPicker
-        label="Zone"
-        tint={theme.accent}
-        ink={theme.ink}
-        muted={theme.muted}
-        field={theme.page}
-        surface={theme.surface}
-        value={chip === 'All Zones' ? (zones[0]?.id || '') : (zones.find((zone) => zone.name === chip)?.id || zones[0]?.id || '')}
-        options={zones.map((zone) => ({ value: zone.id, label: zone.name }))}
-        onChange={(id) => {
-          const zone = zones.find((item) => item.id === id);
-          if (!zone) return;
-          setChip(zone.name);
-          setSelectedId(zone.id);
-        }}
-      />
-
-      {creating ? (
-        <View style={styles.card}>
-          <TextInput placeholder="New zone name" placeholderTextColor={theme.muted} value={newZoneName} onChangeText={setNewZoneName} style={styles.input} />
-          <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={newZoneSlots} onChangeText={setNewZoneSlots} keyboardType="number-pad" style={styles.input} />
-          <TouchableOpacity
-            style={styles.primary}
-            onPress={async () => {
-              const name = newZoneName.trim();
-              if (!name) return;
-              try {
-                await staffController.createZone({
-                  zone_name: name,
-                  total_slots: Number(newZoneSlots) || 20,
-                  latitude: 3.2144,
-                  longitude: 101.7288,
-                  description: 'Staff-created campus zone',
-                }, staffId);
-                setNewZoneName('');
-                setCreating(false);
-                load();
-                showToast(`${name} is open and will appear on the student map.`);
-              } catch (error: any) {
-                showToast(error.message || 'Could not create the zone.', 'error');
-              }
-            }}
-          >
-            <Text style={styles.primaryText}>Create zone</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-
       <View style={styles.grid}>
         {shown.map((zone) => {
           const percent = zone.totalSlots > 0 ? Math.round((zone.occupiedSlots / zone.totalSlots) * 100) : 0;
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           const color = closed ? '#64748B' : heat(percent);
-          const on = selected?.id === zone.id;
           return (
-            <TouchableOpacity key={zone.id} style={[styles.zoneCard, on && styles.zoneOn]} onPress={() => { setSelectedId(zone.id); setChip(zone.name); }}>
+            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.setParams({ section: 'zone', id: zone.id })}>
               <View style={styles.zoneTop}>
                 <Text style={styles.zoneName} numberOfLines={1}>{zone.name}</Text>
                 <View style={styles.carBubble}><Ionicons name="car-sport" size={16} color={color} /></View>
@@ -164,150 +120,16 @@ export default function StaffSlotScreen() {
           );
         })}
       </View>
-
-      {selected ? (
-        <>
-          <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>{selected.name}</Text>
-          </View>
-          <Text style={styles.caption}>Sessions are stored by zone. A log does not include a bay number, so this page shows the zone count and who is parked there.</Text>
-          <View style={styles.summaryRow}>
-            <View style={styles.summary}><Text style={styles.summaryValue}>{selected.availableSlots}</Text><Text style={styles.caption}>Available</Text></View>
-            <View style={styles.summary}><Text style={styles.summaryValue}>{selected.occupiedSlots}</Text><Text style={styles.caption}>Occupied</Text></View>
-            <View style={styles.summary}><Text style={styles.summaryValue}>{selected.totalSlots}</Text><Text style={styles.caption}>Capacity</Text></View>
-          </View>
-          <Text style={styles.sectionTitle}>Parked now</Text>
-          {parkedHere.length === 0 ? <Text style={styles.caption}>No open session in this zone.</Text> : null}
-          {parkedHere.map((session) => (
-            <View key={session.id} style={styles.slotRow}>
-              <View style={styles.slotIcon}><Ionicons name="car" size={16} color={theme.accent} /></View>
-              <Text style={styles.slotLabel}>{session.plate}</Text>
-              <Text style={styles.slotTone}>{new Date(session.parkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-            </View>
-          ))}
-
-          <TouchableOpacity style={styles.manageToggle} onPress={() => setManaging((open) => !open)}>
-            <Text style={styles.sectionTitle}>Manage this zone</Text>
-            <Ionicons name={managing ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} />
-          </TouchableOpacity>
-          {managing ? (
-            <View style={styles.card}>
-              <TextInput
-                defaultValue={selected.name}
-                placeholder="Zone name"
-                placeholderTextColor={theme.muted}
-                style={styles.input}
-                onChangeText={(text) => setEdits((current) => ({
-                  ...current,
-                  [selected.id]: { name: text, slots: current[selected.id]?.slots ?? String(selected.totalSlots), status: current[selected.id]?.status ?? selected.status },
-                }))}
-              />
-              <TextInput
-                defaultValue={String(selected.totalSlots)}
-                placeholder="Total capacity"
-                placeholderTextColor={theme.muted}
-                keyboardType="number-pad"
-                style={styles.input}
-                onChangeText={(text) => setEdits((current) => ({
-                  ...current,
-                  [selected.id]: { name: current[selected.id]?.name ?? selected.name, slots: text, status: current[selected.id]?.status ?? selected.status },
-                }))}
-              />
-              <View style={[styles.chips, { flexDirection: 'row', flexWrap: 'wrap' }]}>
-                {ZONE_STATUSES.map((status) => {
-                  const current = edits[selected.id]?.status ?? (ZONE_STATUSES.includes(selected.status as (typeof ZONE_STATUSES)[number]) ? selected.status : 'Open');
-                  const on = current === status;
-                  return (
-                    <TouchableOpacity
-                      key={status}
-                      style={[styles.chip, on && styles.chipOn]}
-                      onPress={() => setEdits((draft) => ({
-                        ...draft,
-                        [selected.id]: { name: draft[selected.id]?.name ?? selected.name, slots: draft[selected.id]?.slots ?? String(selected.totalSlots), status },
-                      }))}
-                    >
-                      <Text style={[styles.chipText, on && styles.chipTextOn]}>{status}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <TouchableOpacity
-                style={styles.primary}
-                onPress={async () => {
-                  const draft = edits[selected.id];
-                  try {
-                    await staffController.updateZone(selected.id, {
-                      zone_name: draft?.name ?? selected.name,
-                      total_slots: Number(draft?.slots ?? selected.totalSlots),
-                      status: draft?.status ?? (ZONE_STATUSES.includes(selected.status as (typeof ZONE_STATUSES)[number]) ? selected.status : 'Open'),
-                    }, staffId);
-                    load();
-                    showToast('Zone details updated.');
-                  } catch (error: any) {
-                    showToast(error.message || 'Could not update the zone.', 'error');
-                  }
-                }}
-              >
-                <Text style={styles.primaryText}>Save zone details</Text>
-              </TouchableOpacity>
-              <View style={styles.counterRow}>
-                <Text style={styles.caption}>Occupied</Text>
-                <View style={styles.counter}>
-                  <TouchableOpacity style={styles.counterBtn} onPress={() => updateOccupancy(selected, -1)}>
-                    <Ionicons name="remove" size={16} color={theme.ink} />
-                  </TouchableOpacity>
-                  <Text style={styles.counterText}>{selected.occupiedSlots}</Text>
-                  <TouchableOpacity style={styles.counterBtn} onPress={() => updateOccupancy(selected, 1)}>
-                    <Ionicons name="add" size={16} color={theme.ink} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-              <Text style={styles.sectionTitle}>Hold slots for an event</Text>
-              <TextInput value={eventTitle} onChangeText={setEventTitle} placeholder="Event title" placeholderTextColor={theme.muted} style={styles.input} />
-              <TextInput value={eventStart} onChangeText={setEventStart} placeholder="Start YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-              <TextInput value={eventEnd} onChangeText={setEventEnd} placeholder="End YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-              <TextInput value={eventQty} onChangeText={setEventQty} placeholder="Number of slots" placeholderTextColor={theme.muted} keyboardType="number-pad" style={styles.input} />
-              <TouchableOpacity
-                style={styles.primary}
-                onPress={async () => {
-                  try {
-                    await staffController.holdSlots(staffId, selected.id, eventTitle, eventStart, eventEnd, Number(eventQty));
-                    setEventTitle('');
-                    load();
-                    showToast('Those slots are now occupied. Passes and the VIP count are unchanged.');
-                  } catch (error: any) {
-                    showToast(error.message || 'Could not hold the slots.', 'error');
-                  }
-                }}
-              >
-                <Text style={styles.primaryText}>Hold slots</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  Alert.alert('Delete zone', `Remove ${selected.name}?`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: async () => {
-                      try {
-                        await staffController.deleteZone(selected.id, staffId);
-                        setSelectedId(null);
-                        load();
-                        showToast(`${selected.name} was removed.`);
-                      } catch (error: any) {
-                        showToast(error.message || 'Could not delete the zone.', 'error');
-                      }
-                    } },
-                  ]);
-                }}
-              >
-                <Text style={styles.danger}>Delete zone</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </>
-      ) : (
-        <Text style={styles.caption}>No parking zones yet. Use + to add one.</Text>
-      )}
+      {shown.length === 0 ? <Text style={styles.caption}>No parking zones yet. Use + to add one.</Text> : null}
     </ScrollView>
+    <AddZoneSheet
+      open={section === 'add'}
+      onClose={() => {
+        router.setParams({ section: '' });
+        void load();
+      }}
+    />
+    </>
   );
 }
 
@@ -357,4 +179,7 @@ const styles = StyleSheet.create({
   counterBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: theme.page, alignItems: 'center', justifyContent: 'center' },
   counterText: { fontWeight: '800', color: theme.ink, minWidth: 24, textAlign: 'center' },
   danger: { color: '#DC2626', fontWeight: '700', textAlign: 'center' },
+  sheetInput: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
+  sheetButton: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
 });

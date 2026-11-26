@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Href, router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import AuditScreen from '../../screens/audit';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { showToast } from '../../component/Toast';
@@ -8,6 +9,7 @@ import { staffController } from '../../controllers/staffController';
 import { staffTheme as theme } from '../../theme/palette';
 
 export default function StaffProfileScreen() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const { signOut, currentUser, updateCurrentUser } = useAuth();
   const staff = currentUser?.user_type === 'staff' ? currentUser : null;
   const [isOnDuty, setIsOnDuty] = useState(true);
@@ -68,6 +70,8 @@ export default function StaffProfileScreen() {
   };
 
   const initial = (staff?.full_name || staff?.staff_id || 'S').slice(0, 1).toUpperCase();
+
+  if (section === 'audit') return <AuditScreen />;
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -135,7 +139,7 @@ export default function StaffProfileScreen() {
           <Text style={styles.menuText}>{isOnDuty ? 'On duty' : 'Off duty'}</Text>
           <Switch value={isOnDuty} onValueChange={toggleShiftStatus} trackColor={{ true: '#C4B5FD', false: '#E7E0F4' }} thumbColor={isOnDuty ? theme.accent : '#FFFFFF'} />
         </View>
-        <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/audit' as Href)}>
+        <TouchableOpacity style={styles.menuRow} onPress={() => router.setParams({ section: 'audit' })}>
           <View style={styles.infoIcon}><Ionicons name="document-text-outline" size={16} color={theme.accent} /></View>
           <Text style={styles.menuText}>Audit report</Text>
           <Ionicons name="chevron-forward" size={16} color={theme.muted} />

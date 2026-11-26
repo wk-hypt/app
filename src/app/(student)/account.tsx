@@ -1,114 +1,103 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Href, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { AccountController } from '../../controllers/AccountController';
 import { passController } from '../../controllers/passController';
-import { Notification } from '../../models/notifications';
 import { ParkingLog } from '../../models/parking_logs';
-import { ParkingPasses } from '../../models/parking_passes';
-import { Transaction } from '../../models/transactions';
 import { Vehicles } from '../../models/vehicles';
 import { api } from '../../services/api';
-import { styles } from '../../style/accountStyle';
+import { styles as hub } from '../../style/accountStyle';
 import { studentTheme as theme } from '../../theme/palette';
+
+type Section = 'menu' | 'profile' | 'vehicles' | 'vehicle' | 'history';
 
 function initialOf(value?: string | null) {
   const raw = (value || 'S').split('@')[0];
   return (raw.trim()[0] || 'S').toUpperCase();
 }
 
+function show(section: Section, id = '', from = '') {
+  router.setParams({ section: section === 'menu' ? '' : section, id, from });
+}
+
 export default function StudentAccountScreen() {
-  const { currentUser, signOut, updateCurrentUser } = useAuth();
-  const params = useLocalSearchParams<{ register?: string }>();
+  const params = useLocalSearchParams<{ section?: string; id?: string; from?: string }>();
+  const section = (params.section || 'menu') as Section;
+  if (section === 'vehicles') return <VehicleList />;
+  if (section === 'vehicle') return <VehicleSection id={params.id} from={params.from} />;
+  if (section === 'history') return <HistorySection />;
+  return (
+    <>
+      <AccountMenu />
+      <ProfileSection open={section === 'profile'} />
+    </>
+  );
+}
+
+function AccountMenu() {
+  const { currentUser, signOut } = useAuth();
+  const student = currentUser?.user_type === 'student' ? currentUser : null;
+  const name = student?.full_name || 'Student';
+  return (
+    <ScrollView style={hub.page} contentContainerStyle={hub.content} showsVerticalScrollIndicator={false}>
+      <View style={hub.profile}>
+        <View style={hub.avatar}><Text style={hub.avatarText}>{initialOf(name)}</Text></View>
+        <Text style={hub.name}>{name}</Text>
+        <Text style={hub.email}>{student?.email || student?.student_id}</Text>
+      </View>
+      <View style={hub.idCard}>
+        <View>
+          <Text style={hub.idLabel}>Student ID</Text>
+          <Text style={hub.idValue}>{student?.student_id || '—'}</Text>
+          <Text style={hub.idSchool}>{student?.programme || 'TAR UMT'}</Text>
+        </View>
+        <View style={hub.activePill}><Text style={hub.activeText}>Active</Text></View>
+      </View>
+      {[
+        { label: 'Update profile', icon: 'edit' as const, section: 'profile' as const },
+        { label: 'Vehicles', icon: 'directions-car' as const, section: 'vehicles' as const },
+        { label: 'Parking sessions', icon: 'history' as const, section: 'history' as const },
+      ].map((item) => (
+        <TouchableOpacity key={item.section} style={hub.menuRow} onPress={() => show(item.section)}>
+          <MaterialIcons name={item.icon} color={theme.hero} size={18} />
+          <Text style={hub.menuText}>{item.label}</Text>
+          <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
+        </TouchableOpacity>
+      ))}
+      <TouchableOpacity style={hub.menuRow} onPress={() => router.push({ pathname: '/pass', params: { section: '' } })}>
+        <MaterialIcons name="confirmation-number" color={theme.hero} size={18} />
+        <Text style={hub.menuText}>Passes</Text>
+        <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
+      </TouchableOpacity>
+      <TouchableOpacity style={hub.menuRow} onPress={() => router.push({ pathname: '/wallet', params: { section: '' } })}>
+        <MaterialIcons name="account-balance-wallet" color={theme.hero} size={18} />
+        <Text style={hub.menuText}>Wallet</Text>
+        <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
+      </TouchableOpacity>
+      <TouchableOpacity style={hub.logout} onPress={() => AccountController.confirmSignOut(signOut)}>
+        <MaterialIcons name="logout" color={theme.danger} size={18} />
+        <Text style={hub.logoutText}>Log Out</Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
+}
+
+function ProfileSection({ open }: { open: boolean }) {
+  const { currentUser, updateCurrentUser } = useAuth();
   const student = currentUser?.user_type === 'student' ? currentUser : null;
   const [fullName, setFullName] = useState(student?.full_name || '');
   const [program, setProgram] = useState(student?.programme || '');
   const [email, setEmail] = useState(student?.email || '');
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
-  const [cars, setCars] = useState<Vehicles[]>([]);
-  const [passes, setPasses] = useState<ParkingPasses[]>([]);
-  const [logs, setLogs] = useState<ParkingLog[]>([]);
-  const [notices, setNotices] = useState<Notification[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [balance, setBalance] = useState(0);
-  const [editing, setEditing] = useState(false);
-  const [vehicleModal, setVehicleModal] = useState(false);
-  const [editingCarId, setEditingCarId] = useState<string | null>(null);
-  const [plateNumber, setPlateNumber] = useState('');
-  const [carModel, setCarModel] = useState('');
-  const [carColor, setCarColor] = useState('');
-  const [roadTaxUri, setRoadTaxUri] = useState('');
-  const [savingVehicle, setSavingVehicle] = useState(false);
-
-  const loadCars = useCallback(async () => {
-    if (!student?.student_id) return;
-    try {
-      const [data, history, wallet, notes] = await Promise.all([
-        passController.getStudentPasses(student.student_id),
-        api.parking_logs.getByStudent(student.student_id),
-        api.wallets.getByStudent(student.student_id),
-        api.notifications.getByStudent(student.student_id).catch(() => []),
-      ]);
-      setCars(data.cars);
-      setPasses(data.passes);
-      setLogs(history);
-      setNotices(notes);
-      setBalance(Number(wallet?.balance ?? 0));
-      setTransactions(wallet ? await api.transactions.getByWallet(wallet.id) : []);
-    } catch (error) {
-      console.log(error);
-    }
-  }, [student]);
-
-  const confirmDelete = (car: Vehicles) => {
-    Alert.alert('Delete vehicle', `Remove ${car.plate_number}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await passController.deleteVehicle(car.id);
-            loadCars();
-            showToast(`${car.plate_number} was removed.`);
-          } catch (error: any) {
-            showToast(error.message || 'Could not delete the vehicle.', 'error');
-          }
-        },
-      },
-    ]);
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void loadCars();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadCars]);
-
-  const openVehicle = useCallback((car?: Vehicles) => {
-    setEditingCarId(car?.id ?? null);
-    setPlateNumber(car?.plate_number ?? '');
-    setCarModel(car?.car_model ?? '');
-    setCarColor(car?.color ?? '');
-    setRoadTaxUri(car?.road_tax_url ?? '');
-    setVehicleModal(true);
-  }, []);
-
-  useEffect(() => {
-    if (params.register !== '1') return;
-    const timer = setTimeout(() => openVehicle(), 0);
-    return () => clearTimeout(timer);
-  }, [params.register, openVehicle]);
-
-  const handleSave = async () => {
-    if (!student?.student_id) return;
+  const save = async () => {
+    if (!student?.student_id || saving) return;
     setSaving(true);
     const updated = await AccountController.updateUserData(student.student_id, {
       full_name: fullName.trim(),
@@ -120,229 +109,223 @@ export default function StudentAccountScreen() {
     if (updated) {
       updateCurrentUser(updated);
       setPassword('');
+      show('menu');
     }
   };
-
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.profile}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initialOf(fullName)}</Text>
-        </View>
-        <Text style={styles.name}>{fullName || 'Student'}</Text>
-        <Text style={styles.email}>{email || student?.student_id}</Text>
-      </View>
-
-      <View style={styles.idCard}>
-        <View>
-          <Text style={styles.idLabel}>Student ID</Text>
-          <Text style={styles.idValue}>{student?.student_id || '—'}</Text>
-          <Text style={styles.idSchool}>{program || 'TAR UMT'}</Text>
-        </View>
-        <View style={styles.activePill}>
-          <Text style={styles.activeText}>Active</Text>
-        </View>
-      </View>
-
-      <TouchableOpacity style={styles.registerCard} onPress={() => openVehicle()}>
-        <MaterialIcons name="directions-car" color="#FFFFFF" size={22} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.registerTitle}>Register a vehicle</Text>
-          <Text style={styles.registerSub}>Plate, model, colour, and road tax. Required for a pass.</Text>
-        </View>
-      </TouchableOpacity>
-      <Text style={styles.sectionTitle}>Vehicles</Text>
-      {cars.length === 0 ? <Text style={styles.email}>No vehicles yet.</Text> : null}
-      {cars.map((car) => (
-        <View key={car.id} style={styles.vehicle}>
-          {car.road_tax_url ? <Image source={{ uri: car.road_tax_url }} style={styles.taxThumb} /> : null}
-          <View style={styles.vehicleBody}>
-            <Text style={styles.vehiclePlate}>{car.plate_number}</Text>
-            <Text style={styles.vehicleMeta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
-          </View>
-          <TouchableOpacity onPress={() => confirmDelete(car)} hitSlop={8}>
-            <MaterialIcons name="delete-outline" color={theme.danger} size={22} />
-          </TouchableOpacity>
-        </View>
-      ))}
-      <Text style={styles.sectionTitle}>Passes</Text>
-      {passes.length === 0 ? <Text style={styles.email}>No passes yet.</Text> : null}
-      {passes.map((pass) => (
-        <View key={pass.id} style={styles.menuRow}>
-          <Text style={styles.menuText}>{pass.pass_type} · {pass.status}</Text>
-        </View>
-      ))}
-      <Text style={styles.sectionTitle}>Notices</Text>
-      {notices.length === 0 ? <Text style={styles.email}>No personal notices yet.</Text> : null}
-      {notices.map((notice) => (
-        <View key={notice.id} style={styles.menuRow}>
-          <Text style={styles.menuText}>{notice.title}</Text>
-          <TouchableOpacity
-            onPress={() => {
-              Alert.alert('Delete notice', notice.title, [
-                { text: 'Back', style: 'cancel' },
-                {
-                  text: 'Delete',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      await api.notifications.remove(notice.id);
-                      loadCars();
-                      showToast('Notice removed.');
-                    } catch (error: any) {
-                      showToast(error.message || 'Could not delete the notice.', 'error');
-                    }
-                  },
-                },
-              ]);
-            }}
-          >
-            <Text style={styles.link}>Delete</Text>
-          </TouchableOpacity>
-        </View>
-      ))}
-      <Text style={styles.sectionTitle}>Parking history</Text>
-      {logs.length === 0 ? <Text style={styles.email}>No parking records yet.</Text> : null}
-      {logs.map((log) => (
-        <View key={log.id} style={styles.menuRow}>
-          <Text style={styles.menuText}>{log.status} · {log.parked_at?.slice(0, 16).replace('T', ' ')}</Text>
-        </View>
-      ))}
-      <Text style={styles.sectionTitle}>Wallet</Text>
-      <View style={styles.balanceCard}>
-        <Text style={styles.balanceLabel}>Balance</Text>
-        <Text style={styles.balanceValue}>RM {balance.toFixed(2)}</Text>
-      </View>
-      {transactions.length === 0 ? <Text style={styles.email}>No top-ups or payments yet.</Text> : null}
-      {transactions.map((row) => (
-        <View key={row.id} style={styles.menuRow}>
-          <Text style={styles.menuText}>{row.type === 'topup' ? 'Top up' : row.type.replace('_', ' ')} · RM {Number(row.amount).toFixed(2)}</Text>
-          <Text style={styles.email}>{row.created_at?.slice(0, 10)}</Text>
-        </View>
-      ))}
-
-      <TouchableOpacity onPress={() => setEditing((open) => !open)}>
-        <Text style={styles.link}>{editing ? 'Hide editing' : 'Edit profile and vehicles'}</Text>
-      </TouchableOpacity>
-      {editing ? (
-      <>
-      <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>My Vehicles</Text>
-        <TouchableOpacity onPress={() => openVehicle()}>
-          <Text style={styles.link}>+ Add Vehicle</Text>
-        </TouchableOpacity>
-      </View>
-      {cars.map((car) => (
-        <View key={car.id} style={styles.vehicle}>
-          <TouchableOpacity style={styles.vehicleMain} onPress={() => openVehicle(car)}>
-            {car.road_tax_url ? (
-              <Image source={{ uri: car.road_tax_url }} style={styles.taxThumb} />
-            ) : (
-              <View style={styles.vehicleIcon}>
-                <MaterialIcons name="directions-car" color={theme.hero} size={18} />
-              </View>
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.vehiclePlate}>{car.plate_number}</Text>
-              <Text style={styles.vehicleMeta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => confirmDelete(car)} hitSlop={8}>
-            <MaterialIcons name="delete-outline" color={theme.danger} size={22} />
-          </TouchableOpacity>
-        </View>
-      ))}
-
-      <Text style={styles.sectionTitle}>Profile</Text>
+    <EntrySheet open={open} onClose={() => show('menu')} title="Update profile" subtitle={student?.student_id}>
       <View style={styles.form}>
-        <Text style={styles.fieldLabel}>Full name</Text>
+        <Text style={styles.label}>Full name</Text>
         <TextInput value={fullName} onChangeText={setFullName} style={styles.input} />
-        <Text style={styles.fieldLabel}>Programme</Text>
+        <Text style={styles.label}>Programme</Text>
         <TextInput value={program} onChangeText={setProgram} placeholder="Programme" placeholderTextColor={theme.muted} style={styles.input} />
-        <Text style={styles.fieldLabel}>Email</Text>
+        <Text style={styles.label}>Email</Text>
         <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
-        <Text style={styles.fieldLabel}>New password</Text>
+        <Text style={styles.label}>New password</Text>
         <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Leave blank to keep" placeholderTextColor={theme.muted} style={styles.input} />
-        <TouchableOpacity style={styles.save} onPress={handleSave} disabled={saving}>
+        <TouchableOpacity style={styles.save} onPress={save} disabled={saving}>
           <Text style={styles.saveText}>{saving ? 'Saving...' : 'Update profile'}</Text>
         </TouchableOpacity>
       </View>
-      </>
-      ) : null}
+    </EntrySheet>
+  );
+}
 
-      <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/history' as Href)}>
-        <MaterialIcons name="history" color={theme.hero} size={18} />
-        <Text style={styles.menuText}>Parking history</Text>
-        <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
+function VehicleList() {
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : '';
+  const [cars, setCars] = useState<Vehicles[]>([]);
+  const load = useCallback(async () => {
+    if (!studentId) return;
+    const data = await passController.getStudentPasses(studentId);
+    setCars(data.cars);
+  }, [studentId]);
+  useEffect(() => {
+    const timer = setTimeout(() => { void load().catch(() => setCars([])); }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <Back title="Vehicles" subtitle="Plates registered on this account" />
+      <TouchableOpacity style={styles.add} onPress={() => show('vehicle', '', 'vehicles')}>
+        <MaterialIcons name="add" color="#FFFFFF" size={20} />
+        <Text style={styles.addText}>Register a vehicle</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/wallet')}>
-        <MaterialIcons name="credit-card" color={theme.hero} size={18} />
-        <Text style={styles.menuText}>Wallet</Text>
-        <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.logout} onPress={() => AccountController.confirmSignOut(signOut)}>
-        <MaterialIcons name="logout" color={theme.danger} size={18} />
-        <Text style={styles.logoutText}>Log Out</Text>
-      </TouchableOpacity>
-
-      <Modal visible={vehicleModal} transparent animationType="slide" onRequestClose={() => setVehicleModal(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.sectionTitle}>{editingCarId ? 'Update vehicle' : 'Add vehicle'}</Text>
-            <TextInput placeholder="Plate number" placeholderTextColor={theme.muted} value={plateNumber} onChangeText={setPlateNumber} autoCapitalize="characters" style={styles.input} />
-            <TextInput placeholder="Model" placeholderTextColor={theme.muted} value={carModel} onChangeText={setCarModel} style={styles.input} />
-            <TextInput placeholder="Color" placeholderTextColor={theme.muted} value={carColor} onChangeText={setCarColor} style={styles.input} />
-            {roadTaxUri ? <Image source={{ uri: roadTaxUri }} style={styles.taxPhoto} /> : null}
-            <TouchableOpacity
-              onPress={async () => {
-                const result = await ImagePicker.launchImageLibraryAsync({
-                  mediaTypes: ImagePicker.MediaTypeOptions.Images,
-                  allowsEditing: true,
-                  quality: 0.7,
-                });
-                if (!result.canceled && result.assets[0]?.uri) setRoadTaxUri(result.assets[0].uri);
-              }}
-            >
-              <Text style={styles.link}>{roadTaxUri ? 'Change road tax photo' : 'Upload road tax photo'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.save}
-              disabled={savingVehicle}
-              onPress={async () => {
-                if (!student?.student_id || !plateNumber.trim() || !carModel.trim() || !carColor.trim() || !roadTaxUri.trim()) {
-                  Alert.alert('Missing details', 'Please fill in plate, model, color, and a road tax photo.');
-                  return;
-                }
-                try {
-                  setSavingVehicle(true);
-                  let taxUrl = roadTaxUri;
-                  if (roadTaxUri && !roadTaxUri.startsWith('http')) {
-                    taxUrl = await passController.uploadRoadTax(student.student_id, roadTaxUri);
-                  }
-                  if (editingCarId) {
-                    await passController.updateVehicle(editingCarId, plateNumber, carModel, carColor, taxUrl);
-                  } else {
-                    await passController.registerVehicle(student.student_id, plateNumber, carModel, carColor, taxUrl);
-                  }
-                  setVehicleModal(false);
-                  loadCars();
-                  showToast(editingCarId ? 'Vehicle updated.' : 'Vehicle saved.');
-                } catch (error: any) {
-                  Alert.alert('Could not save vehicle', error.message || 'Please try again.');
-                } finally {
-                  setSavingVehicle(false);
-                }
-              }}
-            >
-              <Text style={styles.saveText}>{savingVehicle ? 'Saving...' : 'Save vehicle'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setVehicleModal(false)}>
-              <Text style={styles.link}>Cancel</Text>
-            </TouchableOpacity>
+      {cars.length === 0 ? <Text style={styles.empty}>No vehicles yet.</Text> : null}
+      {cars.map((car) => (
+        <TouchableOpacity key={car.id} style={styles.row} onPress={() => show('vehicle', car.id, 'vehicles')}>
+          {car.road_tax_url ? <Image source={{ uri: car.road_tax_url }} style={styles.thumb} /> : (
+            <View style={styles.icon}><MaterialIcons name="directions-car" color={theme.hero} size={18} /></View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.plate}>{car.plate_number}</Text>
+            <Text style={styles.meta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
           </View>
-        </View>
-      </Modal>
+          <MaterialIcons name="chevron-right" color={theme.muted} size={20} />
+        </TouchableOpacity>
+      ))}
     </ScrollView>
   );
 }
+
+function VehicleSection({ id, from }: { id?: string; from?: string }) {
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : '';
+  const [plateNumber, setPlateNumber] = useState('');
+  const [carModel, setCarModel] = useState('');
+  const [carColor, setCarColor] = useState('');
+  const [roadTaxUri, setRoadTaxUri] = useState('');
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(async () => {
+    if (!id) return;
+    const car = await api.vehicles.getById(id);
+    setPlateNumber(car.plate_number);
+    setCarModel(car.car_model || '');
+    setCarColor(car.color || '');
+    setRoadTaxUri(car.road_tax_url || '');
+  }, [id]);
+  useEffect(() => {
+    const timer = setTimeout(() => { void load().catch(() => showToast('Could not load this vehicle.', 'error')); }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
+  const back = () => show(from === 'vehicles' ? 'vehicles' : 'menu');
+  const save = async () => {
+    if (!studentId || saving) return;
+    if (!plateNumber.trim() || !carModel.trim() || !carColor.trim() || !roadTaxUri.trim()) {
+      Alert.alert('Missing details', 'Please fill in plate, model, color, and a road tax photo.');
+      return;
+    }
+    try {
+      setSaving(true);
+      let taxUrl = roadTaxUri;
+      if (!roadTaxUri.startsWith('http')) taxUrl = await passController.uploadRoadTax(studentId, roadTaxUri);
+      if (id) await passController.updateVehicle(id, plateNumber, carModel, carColor, taxUrl);
+      else await passController.registerVehicle(studentId, plateNumber, carModel, carColor, taxUrl);
+      showToast(id ? 'Vehicle updated.' : 'Vehicle saved.');
+      back();
+    } catch (error: unknown) {
+      Alert.alert('Could not save vehicle', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const remove = () => {
+    if (!id) return;
+    Alert.alert('Delete vehicle', `Remove ${plateNumber}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        try {
+          await passController.deleteVehicle(id);
+          showToast(`${plateNumber} was removed.`);
+          back();
+        } catch (error: unknown) {
+          showToast(error instanceof Error ? error.message : 'Could not delete the vehicle.', 'error');
+        }
+      } },
+    ]);
+  };
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Back title={id ? 'Vehicle details' : 'Register a vehicle'} onBack={back} />
+      {roadTaxUri ? <Image source={{ uri: roadTaxUri }} style={styles.photo} contentFit="cover" /> : null}
+      <TextInput placeholder="Plate number" placeholderTextColor={theme.muted} value={plateNumber} onChangeText={setPlateNumber} autoCapitalize="characters" style={styles.input} />
+      <TextInput placeholder="Model" placeholderTextColor={theme.muted} value={carModel} onChangeText={setCarModel} style={styles.input} />
+      <TextInput placeholder="Color" placeholderTextColor={theme.muted} value={carColor} onChangeText={setCarColor} style={styles.input} />
+      <TouchableOpacity onPress={async () => {
+        const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7 });
+        if (!result.canceled && result.assets[0]?.uri) setRoadTaxUri(result.assets[0].uri);
+      }}>
+        <Text style={styles.link}>{roadTaxUri ? 'Change road tax photo' : 'Upload road tax photo'}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.save} onPress={save} disabled={saving}>
+        <Text style={styles.saveText}>{saving ? 'Saving...' : id ? 'Update vehicle' : 'Save vehicle'}</Text>
+      </TouchableOpacity>
+      {id ? (
+        <TouchableOpacity style={styles.delete} onPress={remove}>
+          <MaterialIcons name="delete-outline" color={theme.danger} size={18} />
+          <Text style={styles.deleteText}>Delete vehicle</Text>
+        </TouchableOpacity>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function HistorySection() {
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : '';
+  const [rows, setRows] = useState<{ log: ParkingLog; plate: string; zone: string }[]>([]);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!studentId) return;
+      Promise.all([
+        api.parking_logs.getByStudent(studentId),
+        api.parking_zones.getAll(),
+        api.vehicles.getByUserId(studentId),
+      ]).then(([logs, zones, cars]) => {
+        setRows(logs.map((log) => ({
+          log,
+          plate: cars.find((car) => car.id === log.vehicle_id)?.plate_number || 'Vehicle',
+          zone: zones.find((zone) => zone.id === log.zone_id)?.zone_name || 'Campus zone',
+        })));
+      }).catch((error: unknown) => setNote(error instanceof Error ? error.message : 'Could not load your parking sessions.'));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [studentId]);
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <Back title="Parking sessions" subtitle="Your own parking log" />
+      {note ? <Text style={styles.empty}>{note}</Text> : null}
+      {rows.length === 0 && !note ? <Text style={styles.empty}>No parking sessions yet.</Text> : null}
+      {rows.map(({ log, plate, zone }) => (
+        <View key={log.id} style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.plate}>{zone}</Text>
+            <Text style={styles.meta}>{plate} · {log.status}</Text>
+            <Text style={styles.meta}>{log.parked_at ? new Date(log.parked_at).toLocaleString() : ''}</Text>
+          </View>
+          <Text style={styles.plate}>{log.fee != null ? `RM ${Number(log.fee).toFixed(2)}` : '—'}</Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+function Back({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
+  return (
+    <View style={styles.header}>
+      <TouchableOpacity style={styles.back} onPress={onBack || (() => show('menu'))}>
+        <MaterialIcons name="chevron-left" color={theme.hero} size={26} />
+      </TouchableOpacity>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.headerTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.meta}>{subtitle}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: theme.canvas },
+  content: { padding: 20, paddingBottom: 140, gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
+  back: { width: 40, height: 40, borderRadius: 14, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
+  form: { backgroundColor: theme.surface, borderRadius: 18, padding: 14, gap: 6 },
+  label: { color: theme.muted, fontSize: 12, marginTop: 6 },
+  input: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
+  save: { marginTop: 8, backgroundColor: theme.hero, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  saveText: { color: '#FFFFFF', fontWeight: '800' },
+  add: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.hero, borderRadius: 16, paddingVertical: 14 },
+  addText: { color: '#FFFFFF', fontWeight: '800' },
+  empty: { color: theme.muted },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.surface, borderRadius: 18, padding: 14 },
+  thumb: { width: 48, height: 48, borderRadius: 12 },
+  icon: { width: 48, height: 48, borderRadius: 12, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
+  plate: { fontWeight: '800', color: theme.ink, fontSize: 16 },
+  meta: { color: theme.muted, marginTop: 2, fontSize: 12 },
+  photo: { width: '100%', height: 180, borderRadius: 18, backgroundColor: theme.surface },
+  link: { color: theme.hero, fontWeight: '700' },
+  delete: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 8 },
+  deleteText: { color: theme.danger, fontWeight: '800' },
+});

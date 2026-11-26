@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { approvalsRequests } from '../dto/requests/approvalsRequests'
-import { dashboardBroadcastRequests, dashboardNoticeRequests, dashboardPenaltyRequests } from '../dto/requests/dashboardRequests'
+import { dashboardBroadcastRequests, dashboardPenaltyRequests } from '../dto/requests/dashboardRequests'
 import { homeRequests } from '../dto/requests/homeRequests'
 import { mapsRequests } from '../dto/requests/mapsRequests'
 import { passRequests } from '../dto/requests/passRequests'
@@ -9,7 +9,7 @@ import { staffAccRequests } from '../dto/requests/staffAccRequests'
 import { studAccRequests } from '../dto/requests/studAccRequests'
 import { walletRequests, walletTransactionRequests } from '../dto/requests/walletRequests'
 import { approvalsResponce } from '../dto/responce/approvalsResponce'
-import { dashboardBroadcastResponce, dashboardNoticeResponce, dashboardResponce } from '../dto/responce/dashboardResponce'
+import { dashboardBroadcastResponce, dashboardResponce } from '../dto/responce/dashboardResponce'
 import { homeResponce } from '../dto/responce/homeResponce'
 import { mapsResponce } from '../dto/responce/mapsResponce'
 import { passResponce } from '../dto/responce/passResponce'
@@ -18,7 +18,6 @@ import { staffAccResponce } from '../dto/responce/staffAccResponce'
 import { walletResponce, walletTransactionResponce } from '../dto/responce/walletResponce'
 import { AuditLog } from '../models/audit_logs'
 import { BroadcastAlert } from '../models/broadcast_alerts'
-import { Notification } from '../models/notifications'
 import { ParkingLog } from '../models/parking_logs'
 import { ParkingPasses, PassStatus } from '../models/parking_passes'
 import { ParkingZone } from '../models/parking_zones'
@@ -477,40 +476,6 @@ export const api = {
     },
     async remove(alertId: string): Promise<boolean> {
       const { error } = await supabase.from('broadcast_alerts').delete().eq('id', alertId)
-      if (error) throw error
-      return true
-    },
-  },
-
-  notifications: {
-    async getAll(): Promise<Notification[]> {
-      const { data, error } = await supabase.from('notifications').select('*').order('created_at', { ascending: false })
-      if (error) throw error
-      return data
-    },
-    async getById(id: string): Promise<Notification> {
-      const { data, error } = await supabase.from('notifications').select('*').eq('id', id).single()
-      if (error) throw error
-      return data
-    },
-    async getByStudent(studentId: string): Promise<Notification[]> {
-      const ownerId = await accountId('students', studentId)
-      const { data, error } = await supabase.from('notifications').select('*').eq('student_id', ownerId).order('created_at', { ascending: false })
-      if (error) throw error
-      return data
-    },
-    async create(notice: Omit<Notification, 'id' | 'created_at' | 'is_read' | 'issued_by_staff_id'> & { is_read?: boolean; issued_by_staff_id?: string | null }): Promise<Notification[]> {
-      const { data, error } = await supabase.from('notifications').insert([notice]).select()
-      if (error) throw error
-      return data
-    },
-    async update(id: string, updates: dashboardNoticeRequests): Promise<dashboardNoticeResponce[]> {
-      const { data, error } = await supabase.from('notifications').update(updates).eq('id', id).select()
-      if (error) throw error
-      return data
-    },
-    async remove(id: string): Promise<boolean> {
-      const { error } = await supabase.from('notifications').delete().eq('id', id)
       if (error) throw error
       return true
     },

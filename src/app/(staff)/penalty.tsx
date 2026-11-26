@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import PenaltiesScreen from '../../screens/penalties';
+import { useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
 import { ThemedDatePicker } from '../../component/ThemedDatePicker';
 import { showToast } from '../../component/Toast';
@@ -9,18 +11,11 @@ import { parkingController } from '../../controllers/parkingController';
 import { Penalties } from '../../models/penalties';
 import { penaltyNoticeImage } from '../../rules/penaltyNotice';
 import { VIOLATIONS } from '../../rules/violations';
-import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
 import { useLayout } from '../../theme/useLayout';
 
-function issuedLabel(value?: string) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString([], { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
 export default function StaffPenaltyScreen() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const { currentUser } = useAuth();
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [plate, setPlate] = useState('');
@@ -28,35 +23,12 @@ export default function StaffPenaltyScreen() {
   const [when, setWhen] = useState(new Date());
   const [remarks, setRemarks] = useState('');
   const [issuing, setIssuing] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [issued, setIssued] = useState<Penalties | null>(null);
   const [picking, setPicking] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const layout = useLayout();
-  const [recent, setRecent] = useState<Penalties[]>([]);
   const violation = VIOLATIONS.find((item) => item.id === violationId) || VIOLATIONS[0];
-
-  const load = useCallback(async () => {
-    if (!staffId) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const rows = await api.penalties.getByStaff(staffId);
-      setRecent(rows);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLoading(false);
-    }
-  }, [staffId]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void load();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
+  if (section === 'list' || section === 'fine') return <PenaltiesScreen />;
 
   const issue = async () => {
     if (!staffId || !plate.trim() || issuing) return;
@@ -66,7 +38,6 @@ export default function StaffPenaltyScreen() {
       setIssued(penalty);
       setRemarks('');
       showToast(`Penalty issued for ${penalty.plate_number}. RM ${Number(penalty.amount).toFixed(2)}.`);
-      await load();
     } catch (error: unknown) {
       setIssued(null);
       showToast(error instanceof Error ? error.message : 'No penalty issued.', 'error');
@@ -157,9 +128,13 @@ export default function StaffPenaltyScreen() {
           </Text>
         </View>
       ) : null}
-      <Text style={styles.section}>Recent Penalties</Text>
-      {loading ? <ActivityIndicator color={theme.accent} /> : null}
-      {!loading && recent.length === 0 ? <Text style={styles.meta}>No penalties issued yet.</Text> : null}
+      <TouchableOpacity style={styles.row} onPress={() => router.setParams({ section: 'list' })}>
+        <View style={styles.rowIcon}><Ionicons name="list" size={16} color={theme.accent} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.plate}>View penalties</Text>
+          <Text style={styles.meta}>Open a fine to change it or remove an unpaid one.</Text>
+        </View>
+      </TouchableOpacity>
       <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
         <View style={[styles.backdrop, (layout.tablet || layout.landscape) && styles.backdropCenter]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(false)} />
@@ -174,16 +149,6 @@ export default function StaffPenaltyScreen() {
           </View>
         </View>
       </Modal>
-      {recent.map((item) => (
-        <View key={item.id} style={styles.row}>
-          <View style={styles.rowIcon}><Ionicons name="car" size={16} color={theme.accent} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.plate}>{item.plate_number}</Text>
-            <Text style={styles.meta}>{item.reason} · {issuedLabel(item.issued_at)}</Text>
-          </View>
-          <Text style={styles.fine}>RM {Number(item.amount).toFixed(2)}</Text>
-        </View>
-      ))}
     </ScrollView>
     <Modal visible={qrOpen} transparent animationType="fade" onRequestClose={() => setQrOpen(false)}>
       <View style={[styles.backdrop, styles.backdropCenter]}>

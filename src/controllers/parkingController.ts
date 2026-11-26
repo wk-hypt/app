@@ -132,11 +132,6 @@ export const parkingController = {
         await api.penalties.update(penalty.id, { status: 'paid' });
         paid += Number(penalty.amount);
       }
-      await api.notifications.create({
-        student_id: studentId,
-        title: 'Penalty paid',
-        body: `RM ${paid.toFixed(2)} was paid for ${notice.count} ${notice.label} notice${notice.count === 1 ? '' : 's'}.`,
-      });
       return { amount: paid, count: notice.count };
     }
     const penalty = await api.penalties.getByQr(qr.trim());
@@ -145,11 +140,6 @@ export const parkingController = {
     if (penalty.status === 'paid') throw new Error('This penalty is already paid.');
     await chargeWallet(studentId, Number(penalty.amount), 'penalty_fine', penalty.id, { penalty_id: penalty.id });
     await api.penalties.update(penalty.id, { status: 'paid' });
-    await api.notifications.create({
-      student_id: studentId,
-      title: 'Penalty paid',
-      body: `RM ${Number(penalty.amount).toFixed(2)} penalty ${penalty.id} is paid.`,
-    });
     return { amount: Number(penalty.amount), count: 1 };
   },
 
@@ -180,9 +170,19 @@ export const parkingController = {
     return { fee, discounted: fee === PARKING_FEE_WITH_PASS };
   },
 
+  cancelWindowMs: 15 * 60 * 1000,
+
+  canCancelParking(parkedAt?: string, now = Date.now()) {
+    const started = parkedAt ? new Date(parkedAt).getTime() : Number.NaN;
+    return Number.isFinite(started) && now - started <= this.cancelWindowMs;
+  },
+
   async cancelParking(studentId: string) {
     const open = await api.parking_logs.getOpenByStudent(studentId);
     if (!open) throw new Error('You have not registered a parking session.');
+    if (!this.canCancelParking(open.parked_at)) {
+      throw new Error('The 15-minute cancel window has passed. Exit and pay instead.');
+    }
     await api.parking_logs.remove(open.id);
     await shiftOccupied(open.zone_id, -1);
   },
@@ -206,17 +206,6 @@ export const parkingController = {
       plate_number: plate,
       issued_at: issuedAt,
     });
-    if (car?.student_id) {
-      try {
-        await api.notifications.create({
-          student_id: car.student_id,
-          title: 'Parking penalty',
-          body: `RM ${violation.amount.toFixed(2)} for ${plate}: ${violation.label}. A parking pass does not change this fine. Scan the notice QR in Wallet.`,
-        });
-      } catch (error) {
-        console.log(error);
-      }
-    }
     await recordAudit(staffId, 'Penalty issued', issued.id, `${issued.plate_number} ${violation.label} RM ${Number(issued.amount).toFixed(2)} ${issued.qr_code_hash}`);
     return issued;
   },
@@ -224,5 +213,33 @@ export const parkingController = {
   async markPenaltyPaid(penaltyId: string) {
     const rows = await api.penalties.update(penaltyId, { status: 'paid' });
     return rows[0];
+  },
+
+  async updateUnpaidPenalty(penaltyId: string, plateNumber: string, reason: string) {
+    const row = await api.penalties.getById(penaltyId);
+    if (row.status === 'paid') throw new Error('A paid penalty cannot be changed.');
+    const plate = plateNumber.trim().toUpperCase();
+    const text = reason.trim();
+    if (!plate || !text) throw new Error('Enter a plate and a reason.');
+    const rows = await api.penalties.update(penaltyId, { plate_number: plate, reason: text });
+    return rows[0];
+  },
+
+  async removeUnpaidPenalty(penaltyId: string) {
+    const row = await api.penalties.getById(penaltyId);
+    if (row.status === 'paid') throw new Error('A paid penalty cannot be removed.');
+    await api.penalties.remove(penaltyId);
+  },
+
+  async removeTransaction(transactionId: string) {
+    const row = await api.transactions.getById(transactionId);
+    const wallet = await api.wallets.getById(row.wallet_id);
+    const amount = Number(row.amount);
+    const balance = Number(wallet.balance);
+    const next = row.type === 'topup' ? balance - amount : balance + amount;
+    if (next < 0) throw new Error('Removing this top-up would make the wallet negative.');
+    await api.wallets.update(wallet.id, { balance: next });
+    await api.transactions.remove(transactionId);
+    return next;
   },
 };

@@ -1,0 +1,121 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScreenHeader } from '../component/ScreenHeader';
+import { showToast } from '../component/Toast';
+import { useAuth } from '../context/AuthContext';
+import { PendingPassView, staffController } from '../controllers/staffController';
+import { api } from '../services/api';
+import { staffTheme as theme } from '../theme/palette';
+
+export default function ApprovalScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const [item, setItem] = useState<PendingPassView | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    const pass = await api.parking_passes.getById(id);
+    setItem(await staffController.toPassView(pass));
+    setLoading(false);
+  }, [id]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void load().catch(() => setLoading(false)); }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  const decide = (action: 'Approve' | 'Reject') => {
+    if (!item) return;
+    if (action === 'Reject' && !feedback.trim()) {
+      showToast('Enter a rejection reason before rejecting this pass.', 'error');
+      return;
+    }
+    Alert.alert(action === 'Approve' ? 'Confirm Approval' : 'Confirm Rejection', `${action} this pass for ${item.studentName}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Confirm',
+        onPress: async () => {
+          try {
+            await staffController.decidePass(item.pass.id, action === 'Approve' ? 'Approved & Active' : 'Rejected', staffId, action === 'Reject' ? feedback.trim() : undefined);
+            showToast(action === 'Approve' ? 'Pass approved. The student wallet was charged.' : 'Pass rejected. The student was notified.');
+            await load();
+          } catch (error: unknown) {
+            showToast(error instanceof Error ? error.message : 'Could not update the application.', 'error');
+          }
+        },
+      },
+    ]);
+  };
+
+  const remove = () => {
+    if (!item) return;
+    Alert.alert('Delete application', 'Remove this pass record?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await staffController.deletePass(item.pass.id);
+            showToast('Pass record removed.');
+            router.setParams({ section: '', id: '' });
+          } catch (error: unknown) {
+            showToast(error instanceof Error ? error.message : 'Could not delete the application.', 'error');
+          }
+        },
+      },
+    ]);
+  };
+
+  if (loading) return <View style={styles.loader}><ActivityIndicator color={theme.accent} /></View>;
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Review application" subtitle={item?.studentName || 'Not found'} fallback="/approvals" />
+      {item ? (
+        <View style={styles.card}>
+          <Text style={styles.name}>{item.pass.pass_type}</Text>
+          <Text style={styles.meta}>{item.plateNumber || item.studentId} · {item.carModel || 'Vehicle'}</Text>
+          <Text style={styles.meta}>{item.pass.valid_from?.slice(0, 10)} – {item.pass.valid_until?.slice(0, 10)}</Text>
+          <Text style={styles.status}>{item.pass.status}</Text>
+          {item.roadTaxUrl ? <Image source={{ uri: item.roadTaxUrl }} style={styles.photo} /> : null}
+          {item.pass.status === 'Pending' ? (
+            <>
+              <TextInput value={feedback} onChangeText={setFeedback} placeholder="Rejection reason, required to reject" placeholderTextColor={theme.muted} style={styles.note} />
+              <View style={styles.actions}>
+                <TouchableOpacity style={styles.reject} onPress={() => decide('Reject')}><Text style={styles.rejectText}>Reject</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.approve} onPress={() => decide('Approve')}><Text style={styles.approveText}>Approve</Text></TouchableOpacity>
+              </View>
+            </>
+          ) : null}
+          <TouchableOpacity onPress={remove}><Text style={styles.delete}>Delete pass record</Text></TouchableOpacity>
+        </View>
+      ) : <Text style={styles.meta}>This application is no longer listed.</Text>}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: theme.page },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
+  content: { padding: 20, paddingBottom: 48 },
+  card: { backgroundColor: theme.surface, borderRadius: 22, padding: 16, gap: 8 },
+  name: { fontWeight: '800', color: theme.ink, fontSize: 18 },
+  meta: { color: theme.muted, fontSize: 13 },
+  status: { color: theme.accent, fontWeight: '800' },
+  photo: { width: '100%', height: 160, borderRadius: 12 },
+  note: { backgroundColor: theme.page, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: theme.ink },
+  actions: { flexDirection: 'row', gap: 10 },
+  reject: { flex: 1, backgroundColor: '#F3E8FF', borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  rejectText: { color: theme.accentDeep, fontWeight: '800' },
+  approve: { flex: 1, backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  approveText: { color: '#FFFFFF', fontWeight: '800' },
+  delete: { color: '#DC2626', fontWeight: '700', textAlign: 'center', marginTop: 4 },
+});

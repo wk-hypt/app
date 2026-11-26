@@ -146,7 +146,7 @@ export default function StudentHomeScreen() {
         ) : null}
 
         {(cars || []).length === 0 ? (
-          <TouchableOpacity style={styles.registerBanner} onPress={() => router.push({ pathname: '/account', params: { register: '1' } })}>
+          <TouchableOpacity style={styles.registerBanner} onPress={() => router.push({ pathname: '/account', params: { section: 'vehicle' } })}>
             <MaterialIcons name="directions-car" color={theme.hero} size={22} />
             <View style={{ flex: 1 }}>
               <Text style={styles.registerTitle}>Register your vehicle</Text>
@@ -190,13 +190,13 @@ export default function StudentHomeScreen() {
         </View>
         <View style={styles.actions}>
           {[
-            { label: 'Find\nParking', icon: 'place' as const, href: '/maps' as const, featured: false },
-            { label: 'Register\nVehicle', icon: 'directions-car' as const, href: '/account?register=1' as const, featured: true },
-            { label: 'Top Up\nWallet', icon: 'account-balance-wallet' as const, href: '/wallet' as const, featured: false },
-            { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, href: '/wallet?scan=1' as const, featured: false },
-            { label: 'Get\nPass', icon: 'confirmation-number' as const, href: '/pass' as const, featured: false },
+            { label: 'Find\nParking', icon: 'place' as const, featured: false, onPress: () => router.push('/maps') },
+            { label: 'Register\nVehicle', icon: 'directions-car' as const, featured: true, onPress: () => router.push({ pathname: '/account', params: { section: 'vehicle' } }) },
+            { label: 'Top Up\nWallet', icon: 'account-balance-wallet' as const, featured: false, onPress: () => router.push({ pathname: '/wallet', params: { section: 'topup' } }) },
+            { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, featured: false, onPress: () => router.push({ pathname: '/wallet', params: { section: 'pay' } }) },
+            { label: 'Get\nPass', icon: 'confirmation-number' as const, featured: false, onPress: () => router.push({ pathname: '/pass', params: { section: 'apply' } }) },
           ].map((action) => (
-            <TouchableOpacity key={action.label} style={[styles.action, action.featured && styles.actionFeatured]} onPress={() => router.push(action.href)}>
+            <TouchableOpacity key={action.label} style={[styles.action, action.featured && styles.actionFeatured]} onPress={action.onPress}>
               <View style={[styles.actionIcon, action.featured && styles.actionIconFeatured]}>
                 <MaterialIcons name={action.icon} color={action.featured ? '#FFFFFF' : theme.hero} size={22} />
               </View>

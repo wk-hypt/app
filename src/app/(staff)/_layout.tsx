@@ -92,22 +92,6 @@ export default function StaffLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="audit"
-        options={{
-          tabBarButton: () => null,
-          tabBarItemStyle: { display: 'none' },
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="notices"
-        options={{
-          tabBarButton: () => null,
-          tabBarItemStyle: { display: 'none' },
-          tabBarStyle: { display: 'none' },
-        }}
-      />
     </Tabs>
   );
 }

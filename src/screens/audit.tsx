@@ -1,11 +1,12 @@
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ScreenHeader } from '../../component/ScreenHeader';
-import { AuditLog } from '../../models/audit_logs';
-import { api } from '../../services/api';
-import { staffTheme as theme } from '../../theme/palette';
+import { ScreenHeader } from '../component/ScreenHeader';
+import { AuditLog } from '../models/audit_logs';
+import { api } from '../services/api';
+import { staffTheme as theme } from '../theme/palette';
 
 const TONE: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: string; wash: string }> = {
   Broadcast: { icon: 'megaphone', color: '#7C3AED', wash: '#F3E8FF' },
@@ -45,7 +46,7 @@ export default function StaffAuditScreen() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <ScreenHeader title="Audit log" subtitle="Refreshes while this page is open" fallback="/profile" />
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Audit log" subtitle="Refreshes while this page is open" fallback="/profile" />
       <LinearGradient colors={['#8B5CF6', '#6D28D9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <Text style={styles.heroLabel}>Recorded actions</Text>
         <Text style={styles.heroValue}>{audits.length}</Text>

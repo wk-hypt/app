@@ -46,7 +46,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
         setPassword('')
       })
     } else {
-      await AuthController.handleLogin(identifier, password, async (user, signedInRole) => {
+      await AuthController.handleLogin(identifier, password, role, async (user, signedInRole) => {
         if (onLoginSuccess) {
           await onLoginSuccess(user, signedInRole)
         }

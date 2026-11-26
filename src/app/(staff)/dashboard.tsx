@@ -1,19 +1,118 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Href, router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import AuditScreen from '../../screens/audit';
+import BroadcastsScreen from '../../screens/broadcasts';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
+import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staffController';
-import { AuditLog } from '../../models/audit_logs';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
 import { ParkingPasses } from '../../models/parking_passes';
 import { ParkingZone } from '../../models/parking_zones';
 import { Student } from '../../models/user';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
+
+function SendBroadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+
+  const send = async () => {
+    if (!staffId) return;
+    if (!title.trim() || !message.trim()) {
+      showToast('Enter a title and a message.', 'error');
+      return;
+    }
+    try {
+      await staffController.broadcast(staffId, title.trim(), message.trim());
+      showToast('Broadcast sent. Students will see it on Home.');
+      setTitle('');
+      setMessage('');
+      onClose();
+    } catch (error: unknown) {
+      showToast(error instanceof Error ? error.message : 'Broadcast failed.', 'error');
+    }
+  };
+
+  return (
+    <EntrySheet open={open} onClose={onClose} title="Send a broadcast" subtitle="Students see the title and message on Home.">
+      <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.sheetInput} />
+      <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.sheetInput, styles.sheetMessage]} />
+      <TouchableOpacity style={styles.sheetButton} onPress={send}>
+        <Text style={styles.sheetButtonText}>Send to students</Text>
+      </TouchableOpacity>
+    </EntrySheet>
+  );
+}
+
+function RemoveStudent({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const [students, setStudents] = useState<Student[]>([]);
+  const [studentToRemove, setStudentToRemove] = useState('');
+
+  const load = useCallback(async () => {
+    setStudents(await api.students.getAll());
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => { void load().catch(() => setStudents([])); }, 0);
+    return () => clearTimeout(timer);
+  }, [load, open]);
+
+  const remove = () => {
+    if (!studentToRemove) {
+      showToast('Choose a student first.', 'error');
+      return;
+    }
+    Alert.alert('Remove student', `Permanently delete account ${studentToRemove}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await staffController.deactivateStudent(studentToRemove, staffId);
+            setStudentToRemove('');
+            showToast('The student account has been deleted.');
+            onClose();
+          } catch (error: unknown) {
+            showToast(error instanceof Error ? error.message : 'Could not remove the student.', 'error');
+          }
+        },
+      },
+    ]);
+  };
+
+  return (
+    <EntrySheet open={open} onClose={onClose} title="Remove a student" subtitle="Deletes the student account">
+      <DbPicker
+        label="Student account"
+        tint={theme.accent}
+        ink={theme.ink}
+        muted={theme.muted}
+        field={theme.page}
+        surface={theme.surface}
+        value={studentToRemove}
+        options={students.map((student) => ({
+          value: student.student_id,
+          label: `${student.student_id} · ${student.full_name || 'Student'}`,
+        }))}
+        onChange={setStudentToRemove}
+      />
+      <TouchableOpacity style={styles.sheetDanger} onPress={remove}>
+        <Text style={styles.sheetDangerText}>Delete student account</Text>
+      </TouchableOpacity>
+    </EntrySheet>
+  );
+}
 
 function heat(percent: number) {
   if (percent >= 85) return '#F43F5E';
@@ -29,8 +128,8 @@ function when(value?: string) {
 }
 
 export default function StaffDashboardScreen() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const { currentUser } = useAuth();
-  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalCapacity: 0,
@@ -42,16 +141,6 @@ export default function StaffDashboardScreen() {
   const [recentPasses, setRecentPasses] = useState<ParkingPasses[]>([]);
   const [zones, setZones] = useState<ParkingZone[]>([]);
   const [notices, setNotices] = useState<BroadcastAlert[]>([]);
-  const [title, setTitle] = useState('');
-  const [message, setMessage] = useState('');
-  const [studentToRemove, setStudentToRemove] = useState('');
-  const [students, setStudents] = useState<Student[]>([]);
-  const [broadcastOpen, setBroadcastOpen] = useState(false);
-  const [sessions, setSessions] = useState<{ id: string; plate: string; zone: string; parkedAt: string }[]>([]);
-  const [fromDate, setFromDate] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
-  const [untilDate, setUntilDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [summary, setSummary] = useState({ parking: 0, passFee: 0, penalty: 0, unpaid: 0 });
-  const [audits, setAudits] = useState<AuditLog[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -66,9 +155,6 @@ export default function StaffDashboardScreen() {
       setRecentPasses(data.recentPasses);
       setZones(data.zones);
       setNotices(data.notices);
-      setSessions(await staffController.currentSessions());
-      setAudits(await api.auditLogs.getAll());
-      setStudents(await api.students.getAll());
     } catch (error: any) {
       showToast(error.message || 'Could not load the dashboard.', 'error');
     } finally {
@@ -89,43 +175,13 @@ export default function StaffDashboardScreen() {
     };
   }, [load]);
 
-  const loadSummary = useCallback(async () => {
-    try {
-      setSummary(await staffController.feeSummary(fromDate, untilDate));
-    } catch (error) {
-      console.log(error);
-    }
-  }, [fromDate, untilDate]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void loadSummary();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadSummary]);
-
   const occupancyRate = stats.occupancyRate;
   const staff = currentUser?.user_type === 'staff' ? currentUser : null;
   const displayName = (staff?.full_name || staff?.staff_id || 'Staff').split('@')[0];
   const available = Math.max(0, stats.totalCapacity - stats.occupiedSlots);
 
-  const sendBroadcast = async () => {
-    if (!staffId) return;
-    if (!title.trim() || !message.trim()) {
-      Alert.alert('Missing details', 'Enter a title and a message.');
-      return;
-    }
-    try {
-      await staffController.broadcast(staffId, title.trim(), message.trim());
-      setTitle('');
-      setMessage('');
-      setBroadcastOpen(false);
-      load();
-      showToast('Broadcast sent. Students will see it on Home.');
-    } catch (error: unknown) {
-      Alert.alert('Broadcast failed', error instanceof Error ? error.message : 'Please try again.');
-    }
-  };
+  if (section === 'audit') return <AuditScreen />;
+  if (section === 'notices' || section === 'notice' || section === 'compose') return <BroadcastsScreen />;
 
   if (loading) {
     return (
@@ -136,13 +192,14 @@ export default function StaffDashboardScreen() {
   }
 
   return (
+    <>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.top}>
         <View style={{ flex: 1 }}>
           <Text style={styles.hello}>Hello, {displayName}</Text>
           <Text style={styles.helloSub}>Smart Parking Management</Text>
         </View>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/notices' as Href)}>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => router.setParams({ section: 'notices' })}>
           <Ionicons name="notifications-outline" size={20} color={theme.accent} />
           {notices.length > 0 ? <View style={styles.dot} /> : null}
         </TouchableOpacity>
@@ -181,7 +238,7 @@ export default function StaffDashboardScreen() {
           { label: 'View\nSlots', icon: 'grid-outline' as const, onPress: () => router.push('/slot') },
           { label: 'Manage\nPass', icon: 'checkmark-circle-outline' as const, onPress: () => router.push('/approvals') },
           { label: 'Issue\nPenalty', icon: 'warning-outline' as const, onPress: () => router.push('/penalty') },
-          { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: () => setBroadcastOpen(true) },
+          { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: () => router.setParams({ section: 'broadcast' }) },
         ].map((item) => (
           <TouchableOpacity key={item.label} style={styles.action} onPress={item.onPress}>
             <View style={styles.actionIcon}>
@@ -203,7 +260,7 @@ export default function StaffDashboardScreen() {
           const percent = total > 0 ? Math.round((occupied / total) * 100) : 0;
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           return (
-            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push('/slot')}>
+            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push({ pathname: '/slot', params: { section: 'zone', id: zone.id } })}>
               <Text style={styles.zoneName} numberOfLines={1}>{zone.zone_name}</Text>
               <Text style={styles.zoneCount}>{occupied}/{total}</Text>
               <Text style={[styles.zonePercent, { color: closed ? '#64748B' : heat(percent) }]}>{closed ? zone.status : `${percent}%`}</Text>
@@ -233,49 +290,17 @@ export default function StaffDashboardScreen() {
         );
       })}
 
-      <Text style={styles.sectionTitle}>Vehicles on campus</Text>
-      {sessions.length === 0 ? <Text style={styles.muted}>No open parking sessions.</Text> : null}
-      {sessions.map((session) => (
-        <View key={session.id} style={styles.activity}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.activityTitle}>{session.plate}</Text>
-            <Text style={styles.muted}>{session.zone}</Text>
-          </View>
-          <Text style={styles.time}>{when(session.parkedAt)}</Text>
-        </View>
-      ))}
-
-      <Text style={styles.sectionTitle}>Fee summary</Text>
-      <TextInput value={fromDate} onChangeText={setFromDate} placeholder="From YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-      <TextInput value={untilDate} onChangeText={setUntilDate} placeholder="Until YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-      <TouchableOpacity style={styles.primary} onPress={() => void loadSummary()}>
-        <Text style={styles.primaryText}>Total this range</Text>
-      </TouchableOpacity>
-      <View style={styles.activity}>
-        <Text style={styles.activityTitle}>Parking RM {summary.parking.toFixed(2)}</Text>
-      </View>
-      <View style={styles.activity}>
-        <Text style={styles.activityTitle}>Pass fees RM {summary.passFee.toFixed(2)}</Text>
-      </View>
-      <View style={styles.activity}>
-        <Text style={styles.activityTitle}>Penalties RM {summary.penalty.toFixed(2)}</Text>
-      </View>
-      <Text style={styles.muted}>Unpaid penalties: {summary.unpaid}</Text>
-
-      <Text style={styles.sectionTitle}>Audit trail</Text>
-      {audits.length === 0 ? <Text style={styles.muted}>No staff actions recorded yet.</Text> : null}
-      {audits.slice(0, 8).map((entry) => (
-        <TouchableOpacity key={entry.id} style={styles.activity} onPress={() => router.push('/audit' as Href)}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.activityTitle}>{entry.action}</Text>
-            <Text style={styles.muted}>{entry.details}</Text>
-          </View>
-          <Text style={styles.time}>{when(entry.timestamp)}</Text>
+      {[
+        { label: 'Audit trail', section: 'audit' },
+        { label: 'Remove a student', section: 'remove' },
+      ].map((item) => (
+        <TouchableOpacity key={item.section} style={styles.activity} onPress={() => router.setParams({ section: item.section })}>
+          <Text style={styles.activityTitle}>{item.label}</Text>
+          <Text style={styles.link}>Open</Text>
         </TouchableOpacity>
       ))}
-      <TouchableOpacity onPress={() => router.push('/audit' as Href)}><Text style={styles.link}>Open the full audit log</Text></TouchableOpacity>
 
-      <TouchableOpacity style={styles.banner} onPress={() => setBroadcastOpen(true)}>
+      <TouchableOpacity style={styles.banner} onPress={() => router.setParams({ section: 'broadcast' })}>
         <View style={{ flex: 1 }}>
           <Text style={styles.bannerTitle}>Keep Our Campus{'\n'}Parking Orderly</Text>
           <Text style={styles.bannerSub}>Report congestion to every student.</Text>
@@ -284,64 +309,10 @@ export default function StaffDashboardScreen() {
           <Ionicons name="megaphone" size={26} color={theme.accent} />
         </View>
       </TouchableOpacity>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Remove a student</Text>
-        <DbPicker
-          label="Student account"
-          tint={theme.accent}
-          ink={theme.ink}
-          muted={theme.muted}
-          field={theme.page}
-          surface={theme.surface}
-          value={studentToRemove}
-          options={students.map((student) => ({
-            value: student.student_id,
-            label: `${student.student_id} · ${student.full_name || 'Student'}`,
-          }))}
-          onChange={setStudentToRemove}
-        />
-        <TouchableOpacity
-          style={styles.dangerButton}
-          onPress={() => {
-            Alert.alert('Remove student', `Permanently delete account ${studentToRemove.trim()}?`, [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: async () => {
-                  try {
-                    await staffController.deactivateStudent(studentToRemove, staffId);
-                    setStudentToRemove('');
-                    showToast('The student account has been deleted.');
-                  } catch (error: any) {
-                    showToast(error.message || 'Could not remove the student.', 'error');
-                  }
-                },
-              },
-            ]);
-          }}
-        >
-          <Text style={styles.danger}>Delete student account</Text>
-        </TouchableOpacity>
-      </View>
-      <Modal visible={broadcastOpen} transparent animationType="slide" onRequestClose={() => setBroadcastOpen(false)}>
-        <View style={styles.sheetBackdrop}>
-          <View style={styles.sheet}>
-            <Text style={styles.sectionTitle}>New broadcast</Text>
-            <Text style={styles.muted}>Students see the title and message on Home.</Text>
-            <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
-            <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.input, styles.message]} />
-            <TouchableOpacity style={styles.primary} onPress={() => void sendBroadcast()}>
-              <Text style={styles.primaryText}>Send to students</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.secondary} onPress={() => setBroadcastOpen(false)}>
-              <Text style={styles.link}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
+    <SendBroadcast open={section === 'broadcast'} onClose={() => router.setParams({ section: '' })} />
+    <RemoveStudent open={section === 'remove'} onClose={() => router.setParams({ section: '' })} />
+    </>
   );
 }
 
@@ -398,4 +369,10 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: theme.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36 },
   message: { minHeight: 110, textAlignVertical: 'top' },
   secondary: { alignItems: 'center', paddingVertical: 12 },
+  sheetInput: { backgroundColor: theme.page, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
+  sheetMessage: { minHeight: 120, textAlignVertical: 'top' },
+  sheetButton: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
+  sheetDanger: { backgroundColor: '#FEF2F2', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  sheetDangerText: { color: '#DC2626', fontWeight: '800' },
 });

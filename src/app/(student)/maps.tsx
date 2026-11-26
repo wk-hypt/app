@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import * as Linking from 'expo-linking';
-import { Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -12,10 +12,11 @@ import { MapController } from '../../controllers/MapController';
 import { parkingController } from '../../controllers/parkingController';
 import { CAMPUS_CENTER, CampusParkingLot, markerForZone, occupancyColor, occupancyLabel, occupancyLevel } from '../../models/parking_zones';
 import { isVipZoneName, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
+import ParkSession from '../../screens/park';
 
 export default function StudentMapScreen() {
   const { currentUser } = useAuth();
-  const { zone: focusId } = useLocalSearchParams<{ zone?: string }>();
+  const { zone: focusId, section } = useLocalSearchParams<{ zone?: string; section?: string }>();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const webViewRef = useRef<any>(null);
   const [zones, setZones] = useState<CampusParkingLot[]>([]);
@@ -151,6 +152,8 @@ export default function StudentMapScreen() {
   `;
   }, [zones]);
 
+  if (section === 'park') return <ParkSession />;
+
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -259,7 +262,7 @@ export default function StudentMapScreen() {
           {studentId ? (
             <TouchableOpacity
               style={styles.secondaryButton}
-              onPress={() => router.push({ pathname: '/park', params: { zone: parkedZoneId || selectedZone.id } } as unknown as Href)}
+              onPress={() => router.setParams({ section: 'park', zone: parkedZoneId || selectedZone.id })}
             >
               <Text style={styles.secondaryButtonText}>{parkedZoneId ? 'Parking session' : 'Register parking'}</Text>
             </TouchableOpacity>

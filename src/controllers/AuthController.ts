@@ -4,10 +4,10 @@ import { showToast } from '../component/Toast'
 import { consumeResetCode, issueResetCode } from '../services/resetCode'
 
 export const AuthController = {
-  async handleLogin(identifier: string, pass: string, onSuccess: (user: any, role: 'student' | 'staff') => void) {
+  async handleLogin(identifier: string, pass: string, role: 'student' | 'staff', onSuccess: (user: any, role: 'student' | 'staff') => void) {
     const id = identifier.trim()
     if (!id) {
-      showToast('Enter a student ID, staff ID, or account email.', 'error')
+      showToast(role === 'staff' ? 'Enter a staff ID or staff email.' : 'Enter a student ID or student email.', 'error')
       return
     }
     if (!pass) {
@@ -16,35 +16,31 @@ export const AuthController = {
     }
 
     try {
-      if (id.includes('@')) {
-        const student = await api.students.findByEmail(id)
-        if (student && student.password === pass) {
+      if (role === 'student') {
+        const student = id.includes('@')
+          ? await api.students.findByEmail(id)
+          : await api.students.getById(id, pass)
+        const matched = student && (id.includes('@') ? student.password === pass : true)
+        if (matched && student) {
           await onSuccess({ ...student, user_type: 'student' }, 'student')
           return
         }
-        const staff = await api.staff.findByEmail(id)
-        if (staff && staff.password === pass) {
-          await onSuccess({ ...staff, user_type: 'staff' }, 'staff')
-          return
-        }
-        showToast('Invalid email or password.', 'error')
+        showToast('Invalid student ID or password.', 'error')
         return
       }
 
-      const student = await api.students.getById(id, pass)
-      if (student) {
-        await onSuccess({ ...student, user_type: 'student' }, 'student')
-        return
-      }
-      const staff = await api.staff.getById(id, pass)
-      if (staff) {
+      const staff = id.includes('@')
+        ? await api.staff.findByEmail(id)
+        : await api.staff.getById(id, pass)
+      const matched = staff && (id.includes('@') ? staff.password === pass : true)
+      if (matched && staff) {
         await onSuccess({ ...staff, user_type: 'staff' }, 'staff')
         return
       }
-      showToast('Invalid ID or password.', 'error')
+      showToast('Invalid staff ID or password.', 'error')
     } catch (error: any) {
       console.log('Login error:', error)
-      showToast('Invalid ID or password.', 'error')
+      showToast(role === 'staff' ? 'Invalid staff ID or password.' : 'Invalid student ID or password.', 'error')
     }
   },
 

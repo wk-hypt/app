@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export function ScreenHeader({
@@ -7,19 +7,22 @@ export function ScreenHeader({
   subtitle,
   fallback,
   tint = '#7C3AED',
+  onBack,
 }: {
   title: string;
   subtitle?: string;
-  fallback: '/profile' | '/dashboard' | '/account';
+  fallback: string;
   tint?: string;
+  onBack?: () => void;
 }) {
   return (
     <View style={styles.row}>
       <TouchableOpacity
         style={[styles.back, { backgroundColor: `${tint}18` }]}
         onPress={() => {
-          if (router.canGoBack()) router.back();
-          else router.replace(fallback);
+          if (onBack) onBack();
+          else if (router.canGoBack()) router.back();
+          else router.replace(fallback as Href);
         }}
       >
         <Ionicons name="chevron-back" size={22} color={tint} />

@@ -1,0 +1,136 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScreenHeader } from '../component/ScreenHeader';
+import { showToast } from '../component/Toast';
+import { useAuth } from '../context/AuthContext';
+import { parkingController } from '../controllers/parkingController';
+import { Penalties } from '../models/penalties';
+import { api } from '../services/api';
+import { staffTheme as theme } from '../theme/palette';
+
+function PenaltyList() {
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const [rows, setRows] = useState<Penalties[]>([]);
+
+  useFocusEffect(useCallback(() => {
+    if (!staffId) return;
+    api.penalties.getByStaff(staffId).then(setRows).catch(() => setRows([]));
+  }, [staffId]));
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Penalties" subtitle="Fines you have issued" fallback="/penalty" />
+      {rows.length === 0 ? <Text style={styles.meta}>No penalties issued yet.</Text> : null}
+      {rows.map((item) => (
+        <TouchableOpacity key={item.id} style={styles.row} onPress={() => router.setParams({ section: 'fine', id: item.id })}>
+          <View style={styles.icon}><Ionicons name="car" size={16} color={theme.accent} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.plate}>{item.plate_number}</Text>
+            <Text style={styles.meta}>{item.reason} · {item.status}</Text>
+          </View>
+          <Text style={styles.amount}>RM {Number(item.amount).toFixed(2)}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
+}
+
+function PenaltyDetail() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const [row, setRow] = useState<Penalties | null>(null);
+  const [plate, setPlate] = useState('');
+  const [reason, setReason] = useState('');
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    const penalty = await api.penalties.getById(id);
+    setRow(penalty);
+    setPlate(penalty.plate_number);
+    setReason(penalty.reason);
+  }, [id]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void load().catch(() => showToast('Could not load this penalty.', 'error')); }, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  const save = async () => {
+    if (!id) return;
+    try {
+      await parkingController.updateUnpaidPenalty(id, plate, reason);
+      showToast('Penalty details updated.');
+      await load();
+    } catch (error: unknown) {
+      showToast(error instanceof Error ? error.message : 'Could not update the penalty.', 'error');
+    }
+  };
+
+  const remove = () => {
+    if (!id) return;
+    Alert.alert('Remove penalty', 'Delete this unpaid fine? A paid fine stays on the record.', [
+      { text: 'Back', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await parkingController.removeUnpaidPenalty(id);
+            showToast('Unpaid penalty removed.');
+            router.setParams({ section: 'list', id: '' });
+          } catch (error: unknown) {
+            showToast(error instanceof Error ? error.message : 'Could not remove the penalty.', 'error');
+          }
+        },
+      },
+    ]);
+  };
+
+  const unpaid = row?.status !== 'paid';
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScreenHeader onBack={() => router.setParams({ section: 'list', id: '' })} title="Penalty" subtitle={row ? `RM ${Number(row.amount).toFixed(2)} · ${row.status}` : ''} fallback="/penalty" />
+      {row ? (
+        <View style={styles.card}>
+          <Text style={styles.label}>Plate</Text>
+          <TextInput value={plate} onChangeText={setPlate} autoCapitalize="characters" editable={unpaid} style={styles.input} />
+          <Text style={styles.label}>Reason</Text>
+          <TextInput value={reason} onChangeText={setReason} editable={unpaid} multiline style={[styles.input, styles.reason]} />
+          <Text style={styles.meta}>The amount stays RM {Number(row.amount).toFixed(2)}. A parking pass does not change it.</Text>
+          {unpaid ? (
+            <>
+              <TouchableOpacity style={styles.primary} onPress={save}><Text style={styles.primaryText}>Save details</Text></TouchableOpacity>
+              <TouchableOpacity onPress={remove}><Text style={styles.danger}>Remove unpaid penalty</Text></TouchableOpacity>
+            </>
+          ) : <Text style={styles.meta}>This fine is paid, so the details stay as they were.</Text>}
+        </View>
+      ) : <Text style={styles.meta}>This penalty is no longer listed.</Text>}
+    </ScrollView>
+  );
+}
+
+export default function PenaltiesScreen() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  if (section === 'fine') return <PenaltyDetail />;
+  return <PenaltyList />;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: theme.page },
+  content: { padding: 20, paddingBottom: 48 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 16, padding: 14, marginBottom: 8 },
+  icon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center' },
+  plate: { fontWeight: '800', color: theme.ink },
+  meta: { color: theme.muted, fontSize: 12, marginTop: 2 },
+  amount: { color: theme.accent, fontWeight: '800' },
+  card: { backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 8 },
+  label: { fontWeight: '700', color: theme.ink },
+  input: { backgroundColor: theme.page, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
+  reason: { minHeight: 80, textAlignVertical: 'top' },
+  primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 6 },
+  primaryText: { color: '#FFFFFF', fontWeight: '800' },
+  danger: { color: '#DC2626', fontWeight: '700', textAlign: 'center', paddingVertical: 8 },
+});

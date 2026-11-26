@@ -57,26 +57,6 @@ export async function assertCampusPassRoom() {
   }
 }
 
-export async function remindExpiringPasses(studentId: string, passes: ParkingPasses[]) {
-  const now = Date.now();
-  const week = 7 * 24 * 60 * 60 * 1000;
-  const due = passes.filter((pass) => {
-    if (pass.status !== 'Approved & Active') return false;
-    const until = new Date(pass.valid_until).getTime();
-    return until >= now && until - now <= week;
-  });
-  if (!due.length) return;
-  const notes = await api.notifications.getByStudent(studentId).catch(() => []);
-  await Promise.all(due.map(async (pass) => {
-    if (notes.some((notice) => notice.body.includes(pass.id))) return;
-    await api.notifications.create({
-      student_id: studentId,
-      title: 'Pass expires soon',
-      body: `Pass ${pass.id} expires on ${pass.valid_until.slice(0, 10)}.`,
-    }).catch(() => null);
-  }));
-}
-
 export async function assertVipStudentRoom(studentId: string) {
   const own = await settleExpiredPasses(await api.parking_passes.getByUser(studentId));
   const now = Date.now();
@@ -102,7 +82,6 @@ export const passController = {
       api.vehicles.getByUserId(studentId),
     ]);
     const passes = await settleExpiredPasses(loaded);
-    await remindExpiringPasses(studentId, passes);
     const activePass = passes.find((pass) => pass.status === 'Approved & Active')
       ?? passes.find((pass) => pass.status === 'Pending')
       ?? null;
@@ -192,19 +171,7 @@ export const passController = {
   },
 
   async attachPenalties(studentId: string, plateNumber: string) {
-    const claimed = await api.penalties.claimByPlate(plateNumber, studentId);
-    if (claimed.length === 0) return claimed;
-    const total = claimed.reduce((sum, penalty) => sum + Number(penalty.amount), 0);
-    try {
-      await api.notifications.create({
-        student_id: studentId,
-        title: 'Parking penalty on your plate',
-        body: `${claimed.length} unpaid fine${claimed.length === 1 ? '' : 's'} for ${plateNumber.trim().toUpperCase()} totalling RM ${total.toFixed(2)}. A parking pass does not reduce this. Scan the notice QR in Wallet.`,
-      });
-    } catch (error) {
-      console.log(error);
-    }
-    return claimed;
+    return api.penalties.claimByPlate(plateNumber, studentId);
   },
 
   async deleteVehicle(carId: string) {
@@ -222,8 +189,29 @@ export const passController = {
     }
   },
 
-  async cancelPass(passId: string) {
-    return api.parking_passes.updateStatus(passId, 'Cancelled');
+  async cancelPass(studentId: string, passId: string) {
+    const data = await this.getStudentPasses(studentId);
+    const pass = data.passes.find((item) => item.id === passId);
+    if (!pass) throw new Error('This pass is not on your account.');
+    if (pass.status !== 'Pending' && pass.status !== 'Approved & Active') {
+      throw new Error('This pass can no longer be cancelled.');
+    }
+    let refunded = 0;
+    if (pass.status === 'Approved & Active') {
+      const wallet = await api.wallets.getByStudent(studentId);
+      if (wallet) {
+        const fees = (await api.transactions.getByWallet(wallet.id)).filter((row) => row.type === 'pass_fee' && row.pass_id === passId);
+        for (const row of fees) {
+          const latest = await api.wallets.getById(wallet.id);
+          const amount = Number(row.amount);
+          await api.wallets.update(wallet.id, { balance: Number(latest.balance) + amount });
+          await api.transactions.remove(row.id);
+          refunded += amount;
+        }
+      }
+    }
+    await api.parking_passes.updateStatus(passId, 'Cancelled');
+    return refunded;
   },
 
   campusPassQuota,

@@ -5,16 +5,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { DbPicker } from '../../component/DbPicker';
-import { showToast } from '../../component/Toast';
-import { useAuth } from '../../context/AuthContext';
-import { parkingController } from '../../controllers/parkingController';
-import { ParkingLog } from '../../models/parking_logs';
-import { ParkingZone } from '../../models/parking_zones';
-import { Vehicles } from '../../models/vehicles';
-import { api } from '../../services/api';
-import { confirmPaymentBiometric } from '../../services/biometric';
-import { studentTheme as theme } from '../../theme/palette';
+import { DbPicker } from '../component/DbPicker';
+import { showToast } from '../component/Toast';
+import { useAuth } from '../context/AuthContext';
+import { parkingController } from '../controllers/parkingController';
+import { ParkingLog } from '../models/parking_logs';
+import { ParkingZone } from '../models/parking_zones';
+import { Vehicles } from '../models/vehicles';
+import { api } from '../services/api';
+import { confirmPaymentBiometric } from '../services/biometric';
+import { studentTheme as theme } from '../theme/palette';
 
 function parkedFor(iso?: string) {
   if (!iso) return 'Just started';
@@ -36,6 +36,7 @@ export default function RegisterParkingScreen() {
   const [open, setOpen] = useState<ParkingLog | null>(null);
   const [openZoneName, setOpenZoneName] = useState('');
   const [hasPass, setHasPass] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     if (!studentId) {
@@ -74,9 +75,14 @@ export default function RegisterParkingScreen() {
     return () => clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [open]);
+
   const goBack = () => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/maps');
+    router.setParams({ section: '' });
   };
 
   const register = async () => {
@@ -84,14 +90,14 @@ export default function RegisterParkingScreen() {
     if (!selectedCarId) {
       Alert.alert('Add a vehicle', 'Register a vehicle on Account before parking.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Account', onPress: () => router.push('/account') },
+        { text: 'Add a vehicle', onPress: () => router.push({ pathname: '/account', params: { section: 'vehicle' } }) },
       ]);
       return;
     }
     try {
       setBusy(true);
       await parkingController.registerParking(studentId, selectedCarId, zone.id);
-      showToast('Parking recorded. Pay from your wallet when you exit.');
+      showToast('Parking recorded. You can cancel for 15 minutes, then you must exit and pay.');
       await load();
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Could not register parking.', 'error');
@@ -117,10 +123,10 @@ export default function RegisterParkingScreen() {
 
   const removeSession = () => {
     if (!studentId || busy) return;
-    Alert.alert('Remove session', 'Delete this parking record? The slot is freed and the wallet is not charged.', [
+    Alert.alert('Cancel parking', 'Delete this parking record? The slot is freed and the wallet is not charged. This is only available for 15 minutes.', [
       { text: 'Back', style: 'cancel' },
       {
-        text: 'Remove',
+        text: 'Cancel parking',
         style: 'destructive',
         onPress: async () => {
           try {
@@ -147,6 +153,10 @@ export default function RegisterParkingScreen() {
   }
 
   const plate = cars.find((car) => car.id === open?.vehicle_id)?.plate_number;
+  const canCancel = open ? parkingController.canCancelParking(open.parked_at, now) : false;
+  const cancelMinutes = open && canCancel
+    ? Math.max(1, Math.ceil((new Date(open.parked_at).getTime() + parkingController.cancelWindowMs - now) / 60000))
+    : 0;
   const fee = hasPass ? parkingController.fees.withPass : parkingController.fees.withoutPass;
   const spaces = zone ? Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0)) : 0;
   const closed = zone?.status === 'Under Maintenance' || zone?.status === 'Closed';
@@ -175,7 +185,7 @@ export default function RegisterParkingScreen() {
       ) : (
         <>
           <LinearGradient colors={['#1C91F8', '#32ABFC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-            <Image source={require('../../../assets/images/car_image.png')} style={styles.heroImage} contentFit="cover" contentPosition="right" />
+            <Image source={require('../../assets/images/car_image.png')} style={styles.heroImage} contentFit="cover" contentPosition="right" />
             <LinearGradient colors={['#1C91F8', 'rgba(28,145,248,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.heroFade} />
             <View style={styles.heroCopy}>
               <Text style={styles.heroLabel}>{open ? 'Parked now' : closed ? zone.status : 'Selected zone'}</Text>
@@ -214,12 +224,16 @@ export default function RegisterParkingScreen() {
           </TouchableOpacity>
 
           {open ? (
-            <Text style={styles.note}>The fee is taken only when you exit. Removing the session frees the space and does not charge the wallet.</Text>
+            <Text style={styles.note}>
+              {canCancel
+                ? `Cancel is open for ${cancelMinutes} more minute${cancelMinutes === 1 ? '' : 's'}. After 15 minutes you must exit and pay.`
+                : 'The 15-minute cancel window has passed. Exit and pay to free the space.'}
+            </Text>
           ) : (
             <View style={styles.card}>
               <Text style={styles.section}>Vehicle</Text>
               {cars.length === 0 ? (
-                <TouchableOpacity style={styles.addCar} onPress={() => router.push('/account')}>
+                <TouchableOpacity style={styles.addCar} onPress={() => router.push({ pathname: '/account', params: { section: 'vehicle' } })}>
                   <MaterialIcons name="directions-car" color={theme.hero} size={22} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.addTitle}>Add a vehicle</Text>
@@ -245,9 +259,11 @@ export default function RegisterParkingScreen() {
 
           {open ? (
             <View style={styles.actions}>
-              <TouchableOpacity style={[styles.secondary, styles.action]} disabled={busy} onPress={removeSession}>
-                <Text style={styles.secondaryText}>Remove</Text>
-              </TouchableOpacity>
+              {canCancel ? (
+                <TouchableOpacity style={[styles.secondary, styles.action]} disabled={busy} onPress={removeSession}>
+                  <Text style={styles.secondaryText}>Cancel</Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity style={[styles.primary, styles.action]} disabled={busy} onPress={exitAndPay}>
                 <Text style={styles.primaryText}>{busy ? 'Please wait' : `Exit and pay RM ${fee.toFixed(0)}`}</Text>
               </TouchableOpacity>

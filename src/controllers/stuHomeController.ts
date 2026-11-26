@@ -1,4 +1,4 @@
-import { remindExpiringPasses, settleExpiredPasses } from './passController';
+import { settleExpiredPasses } from './passController';
 import { ParkingPasses } from '../models/parking_passes';
 import { Student } from '../models/user';
 import { Vehicles } from '../models/vehicles';
@@ -26,20 +26,19 @@ function pickCurrentPass(userPasses: ParkingPasses[]): ParkingPasses | null {
 
 export const homeController = {
   async getDashboardData(studentId: string): Promise<HomeDashboardData> {
-    const [studentData, loadedPasses, userCars, broadcasts, notices] = await Promise.all([
+    const [studentData, loadedPasses, userCars, broadcasts] = await Promise.all([
       api.students.checkExists(studentId),
       api.parking_passes.getByUser(studentId),
       api.vehicles.getByUserId(studentId),
       api.broadcastAlerts.getAll(),
-      api.notifications.getByStudent(studentId).catch(() => []),
     ]);
     const userPasses = await settleExpiredPasses(loadedPasses);
-    await remindExpiringPasses(studentId, userPasses);
 
-    const announcements: HomeNotice[] = [
-      ...broadcasts.map((alert) => ({ id: alert.id, title: alert.title, body: alert.message })),
-      ...notices.map((notice) => ({ id: notice.id, title: notice.title, body: notice.body })),
-    ];
+    const announcements: HomeNotice[] = broadcasts.map((alert) => ({
+      id: alert.id,
+      title: alert.title,
+      body: alert.message,
+    }));
 
     return {
       student: studentData,

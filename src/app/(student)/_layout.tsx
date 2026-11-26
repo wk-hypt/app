@@ -105,22 +105,6 @@ export default function StudentLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="history"
-        options={{
-          tabBarButton: () => null,
-          tabBarItemStyle: { display: 'none' },
-          tabBarStyle: { display: 'none' },
-        }}
-      />
-      <Tabs.Screen
-        name="park"
-        options={{
-          tabBarButton: () => null,
-          tabBarItemStyle: { display: 'none' },
-          tabBarStyle: { display: 'none' },
-        }}
-      />
     </Tabs>
   );
 }

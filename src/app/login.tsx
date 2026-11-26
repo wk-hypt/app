@@ -21,15 +21,16 @@ export default function LoginScreen() {
     //login form page
     <Auth
       onLoginSuccess={async (user, role) => {
-        const id = user.user_type === 'staff' ? user.staff_id : user.student_id;
-        const status = await registerBiometric(id);
-        if (status === 'cancelled') {
-          Alert.alert('Fingerprint', 'Sign-in stays here until you confirm your fingerprint. It is used to approve payments.');
-          return;
-        }
-        if (status === 'missing') {
-          Alert.alert('Fingerprint', 'Add a fingerprint in your phone settings, then sign in again.');
-          return;
+        if (role === 'student' && user.user_type === 'student') {
+          const status = await registerBiometric(user.student_id);
+          if (status === 'cancelled') {
+            Alert.alert('Fingerprint', 'Sign-in stays here until you confirm your fingerprint. It is used to approve payments.');
+            return;
+          }
+          if (status === 'missing') {
+            Alert.alert('Fingerprint', 'Add a fingerprint in your phone settings, then sign in again.');
+            return;
+          }
         }
         setSession(user, role);
         showToast('Signed in.');
