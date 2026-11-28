@@ -1,3 +1,34 @@
+import { ImageSource } from 'expo-image';
+
+const arena = require('../../assets/images/arena_parking.png');
+const blockK = require('../../assets/images/k_parking.png');
+const blockPa = require('../../assets/images/pa_parking.png');
+const blockR = require('../../assets/images/r_parking.png');
+const blockSg = require('../../assets/images/sg_parking.png');
+const citc = require('../../assets/images/citc_parking.png');
+const dkabf = require('../../assets/images/abf_parking.png');
+const sportComplex = require('../../assets/images/sport_complex.png');
+const fallback = require('../../assets/images/logo(horizontal).png');
+
+const byZoneId: Record<string, ImageSource> = {
+  'arena-1': arena,
+  'arena-3': arena,
+  'arena-4': arena,
+  'arena-5': arena,
+  'west-k': blockK,
+  'vip-block-pa': blockPa,
+  'vip-block-r': blockR,
+  'east-sg': blockSg,
+  'vip-citc': citc,
+  'east-dk-abf': dkabf,
+  'sports-complex': sportComplex,
+};
+
+export function zonePhoto(zoneId: string, photoUrl?: string | null): ImageSource {
+  if (photoUrl) return { uri: photoUrl };
+  return byZoneId[zoneId] ?? fallback;
+}
+
 export interface ParkingZone{
     id: string,
     zone_name: string,
@@ -6,6 +37,7 @@ export interface ParkingZone{
     latitude: number;
     longitude: number;
     status: string;
+    photo_url?: string | null;
     updated_at?: string;
 }
 

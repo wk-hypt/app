@@ -1,33 +1,38 @@
 import { supabase } from '../../lib/supabase'
-import { approvalsRequests } from '../dto/requests/approvalsRequests'
-import { dashboardBroadcastRequests, dashboardPenaltyRequests } from '../dto/requests/dashboardRequests'
-import { homeRequests } from '../dto/requests/homeRequests'
-import { mapsRequests } from '../dto/requests/mapsRequests'
-import { passRequests } from '../dto/requests/passRequests'
-import { slotRequests } from '../dto/requests/slotRequests'
-import { staffAccRequests } from '../dto/requests/staffAccRequests'
-import { studAccRequests } from '../dto/requests/studAccRequests'
-import { walletRequests, walletTransactionRequests } from '../dto/requests/walletRequests'
-import { approvalsResponce } from '../dto/responce/approvalsResponce'
-import { dashboardBroadcastResponce, dashboardResponce } from '../dto/responce/dashboardResponce'
-import { homeResponce } from '../dto/responce/homeResponce'
-import { mapsResponce } from '../dto/responce/mapsResponce'
-import { passResponce } from '../dto/responce/passResponce'
-import { slotResponce } from '../dto/responce/slotResponce'
-import { staffAccResponce } from '../dto/responce/staffAccResponce'
-import { walletResponce, walletTransactionResponce } from '../dto/responce/walletResponce'
+import { audit_logsRequests } from '../dto/requests/audit_logs'
+import { broadcast_alertsRequests } from '../dto/requests/broadcast_alerts'
+import { parking_logsRequests } from '../dto/requests/parking_logs'
+import { parking_passesRequests } from '../dto/requests/parking_passes'
+import { parking_zonesRequests } from '../dto/requests/parking_zones'
+import { penaltiesRequests } from '../dto/requests/penalties'
+import { staffRequests } from '../dto/requests/staff'
+import { studentsRequests } from '../dto/requests/students'
+import { transactionsRequests } from '../dto/requests/transactions'
+import { vehiclesRequests } from '../dto/requests/vehicles'
+import { walletsRequests } from '../dto/requests/wallets'
+import { audit_logsResponce } from '../dto/responce/audit_logs'
+import { broadcast_alertsResponce } from '../dto/responce/broadcast_alerts'
+import { parking_logsResponce } from '../dto/responce/parking_logs'
+import { parking_passesResponce } from '../dto/responce/parking_passes'
+import { parking_zonesResponce } from '../dto/responce/parking_zones'
+import { penaltiesResponce } from '../dto/responce/penalties'
+import { staffResponce } from '../dto/responce/staff'
+import { studentsResponce } from '../dto/responce/students'
+import { transactionsResponce } from '../dto/responce/transactions'
+import { vehiclesResponce } from '../dto/responce/vehicles'
+import { walletsResponce } from '../dto/responce/wallets'
 import { AuditLog } from '../models/audit_logs'
 import { BroadcastAlert } from '../models/broadcast_alerts'
 import { ParkingLog } from '../models/parking_logs'
 import { ParkingPasses, PassStatus } from '../models/parking_passes'
 import { ParkingZone } from '../models/parking_zones'
 import { Penalties, PenaltyStatus } from '../models/penalties'
-import { Transaction, TransactionStatus, TransactionType } from '../models/transactions'
+import { Transaction, TransactionType } from '../models/transactions'
 import { Staff, Student } from '../models/user'
 import { Vehicles } from '../models/vehicles'
 import { Wallet } from '../models/wallets'
 
-const zoneColumns = 'id:zone_id,zone_name,total_slots:total_capacity,occupied_slots,latitude,longitude,status,updated_at'
+const zoneColumns = 'id:zone_id,zone_name,total_slots:total_capacity,occupied_slots,latitude,longitude,status,photo_url,updated_at'
 
 async function accountId(table: 'students' | 'staff', code: string) {
   const column = table === 'students' ? 'student_id' : 'staff_id'
@@ -64,7 +69,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(id: string, updates: studAccRequests): Promise<Student[]> {
+    async update(id: string, updates: Partial<studentsRequests>): Promise<studentsResponce[]> {
       const { data, error } = await supabase.from('students').update(updates).eq('student_id', id).select()
       if (error) throw error
       return data
@@ -102,7 +107,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(staffId: string, updates: staffAccRequests): Promise<staffAccResponce[]> {
+    async update(staffId: string, updates: Partial<staffRequests>): Promise<staffResponce[]> {
       const { data, error } = await supabase.from('staff').update(updates).eq('staff_id', staffId).select()
       if (error) throw error
       return data
@@ -148,7 +153,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(carId: string, updates: homeRequests): Promise<homeResponce[]> {
+    async update(carId: string, updates: Partial<vehiclesRequests>): Promise<vehiclesResponce[]> {
       const { data, error } = await supabase.from('vehicles').update(updates).eq('id', carId).select()
       if (error) throw error
       return data
@@ -171,27 +176,30 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(zone: Omit<ParkingZone, 'id' | 'updated_at' | 'status' | 'occupied_slots'> & { occupied_slots?: number; status?: string }): Promise<ParkingZone> {
+    async create(zone: Omit<ParkingZone, 'updated_at' | 'occupied_slots' | 'status'> & { occupied_slots?: number; status?: string }): Promise<ParkingZone> {
       const { data, error } = await supabase.from('parking_zones').insert([{
+        zone_id: zone.id,
         zone_name: zone.zone_name,
         total_capacity: zone.total_slots,
         occupied_slots: zone.occupied_slots ?? 0,
         latitude: zone.latitude,
         longitude: zone.longitude,
-        status: 'Open',
+        status: zone.status ?? 'Open',
+        photo_url: zone.photo_url ?? null,
       }]).select(zoneColumns).single()
       if (error) throw error
       return data
     },
-    async update(zoneId: string, updates: slotRequests): Promise<slotResponce[]> {
-      const row: { zone_name?: string; total_capacity?: number; occupied_slots?: number; latitude?: number; longitude?: number; status?: string } = {}
+    async update(zoneId: string, updates: parking_zonesRequests): Promise<parking_zonesResponce[]> {
+      const row: parking_zonesRequests = {}
       if (updates.zone_name !== undefined) row.zone_name = updates.zone_name
-      if (updates.total_slots !== undefined) row.total_capacity = updates.total_slots
+      if (updates.total_capacity !== undefined) row.total_capacity = updates.total_capacity
       if (updates.occupied_slots !== undefined) row.occupied_slots = updates.occupied_slots
       if (updates.latitude !== undefined) row.latitude = updates.latitude
       if (updates.longitude !== undefined) row.longitude = updates.longitude
       if (updates.status !== undefined) row.status = updates.status
-      const { data, error } = await supabase.from('parking_zones').update(row).eq('zone_id', zoneId).select(zoneColumns)
+      if (updates.photo_url !== undefined) row.photo_url = updates.photo_url
+      const { data, error } = await supabase.from('parking_zones').update(row).eq('zone_id', zoneId).select('*')
       if (error) throw error
       return data
     },
@@ -234,18 +242,18 @@ export const api = {
       if (!car) return []
       return this.getByVehicle(car.id)
     },
-    async create(pass: passRequests): Promise<passResponce[]> {
+    async create(pass: parking_passesRequests): Promise<parking_passesResponce[]> {
       const ownerId = await accountId('students', pass.student_id)
       const { data, error } = await supabase.from('parking_passes').insert([{ ...pass, student_id: ownerId }]).select()
       if (error) throw error
       return data
     },
-    async update(passId: string, updates: approvalsRequests): Promise<approvalsResponce[]> {
+    async update(passId: string, updates: Partial<parking_passesRequests>): Promise<parking_passesResponce[]> {
       const { data, error } = await supabase.from('parking_passes').update(updates).eq('id', passId).select()
       if (error) throw error
       return data
     },
-    async updateStatus(passId: string, status: PassStatus): Promise<approvalsResponce[]> {
+    async updateStatus(passId: string, status: PassStatus): Promise<parking_passesResponce[]> {
       return this.update(passId, { status })
     },
     async remove(passId: string): Promise<boolean> {
@@ -284,7 +292,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async register(log: mapsRequests): Promise<mapsResponce> {
+    async register(log: parking_logsRequests): Promise<parking_logsResponce> {
       const ownerId = await accountId('students', log.student_id)
       const { data, error } = await supabase.from('parking_logs').insert([{ ...log, student_id: ownerId, status: 'parked' }]).select().single()
       if (error) throw error
@@ -324,7 +332,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(walletId: string, updates: walletRequests): Promise<walletResponce[]> {
+    async update(walletId: string, updates: Partial<walletsRequests>): Promise<walletsResponce[]> {
       const { data, error } = await supabase.from('wallets').update(updates).eq('id', walletId).select()
       if (error) throw error
       return data
@@ -362,12 +370,12 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(transaction: { wallet_id: string; amount: number; type: TransactionType; status?: TransactionStatus; reference_id?: string | null; pass_id?: string | null; penalty_id?: string | null; parking_log_id?: string | null }): Promise<Transaction> {
+    async create(transaction: transactionsRequests): Promise<transactionsResponce> {
       const { data, error } = await supabase.from('transactions').insert([transaction]).select().single()
       if (error) throw error
       return data
     },
-    async update(transactionId: string, updates: walletTransactionRequests): Promise<walletTransactionResponce[]> {
+    async update(transactionId: string, updates: Partial<transactionsRequests>): Promise<transactionsResponce[]> {
       const { data, error } = await supabase.from('transactions').update(updates).eq('id', transactionId).select()
       if (error) throw error
       return data
@@ -436,7 +444,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async update(penaltyId: string, updates: dashboardPenaltyRequests): Promise<dashboardResponce[]> {
+    async update(penaltyId: string, updates: Partial<penaltiesRequests>): Promise<penaltiesResponce[]> {
       const { data, error } = await supabase.from('penalties').update(updates).eq('id', penaltyId).select()
       if (error) throw error
       return data
@@ -464,19 +472,20 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(alert: Omit<BroadcastAlert, 'id' | 'created_at'>): Promise<BroadcastAlert> {
+    async create(alert: broadcast_alertsRequests): Promise<broadcast_alertsResponce> {
       const { data, error } = await supabase.from('broadcast_alerts').insert([alert]).select().single()
       if (error) throw error
       return data
     },
-    async update(alertId: string, updates: dashboardBroadcastRequests): Promise<dashboardBroadcastResponce[]> {
+    async update(alertId: string, updates: Partial<broadcast_alertsRequests>): Promise<broadcast_alertsResponce[]> {
       const { data, error } = await supabase.from('broadcast_alerts').update(updates).eq('id', alertId).select()
       if (error) throw error
       return data
     },
     async remove(alertId: string): Promise<boolean> {
-      const { error } = await supabase.from('broadcast_alerts').delete().eq('id', alertId)
+      const { data, error } = await supabase.from('broadcast_alerts').delete().eq('id', alertId).select('id')
       if (error) throw error
+      if (!data?.length) throw new Error('This broadcast was not removed.')
       return true
     },
   },
@@ -497,7 +506,7 @@ export const api = {
       if (error) throw error
       return data
     },
-    async create(log: Omit<AuditLog, 'id' | 'timestamp'>): Promise<AuditLog> {
+    async create(log: audit_logsRequests): Promise<audit_logsResponce> {
       const { data, error } = await supabase.from('audit_logs').insert([log]).select().single()
       if (error) throw error
       return data

@@ -1,5 +1,14 @@
+export const PARKING_FEE_PER_HOUR = 1;
 export const PARKING_FEE_WITH_PASS = 2;
 export const PARKING_FEE_WITHOUT_PASS = 5;
+
+export function parkingStayFee(hasPass: boolean, parkedAt: string, now = Date.now()) {
+  const started = new Date(parkedAt).getTime();
+  const elapsed = Number.isFinite(started) ? Math.max(0, now - started) : 0;
+  const hours = Math.max(1, Math.ceil(elapsed / (60 * 60 * 1000)));
+  const cap = hasPass ? PARKING_FEE_WITH_PASS : PARKING_FEE_WITHOUT_PASS;
+  return Math.min(hours * PARKING_FEE_PER_HOUR, cap);
+}
 export const MONTHLY_PASS_FEE = 30;
 export const YEARLY_PASS_FEE = 70;
 export const PASS_FEE_PER_30_DAYS = 20;

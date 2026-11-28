@@ -30,7 +30,7 @@ export async function registerBiometric(userId: string) {
   if (!enrolled) return 'missing' as const;
   const saved = await SecureStore.getItemAsync(keyFor(userId));
   if (saved === '1') return 'already' as const;
-  const ok = await prompt('Register your fingerprint for payments');
+  const ok = await prompt(' ');
   if (!ok) return 'cancelled' as const;
   await SecureStore.setItemAsync(keyFor(userId), '1');
   return 'registered' as const;
@@ -47,6 +47,6 @@ export async function confirmPaymentBiometric(userId: string) {
     const status = await registerBiometric(userId);
     if (status !== 'registered' && status !== 'already') throw new Error('Register your fingerprint before paying.');
   }
-  const ok = await prompt('Confirm this payment with your fingerprint');
+  const ok = await prompt(' ');
   if (!ok) throw new Error('Payment cancelled.');
 }

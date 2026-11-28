@@ -1,13 +1,14 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import ApplyPassScreen from '../../screens/apply-pass';
-import PassDetailScreen from '../../screens/pass-detail';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { passController } from '../../controllers/passController';
+import { passController } from '../../controllers/student_page_Controller/passController';
 import { ParkingPasses } from '../../models/parking_passes';
 import { Vehicles } from '../../models/vehicles';
+import ApplyPassScreen from '../../screens/apply-pass';
+import PassDetailScreen from '../../screens/pass-detail';
 import { studentTheme as theme } from '../../theme/palette';
 
 export default function StudentPassScreen() {
@@ -35,6 +36,7 @@ export default function StudentPassScreen() {
   }, [studentId]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useLiveRefresh(load);
 
   if (section === 'apply') return <ApplyPassScreen />;
   if (section === 'detail') return <PassDetailScreen />;

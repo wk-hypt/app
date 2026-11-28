@@ -4,10 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../component/DbPicker';
 import { ScreenHeader } from '../component/ScreenHeader';
-import { showToast } from '../component/Toast';
 import { ThemedDatePicker } from '../component/ThemedDatePicker';
+import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { passController } from '../controllers/passController';
+import { passController } from '../controllers/student_page_Controller/passController';
 import { PassType } from '../models/parking_passes';
 import { Vehicles } from '../models/vehicles';
 import { MONTHLY_PASS_FEE, semesterPassFee, YEARLY_PASS_FEE } from '../rules/parkingFees';
@@ -194,7 +194,7 @@ export default function ApplyPassScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.canvas },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.canvas },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   label: { fontSize: 14, fontWeight: '700', color: theme.ink, marginBottom: 8, marginTop: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   chip: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.soft },

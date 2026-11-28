@@ -1,19 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import AuditScreen from '../../screens/audit';
-import BroadcastsScreen from '../../screens/broadcasts';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
 import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { staffController } from '../../controllers/staffController';
+import { staffController } from '../../controllers/staff_page_Controller/staffController';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
 import { ParkingPasses } from '../../models/parking_passes';
 import { ParkingZone } from '../../models/parking_zones';
 import { Student } from '../../models/user';
+import { ScreenHeader } from '../../component/ScreenHeader';
+import AuditScreen from '../../screens/audit';
+import BroadcastsScreen from '../../screens/broadcasts';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
 
@@ -114,6 +116,37 @@ function RemoveStudent({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
+function ParkingLogList() {
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof staffController.currentSessions>>>([]);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      staffController.currentSessions()
+        .then(setRows)
+        .catch((error: unknown) => setNote(error instanceof Error ? error.message : 'Could not load parking logs.'));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <ScreenHeader onBack={() => router.setParams({ section: '' })} title="Parking logs" subtitle="Vehicles parked now" fallback="/dashboard" tint={theme.accent} />
+      {note ? <Text style={styles.muted}>{note}</Text> : null}
+      {rows.length === 0 && !note ? <Text style={styles.muted}>No one is parked.</Text> : null}
+      {rows.map((row) => (
+        <View key={row.id} style={styles.activity}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.activityTitle}>{row.plate}</Text>
+            <Text style={styles.muted}>{row.zone}</Text>
+          </View>
+          <Text style={styles.time}>{when(row.parkedAt)}</Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
 function heat(percent: number) {
   if (percent >= 85) return '#F43F5E';
   if (percent >= 70) return '#F59E0B';
@@ -166,14 +199,10 @@ export default function StaffDashboardScreen() {
     const timer = setTimeout(() => {
       void load();
     }, 0);
-    const poll = setInterval(() => {
-      void load();
-    }, 15000);
-    return () => {
-      clearTimeout(timer);
-      clearInterval(poll);
-    };
+    return () => clearTimeout(timer);
   }, [load]);
+
+  useLiveRefresh(load);
 
   const occupancyRate = stats.occupancyRate;
   const staff = currentUser?.user_type === 'staff' ? currentUser : null;
@@ -181,6 +210,7 @@ export default function StaffDashboardScreen() {
   const available = Math.max(0, stats.totalCapacity - stats.occupiedSlots);
 
   if (section === 'audit') return <AuditScreen />;
+  if (section === 'logs') return <ParkingLogList />;
   if (section === 'notices' || section === 'notice' || section === 'compose') return <BroadcastsScreen />;
 
   if (loading) {
@@ -203,7 +233,7 @@ export default function StaffDashboardScreen() {
           <Ionicons name="notifications-outline" size={20} color={theme.accent} />
           {notices.length > 0 ? <View style={styles.dot} /> : null}
         </TouchableOpacity>
-        <TouchableOpacity style={styles.avatar} onPress={() => router.push('/profile')}>
+        <TouchableOpacity style={styles.avatar} onPress={() => router.navigate('/profile')}>
           <Text style={styles.avatarText}>{displayName.slice(0, 1).toUpperCase()}</Text>
         </TouchableOpacity>
       </View>
@@ -231,13 +261,13 @@ export default function StaffDashboardScreen() {
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <TouchableOpacity onPress={() => router.push('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.navigate('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
       </View>
       <View style={styles.actions}>
         {[
-          { label: 'View\nSlots', icon: 'grid-outline' as const, onPress: () => router.push('/slot') },
-          { label: 'Manage\nPass', icon: 'checkmark-circle-outline' as const, onPress: () => router.push('/approvals') },
-          { label: 'Issue\nPenalty', icon: 'warning-outline' as const, onPress: () => router.push('/penalty') },
+          { label: 'View\nSlots', icon: 'grid-outline' as const, onPress: () => router.navigate('/slot') },
+          { label: 'Manage\nPass', icon: 'checkmark-circle-outline' as const, onPress: () => router.navigate('/approvals') },
+          { label: 'Issue\nPenalty', icon: 'warning-outline' as const, onPress: () => router.navigate('/penalty') },
           { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: () => router.setParams({ section: 'broadcast' }) },
         ].map((item) => (
           <TouchableOpacity key={item.label} style={styles.action} onPress={item.onPress}>
@@ -251,7 +281,7 @@ export default function StaffDashboardScreen() {
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Zone Overview</Text>
-        <TouchableOpacity onPress={() => router.push('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.navigate('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.zoneRow}>
         {zones.map((zone) => {
@@ -260,7 +290,7 @@ export default function StaffDashboardScreen() {
           const percent = total > 0 ? Math.round((occupied / total) * 100) : 0;
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           return (
-            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push({ pathname: '/slot', params: { section: 'zone', id: zone.id } })}>
+            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.navigate({ pathname: '/slot', params: { section: 'zone', id: zone.id } })}>
               <Text style={styles.zoneName} numberOfLines={1}>{zone.zone_name}</Text>
               <Text style={styles.zoneCount}>{occupied}/{total}</Text>
               <Text style={[styles.zonePercent, { color: closed ? '#64748B' : heat(percent) }]}>{closed ? zone.status : `${percent}%`}</Text>
@@ -271,7 +301,7 @@ export default function StaffDashboardScreen() {
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Recent Activity</Text>
-        <TouchableOpacity onPress={() => router.push('/approvals')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.navigate('/approvals')}><Text style={styles.link}>See All</Text></TouchableOpacity>
       </View>
       {recentPasses.length === 0 ? <Text style={styles.muted}>No recent pass activity yet.</Text> : null}
       {recentPasses.map((pass) => {
@@ -291,6 +321,7 @@ export default function StaffDashboardScreen() {
       })}
 
       {[
+        { label: 'Parking logs', section: 'logs' },
         { label: 'Audit trail', section: 'audit' },
         { label: 'Remove a student', section: 'remove' },
       ].map((item) => (
@@ -319,7 +350,7 @@ export default function StaffDashboardScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 120 },
+  content: { padding: 20, paddingBottom: 150 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   hello: { fontSize: 24, fontWeight: '800', color: theme.ink },
   helloSub: { color: theme.muted, marginTop: 2, fontSize: 13 },

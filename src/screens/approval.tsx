@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInpu
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { PendingPassView, staffController } from '../controllers/staffController';
+import { PendingPassView, staffController } from '../controllers/staff_page_Controller/staffController';
 import { api } from '../services/api';
 import { staffTheme as theme } from '../theme/palette';
 
@@ -105,7 +105,7 @@ export default function ApprovalScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   card: { backgroundColor: theme.surface, borderRadius: 22, padding: 16, gap: 8 },
   name: { fontWeight: '800', color: theme.ink, fontSize: 18 },
   meta: { color: theme.muted, fontSize: 13 },

@@ -1,11 +1,12 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useFocusEffect } from 'expo-router';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { parkingController } from '../controllers/parkingController';
+import { parkingController } from '../controllers/student_page_Controller/parkingController';
 import { Transaction, TransactionType } from '../models/transactions';
 import { api } from '../services/api';
 import { studentTheme as theme } from '../theme/palette';
@@ -31,6 +32,8 @@ export default function TransactionsScreen() {
   useFocusEffect(useCallback(() => {
     load().catch(() => setRows([]));
   }, [load]));
+
+  useLiveRefresh(load);
 
   const remove = (row: Transaction) => {
     Alert.alert('Delete transaction', 'The wallet balance is adjusted by this amount. A pass or penalty status is left as it is.', [
@@ -81,7 +84,7 @@ export default function TransactionsScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.canvas },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   empty: { color: theme.muted },
   tx: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10, gap: 10 },
   icon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import AuditScreen from '../../screens/audit';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { staffController } from '../../controllers/staffController';
+import { staffController } from '../../controllers/staff_page_Controller/staffController';
+import AuditScreen from '../../screens/audit';
 import { staffTheme as theme } from '../../theme/palette';
 
 export default function StaffProfileScreen() {
@@ -156,7 +156,7 @@ export default function StaffProfileScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 120 },
+  content: { padding: 20, paddingBottom: 150 },
   header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   gear: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
   hero: { alignItems: 'center', marginBottom: 18 },

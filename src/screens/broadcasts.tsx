@@ -1,19 +1,28 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { EntrySheet } from '../component/EntrySheet';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { staffController } from '../controllers/staffController';
+import { staffController } from '../controllers/staff_page_Controller/staffController';
 import { BroadcastAlert } from '../models/broadcast_alerts';
 import { api } from '../services/api';
 import { staffTheme as theme } from '../theme/palette';
 
-function BroadcastList() {
+function BroadcastList({ paused }: { paused: boolean }) {
+  const { currentUser } = useAuth();
+  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [notices, setNotices] = useState<BroadcastAlert[]>([]);
   const [note, setNote] = useState('');
+  const [editingId, setEditingId] = useState('');
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [confirmId, setConfirmId] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -29,25 +38,117 @@ function BroadcastList() {
     void load();
   }, [load]));
 
+  useLiveRefresh(() => {
+    if (!paused && !editingId && !confirmId) void load();
+  });
+
+  const startEdit = (notice: BroadcastAlert) => {
+    setEditingId(notice.id);
+    setTitle(notice.title);
+    setMessage(notice.message);
+    setError('');
+    setConfirmId('');
+  };
+
+  const save = async () => {
+    if (!title.trim() || !message.trim()) {
+      setError('Enter a title and a message.');
+      return;
+    }
+    try {
+      setSaving(true);
+      setError('');
+      const rows = await staffController.updateBroadcast(editingId, title.trim(), message.trim(), staffId);
+      if (!rows?.length) throw new Error('This broadcast was not updated.');
+      showToast('Broadcast updated.');
+      setEditingId('');
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Broadcast failed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    try {
+      setSaving(true);
+      setError('');
+      await staffController.deleteBroadcast(id, staffId);
+      showToast('Broadcast removed.');
+      setConfirmId('');
+      if (editingId === id) setEditingId('');
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not remove the broadcast.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Notifications" subtitle="Open one to update or delete it" fallback="/dashboard" />
-      <TouchableOpacity style={styles.primary} onPress={() => router.setParams({ section: 'compose', id: '' })}>
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Notifications" subtitle="Modify or delete a broadcast" fallback="/dashboard" />
+      <TouchableOpacity style={styles.primary} onPress={() => router.setParams({ section: 'compose', id: '' })} accessibilityRole="button">
         <Text style={styles.primaryText}>Send a broadcast</Text>
       </TouchableOpacity>
       {note ? <Text style={styles.note}>{note}</Text> : null}
       {notices.length === 0 && !note ? <Text style={styles.note}>No broadcasts yet.</Text> : null}
-      {notices.map((notice) => (
-        <TouchableOpacity key={notice.id} style={styles.card} onPress={() => router.setParams({ section: 'notice', id: notice.id })}>
-          <View style={styles.icon}><Ionicons name="megaphone" size={18} color={theme.accent} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{notice.title}</Text>
-            <Text style={styles.body}>{notice.message}</Text>
-            <Text style={styles.time}>{notice.created_at ? new Date(notice.created_at).toLocaleString() : ''}</Text>
+      {notices.map((notice) => {
+        const editing = editingId === notice.id;
+        const confirming = confirmId === notice.id;
+        return (
+          <View key={notice.id} style={styles.card}>
+            <View style={styles.icon}><Ionicons name="megaphone" size={18} color={theme.accent} /></View>
+            <View style={{ flex: 1, gap: 8 }}>
+              {editing ? (
+                <>
+                  <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={theme.muted} style={styles.input} />
+                  <TextInput value={message} onChangeText={setMessage} placeholder="Message" placeholderTextColor={theme.muted} multiline style={[styles.input, styles.message]} />
+                </>
+              ) : (
+                <>
+                  <Text style={styles.title}>{notice.title}</Text>
+                  <Text style={styles.body}>{notice.message}</Text>
+                  <Text style={styles.time}>{notice.created_at ? new Date(notice.created_at).toLocaleString() : ''}</Text>
+                </>
+              )}
+              {error && (editing || confirming) ? <Text style={styles.error}>{error}</Text> : null}
+              {confirming ? (
+                <View style={styles.actions}>
+                  <Text style={styles.error}>Remove this broadcast?</Text>
+                  <TouchableOpacity style={styles.dangerButton} onPress={() => void remove(notice.id)} disabled={saving} accessibilityRole="button">
+                    <Text style={styles.primaryText}>Remove</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => { setConfirmId(''); setError(''); }} accessibilityRole="button">
+                    <Text style={styles.delete}>Keep it</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.actions}>
+                  {editing ? (
+                    <TouchableOpacity style={styles.primary} onPress={() => void save()} disabled={saving} accessibilityRole="button">
+                      <Text style={styles.primaryText}>Save</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity style={styles.secondary} onPress={() => startEdit(notice)} accessibilityRole="button">
+                      <Text style={styles.secondaryText}>Modify</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity onPress={() => { setConfirmId(notice.id); setError(''); }} accessibilityRole="button">
+                    <Text style={styles.delete}>Delete</Text>
+                  </TouchableOpacity>
+                  {editing ? (
+                    <TouchableOpacity onPress={() => { setEditingId(''); setError(''); }} accessibilityRole="button">
+                      <Text style={styles.cancel}>Cancel</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              )}
+            </View>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={theme.muted} />
-        </TouchableOpacity>
-      ))}
+        );
+      })}
     </ScrollView>
   );
 }
@@ -57,6 +158,9 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const loadedFor = useRef('');
 
   const load = useCallback(async () => {
     if (!noticeId) return;
@@ -66,19 +170,33 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
   }, [noticeId]);
 
   useEffect(() => {
-    if (!open || !noticeId) return;
-    const timer = setTimeout(() => { void load().catch(() => showToast('Could not load this broadcast.', 'error')); }, 0);
-    return () => clearTimeout(timer);
+    if (!open || !noticeId || loadedFor.current === noticeId) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void load()
+        .then(() => {
+          if (!cancelled) loadedFor.current = noticeId;
+        })
+        .catch(() => {
+          if (!cancelled) setError('Could not load this broadcast.');
+        });
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [open, noticeId, load]);
 
   const save = async () => {
     if (!title.trim() || !message.trim()) {
-      showToast('Enter a title and a message.', 'error');
+      setError('Enter a title and a message.');
       return;
     }
     try {
+      setError('');
       if (noticeId) {
-        await staffController.updateBroadcast(noticeId, title.trim(), message.trim(), staffId);
+        const rows = await staffController.updateBroadcast(noticeId, title.trim(), message.trim(), staffId);
+        if (!rows?.length) throw new Error('This broadcast was not updated.');
         showToast('Broadcast updated.');
       } else {
         if (!staffId) return;
@@ -88,44 +206,46 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
         setMessage('');
       }
       onClose();
-    } catch (error: unknown) {
-      showToast(error instanceof Error ? error.message : 'Broadcast failed.', 'error');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Broadcast failed.');
     }
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!noticeId) return;
-    Alert.alert('Remove broadcast', title, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await staffController.deleteBroadcast(noticeId, staffId);
-            showToast('Broadcast removed.');
-            onClose();
-          } catch (error: unknown) {
-            showToast(error instanceof Error ? error.message : 'Could not remove the broadcast.', 'error');
-          }
-        },
-      },
-    ]);
+    try {
+      setError('');
+      await staffController.deleteBroadcast(noticeId, staffId);
+      showToast('Broadcast removed.');
+      setConfirming(false);
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not remove the broadcast.');
+    }
   };
 
   return (
     <EntrySheet
       open={open}
       onClose={onClose}
+      snapPoints={['full']}
       title={noticeId ? 'Update broadcast' : 'Send a broadcast'}
-      subtitle={noticeId ? undefined : 'Students see the title and message on Home.'}
+      subtitle={noticeId ? 'Change the title and message, or delete it.' : 'Students see the title and message on Home.'}
     >
       <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
       <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.input, styles.message]} />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
       <TouchableOpacity style={styles.primary} onPress={save}>
         <Text style={styles.primaryText}>{noticeId ? 'Save' : 'Send to students'}</Text>
       </TouchableOpacity>
-      {noticeId ? <TouchableOpacity onPress={remove}><Text style={styles.delete}>Delete broadcast</Text></TouchableOpacity> : null}
+      {noticeId && !confirming ? <TouchableOpacity onPress={() => setConfirming(true)}><Text style={styles.delete}>Delete broadcast</Text></TouchableOpacity> : null}
+      {noticeId && confirming ? (
+        <View style={styles.confirm}>
+          <Text style={styles.error}>Remove this broadcast? Students will no longer see it.</Text>
+          <TouchableOpacity style={styles.dangerButton} onPress={remove}><Text style={styles.primaryText}>Remove</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setConfirming(false)}><Text style={styles.delete}>Keep it</Text></TouchableOpacity>
+        </View>
+      ) : null}
     </EntrySheet>
   );
 }
@@ -135,8 +255,9 @@ export default function BroadcastsScreen() {
   const editing = section === 'notice';
   return (
     <>
-      <BroadcastList />
+      <BroadcastList paused={editing || section === 'compose'} />
       <BroadcastForm
+        key={editing || section === 'compose' ? `${section ?? ''}-${id ?? ''}` : 'closed'}
         open={editing || section === 'compose'}
         noticeId={editing ? id : undefined}
         onClose={() => router.setParams({ section: 'notices', id: '' })}
@@ -147,7 +268,7 @@ export default function BroadcastsScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 48, gap: 12 },
+  content: { padding: 20, paddingBottom: 150, gap: 12 },
   primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
   primaryText: { color: '#FFFFFF', fontWeight: '800' },
   note: { color: theme.muted, marginBottom: 12 },
@@ -159,4 +280,11 @@ const styles = StyleSheet.create({
   input: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
   message: { minHeight: 120, textAlignVertical: 'top' },
   delete: { color: '#DC2626', fontWeight: '700', textAlign: 'center', paddingVertical: 8 },
+  cancel: { color: theme.muted, fontWeight: '700', textAlign: 'center', paddingVertical: 8 },
+  error: { color: '#DC2626', fontWeight: '700' },
+  confirm: { gap: 8 },
+  actions: { gap: 8 },
+  secondary: { borderRadius: 14, paddingVertical: 12, alignItems: 'center', backgroundColor: '#EDE9FE' },
+  secondaryText: { color: theme.accent, fontWeight: '800' },
+  dangerButton: { backgroundColor: '#DC2626', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
 });

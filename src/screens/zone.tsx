@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { staffController, ZoneOccupancy } from '../controllers/staffController';
+import { staffController, ZoneOccupancy } from '../controllers/staff_page_Controller/staffController';
 import { ZONE_STATUSES } from '../models/parking_zones';
 import { staffTheme as theme } from '../theme/palette';
 
@@ -21,15 +24,23 @@ function ZoneDetail() {
   const [eventStart, setEventStart] = useState('');
   const [eventEnd, setEventEnd] = useState('');
   const [eventQty, setEventQty] = useState('1');
+  const [photoUri, setPhotoUri] = useState('');
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [photoMime, setPhotoMime] = useState<string | null>(null);
+  const seeded = useRef(false);
 
   const load = useCallback(async () => {
     const overview = await staffController.getZoneOverview();
     const found = overview.find((item) => item.id === id) || null;
     setZone(found);
-    if (found) {
+    if (found && !seeded.current) {
       setName(found.name);
       setSlots(String(found.totalSlots));
       setStatus(ZONE_STATUSES.includes(found.status as (typeof ZONE_STATUSES)[number]) ? found.status : 'Open');
+      setPhotoUri(found.photoUrl || '');
+      setPhotoBase64(null);
+      setPhotoMime(null);
+      seeded.current = true;
     }
   }, [id]);
 
@@ -38,10 +49,17 @@ function ZoneDetail() {
     return () => clearTimeout(timer);
   }, [load]);
 
+  useLiveRefresh(() => load().catch(() => undefined));
+
   const save = async () => {
     if (!zone) return;
     try {
-      await staffController.updateZone(zone.id, { zone_name: name, total_slots: Number(slots), status }, staffId);
+      await staffController.updateZone(zone.id, {
+        zone_name: name,
+        total_slots: Number(slots),
+        status,
+        photo: photoUri ? { uri: photoUri, base64: photoBase64, mimeType: photoMime } : undefined,
+      }, staffId);
       showToast('Zone details updated.');
       await load();
     } catch (error: unknown) {
@@ -102,6 +120,18 @@ function ZoneDetail() {
             <View style={styles.summary}><Text style={styles.value}>{zone.totalSlots}</Text><Text style={styles.caption}>Capacity</Text></View>
           </View>
           <Text style={styles.section}>Update this zone</Text>
+          {photoUri ? <Image source={{ uri: photoUri }} style={styles.photo} contentFit="cover" /> : null}
+          <TouchableOpacity onPress={async () => {
+            const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
+            const asset = result.canceled ? null : result.assets[0];
+            if (asset?.uri && asset.base64) {
+              setPhotoUri(asset.uri);
+              setPhotoBase64(asset.base64);
+              setPhotoMime(asset.mimeType ?? null);
+            }
+          }}>
+            <Text style={styles.link}>{photoUri ? 'Change zone photo' : 'Upload zone photo'}</Text>
+          </TouchableOpacity>
           <TextInput value={name} onChangeText={setName} placeholder="Zone name" placeholderTextColor={theme.muted} style={styles.input} />
           <TextInput value={slots} onChangeText={setSlots} placeholder="Total capacity" placeholderTextColor={theme.muted} keyboardType="number-pad" style={styles.input} />
           <View style={styles.chips}>
@@ -139,7 +169,7 @@ export default function ZoneScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   summaryRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   summary: { flex: 1, backgroundColor: theme.surface, borderRadius: 16, padding: 12, alignItems: 'center' },
   value: { fontSize: 22, fontWeight: '800', color: theme.ink },
@@ -147,6 +177,8 @@ const styles = StyleSheet.create({
   section: { fontSize: 17, fontWeight: '800', color: theme.ink, marginTop: 8, marginBottom: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: theme.surface, borderRadius: 16, padding: 12, marginBottom: 8 },
   rowTitle: { fontWeight: '800', color: theme.ink },
+  photo: { width: '100%', height: 160, borderRadius: 16, marginBottom: 8, backgroundColor: theme.surface },
+  link: { color: theme.accent, fontWeight: '700', marginBottom: 12 },
   input: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, marginBottom: 8, color: theme.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { backgroundColor: theme.surface, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },

@@ -1,14 +1,16 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Ionicons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../component/DbPicker';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { parkingController } from '../controllers/parkingController';
+import { parkingController } from '../controllers/student_page_Controller/parkingController';
+import { parkingStayFee } from '../rules/parkingFees';
 import { ParkingLog } from '../models/parking_logs';
 import { ParkingZone } from '../models/parking_zones';
 import { Vehicles } from '../models/vehicles';
@@ -33,6 +35,7 @@ export default function RegisterParkingScreen() {
   const [cars, setCars] = useState<Vehicles[]>([]);
   const [selectedCarId, setSelectedCarId] = useState('');
   const [balance, setBalance] = useState(0);
+  const [walletOn, setWalletOn] = useState(false);
   const [open, setOpen] = useState<ParkingLog | null>(null);
   const [openZoneName, setOpenZoneName] = useState('');
   const [hasPass, setHasPass] = useState(false);
@@ -44,9 +47,9 @@ export default function RegisterParkingScreen() {
       return;
     }
     try {
-      const [vehicleRows, walletBalance, session, zones, passes] = await Promise.all([
+      const [vehicleRows, wallet, session, zones, passes] = await Promise.all([
         api.vehicles.getByUserId(studentId),
-        parkingController.walletBalance(studentId),
+        api.wallets.getByStudent(studentId),
         parkingController.openSession(studentId),
         api.parking_zones.getAll(),
         api.parking_passes.getByUser(studentId),
@@ -55,7 +58,8 @@ export default function RegisterParkingScreen() {
       setHasPass(passes.some((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now));
       setCars(vehicleRows);
       setSelectedCarId((current) => current || vehicleRows[0]?.id || '');
-      setBalance(walletBalance);
+      setWalletOn(Boolean(wallet));
+      setBalance(Number(wallet?.balance ?? 0));
       setOpen(session);
       const chosen = zones.find((item) => item.id === zoneId) ?? null;
       const parked = session ? zones.find((item) => item.id === session.zone_id) : null;
@@ -75,6 +79,8 @@ export default function RegisterParkingScreen() {
     return () => clearTimeout(timer);
   }, [load]);
 
+  useLiveRefresh(load);
+
   useEffect(() => {
     if (!open) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -90,14 +96,14 @@ export default function RegisterParkingScreen() {
     if (!selectedCarId) {
       Alert.alert('Add a vehicle', 'Register a vehicle on Account before parking.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Add a vehicle', onPress: () => router.push({ pathname: '/account', params: { section: 'vehicle' } }) },
+        { text: 'Add a vehicle', onPress: () => router.navigate({ pathname: '/account', params: { section: 'vehicle' } }) },
       ]);
       return;
     }
     try {
       setBusy(true);
       await parkingController.registerParking(studentId, selectedCarId, zone.id);
-      showToast('Parking recorded. You can cancel for 15 minutes, then you must exit and pay.');
+      showToast('Parking recorded.');
       await load();
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Could not register parking.', 'error');
@@ -108,9 +114,14 @@ export default function RegisterParkingScreen() {
 
   const exitAndPay = async () => {
     if (!studentId || busy) return;
+    if (open && parkingController.canCancelParking(open.parked_at)) return;
     try {
       setBusy(true);
-      await confirmPaymentBiometric(studentId);
+      try {
+        await confirmPaymentBiometric(studentId);
+      } catch {
+        return;
+      }
       const result = await parkingController.exitParking(studentId);
       showToast(`Parked session closed. RM ${result.fee.toFixed(2)} was taken from your wallet${result.discounted ? ' (pass rate)' : ''}.`);
       await load();
@@ -121,27 +132,18 @@ export default function RegisterParkingScreen() {
     }
   };
 
-  const removeSession = () => {
-    if (!studentId || busy) return;
-    Alert.alert('Cancel parking', 'Delete this parking record? The slot is freed and the wallet is not charged. This is only available for 15 minutes.', [
-      { text: 'Back', style: 'cancel' },
-      {
-        text: 'Cancel parking',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setBusy(true);
-            await parkingController.cancelParking(studentId);
-            showToast('Parking session removed. No fee was charged.');
-            await load();
-          } catch (error: unknown) {
-            showToast(error instanceof Error ? error.message : 'Could not remove the session.', 'error');
-          } finally {
-            setBusy(false);
-          }
-        },
-      },
-    ]);
+  const removeSession = async () => {
+    if (!studentId || busy || !open || !parkingController.canCancelParking(open.parked_at)) return;
+    try {
+      setBusy(true);
+      await confirmPaymentBiometric(studentId);
+      await parkingController.cancelParking(studentId);
+      await load();
+    } catch {
+      // The fingerprint prompt is the confirmation. Do not add another dialog.
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (loading) {
@@ -154,10 +156,7 @@ export default function RegisterParkingScreen() {
 
   const plate = cars.find((car) => car.id === open?.vehicle_id)?.plate_number;
   const canCancel = open ? parkingController.canCancelParking(open.parked_at, now) : false;
-  const cancelMinutes = open && canCancel
-    ? Math.max(1, Math.ceil((new Date(open.parked_at).getTime() + parkingController.cancelWindowMs - now) / 60000))
-    : 0;
-  const fee = hasPass ? parkingController.fees.withPass : parkingController.fees.withoutPass;
+  const fee = open ? parkingStayFee(hasPass, open.parked_at, now) : 0;
   const spaces = zone ? Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0)) : 0;
   const closed = zone?.status === 'Under Maintenance' || zone?.status === 'Closed';
   const short = balance < fee;
@@ -186,7 +185,7 @@ export default function RegisterParkingScreen() {
         <>
           <LinearGradient colors={['#1C91F8', '#32ABFC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
             <Image source={require('../../assets/images/car_image.png')} style={styles.heroImage} contentFit="cover" contentPosition="right" />
-            <LinearGradient colors={['#1C91F8', 'rgba(28,145,248,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.heroFade} />
+            <LinearGradient colors={['#1C91F8', 'rgba(28,145,248,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.heroFade} pointerEvents="none" />
             <View style={styles.heroCopy}>
               <Text style={styles.heroLabel}>{open ? 'Parked now' : closed ? zone.status : 'Selected zone'}</Text>
               <Text style={styles.heroTitle}>{open ? (plate || 'Your vehicle') : zone.zone_name}</Text>
@@ -204,36 +203,30 @@ export default function RegisterParkingScreen() {
           <View style={styles.fees}>
             <View style={[styles.fee, hasPass && styles.feeOn]}>
               <Text style={[styles.feeLabel, hasPass && styles.feeLabelOn]}>With pass</Text>
-              <Text style={[styles.feeAmount, hasPass && styles.feeAmountOn]}>RM {parkingController.fees.withPass.toFixed(0)}</Text>
-              {hasPass ? <Text style={styles.feeTag}>Your rate</Text> : null}
+              <Text style={[styles.feeAmount, hasPass && styles.feeAmountOn]}>RM {parkingController.fees.perHour}/hr</Text>
+              <Text style={styles.feeTag}>Max RM {parkingController.fees.withPass}</Text>
             </View>
             <View style={[styles.fee, !hasPass && styles.feeOn]}>
               <Text style={[styles.feeLabel, !hasPass && styles.feeLabelOn]}>No pass</Text>
-              <Text style={[styles.feeAmount, !hasPass && styles.feeAmountOn]}>RM {parkingController.fees.withoutPass.toFixed(0)}</Text>
-              {!hasPass ? <Text style={styles.feeTag}>Your rate</Text> : null}
+              <Text style={[styles.feeAmount, !hasPass && styles.feeAmountOn]}>RM {parkingController.fees.perHour}/hr</Text>
+              <Text style={styles.feeTag}>Max RM {parkingController.fees.withoutPass}</Text>
             </View>
           </View>
 
-          <TouchableOpacity style={styles.wallet} onPress={() => router.push('/wallet')}>
+          <TouchableOpacity style={styles.wallet} onPress={() => router.navigate('/wallet')}>
             <View style={styles.walletIcon}><MaterialIcons name="account-balance-wallet" color={theme.hero} size={20} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.walletLabel}>Wallet</Text>
               <Text style={styles.walletAmount}>RM {balance.toFixed(2)}</Text>
             </View>
-            <Text style={[styles.walletHint, short && styles.walletShort]}>{short ? `Need RM ${fee.toFixed(2)}` : 'Enough to exit'}</Text>
+            <Text style={[styles.walletHint, (short || !walletOn) && styles.walletShort]}>{walletOn ? (short ? `Need RM ${fee.toFixed(2)}` : 'Enough to exit') : 'Activate wallet'}</Text>
           </TouchableOpacity>
 
-          {open ? (
-            <Text style={styles.note}>
-              {canCancel
-                ? `Cancel is open for ${cancelMinutes} more minute${cancelMinutes === 1 ? '' : 's'}. After 15 minutes you must exit and pay.`
-                : 'The 15-minute cancel window has passed. Exit and pay to free the space.'}
-            </Text>
-          ) : (
+          {open ? null : (
             <View style={styles.card}>
               <Text style={styles.section}>Vehicle</Text>
               {cars.length === 0 ? (
-                <TouchableOpacity style={styles.addCar} onPress={() => router.push({ pathname: '/account', params: { section: 'vehicle' } })}>
+                <TouchableOpacity style={styles.addCar} onPress={() => router.navigate({ pathname: '/account', params: { section: 'vehicle' } })}>
                   <MaterialIcons name="directions-car" color={theme.hero} size={22} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.addTitle}>Add a vehicle</Text>
@@ -264,7 +257,7 @@ export default function RegisterParkingScreen() {
                   <Text style={styles.secondaryText}>Cancel</Text>
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity style={[styles.primary, styles.action]} disabled={busy} onPress={exitAndPay}>
+              <TouchableOpacity style={[styles.primary, styles.action, (busy || canCancel) && styles.primaryOff]} disabled={busy || canCancel} onPress={exitAndPay}>
                 <Text style={styles.primaryText}>{busy ? 'Please wait' : `Exit and pay RM ${fee.toFixed(0)}`}</Text>
               </TouchableOpacity>
             </View>
@@ -282,7 +275,7 @@ export default function RegisterParkingScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#EEF5FE' },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF5FE' },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   back: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.surface },
   title: { fontSize: 22, fontWeight: '800', color: theme.ink },

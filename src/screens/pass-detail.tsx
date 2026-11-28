@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacit
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { passController } from '../controllers/passController';
+import { passController } from '../controllers/student_page_Controller/passController';
 import { ParkingPasses } from '../models/parking_passes';
 import { Vehicles } from '../models/vehicles';
 import { studentTheme as theme } from '../theme/palette';
@@ -35,13 +35,36 @@ export default function PassDetailScreen() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const cancel = () => {
+  const canRefund = pass ? passController.canRefundPass(pass) : false;
+  const canDelete = pass?.status === 'Approved & Active' || pass?.status === 'Rejected';
+
+  const remove = () => {
     if (!pass) return;
-    const paid = pass.status === 'Approved & Active';
-    Alert.alert('Cancel pass', paid ? 'Cancel this pass and return the fee that was taken from your wallet?' : 'Cancel this application? No fee has been taken yet.', [
+    const charged = pass.status === 'Approved & Active';
+    Alert.alert('Delete pass', charged ? 'Delete this approved pass? The fee already taken stays in your wallet history.' : 'Delete this rejected application?', [
       { text: 'Back', style: 'cancel' },
       {
-        text: paid ? 'Cancel and refund' : 'Cancel pass',
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await passController.deleteOwnPass(studentId, pass.id);
+            showToast('Pass deleted.');
+            router.setParams({ section: '', id: '' });
+          } catch (error: unknown) {
+            showToast(error instanceof Error ? error.message : 'Could not delete the pass.', 'error');
+          }
+        },
+      },
+    ]);
+  };
+
+  const cancel = () => {
+    if (!pass) return;
+    Alert.alert('Cancel pass', canRefund ? 'Cancel this pass and return the fee that was taken from your wallet?' : 'Cancel this application? No fee has been taken yet.', [
+      { text: 'Back', style: 'cancel' },
+      {
+        text: canRefund ? 'Cancel and refund' : 'Cancel pass',
         style: 'destructive',
         onPress: async () => {
           try {
@@ -66,9 +89,22 @@ export default function PassDetailScreen() {
           <Text style={styles.status}>{pass.status}</Text>
           <Text style={styles.line}>{plate}</Text>
           <Text style={styles.meta}>{pass.valid_from?.slice(0, 10)} – {pass.valid_until?.slice(0, 10)}</Text>
-          {pass.status === 'Pending' || pass.status === 'Approved & Active' ? (
+          {pass.status === 'Pending' ? (
             <TouchableOpacity style={styles.cancel} onPress={cancel}>
-              <Text style={styles.cancelText}>{pass.status === 'Approved & Active' ? 'Cancel and refund' : 'Cancel application'}</Text>
+              <Text style={styles.cancelText}>Cancel application</Text>
+            </TouchableOpacity>
+          ) : null}
+          {canRefund ? (
+            <TouchableOpacity style={styles.cancel} onPress={cancel}>
+              <Text style={styles.cancelText}>Cancel and refund</Text>
+            </TouchableOpacity>
+          ) : null}
+          {pass.status === 'Approved & Active' && !canRefund ? (
+            <Text style={styles.meta}>A refund is available after this pass has been active for 15 days.</Text>
+          ) : null}
+          {canDelete ? (
+            <TouchableOpacity style={styles.cancel} onPress={remove}>
+              <Text style={styles.cancelText}>Delete pass</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -80,7 +116,7 @@ export default function PassDetailScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.canvas },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.canvas },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   card: { backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 8 },
   status: { fontWeight: '800', color: theme.ink, fontSize: 18 },
   line: { fontWeight: '700', color: theme.ink },

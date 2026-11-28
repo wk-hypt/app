@@ -1,43 +1,90 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import ZoneScreen from '../../screens/zone';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { staffController, ZoneOccupancy } from '../../controllers/staffController';
+import { staffController, ZoneOccupancy } from '../../controllers/staff_page_Controller/staffController';
+import ZoneScreen from '../../screens/zone';
 import { staffTheme as theme } from '../../theme/palette';
 
 function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { currentUser } = useAuth();
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const [zoneId, setZoneId] = useState('');
   const [name, setName] = useState('');
-  const [slots, setSlots] = useState('20');
+  const [slots, setSlots] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+  const [photoUri, setPhotoUri] = useState('');
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [photoMime, setPhotoMime] = useState<string | null>(null);
 
   const create = async () => {
+    const id = zoneId.trim();
     const zoneName = name.trim();
-    if (!zoneName) return;
+    const slotCount = Number(slots);
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (!id || !zoneName || !slots.trim() || !latitude.trim() || !longitude.trim()) {
+      Alert.alert('Missing details', 'Zone ID, name, slots, latitude, and longitude are required.');
+      return;
+    }
+    if (!Number.isInteger(slotCount) || slotCount < 1) {
+      Alert.alert('Slots', 'Enter a whole number of slots, at least 1.');
+      return;
+    }
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      Alert.alert('Location', 'Latitude must be between -90 and 90, and longitude between -180 and 180.');
+      return;
+    }
     try {
       await staffController.createZone({
+        id,
         zone_name: zoneName,
-        total_slots: Number(slots) || 20,
-        latitude: 3.2144,
-        longitude: 101.7288,
-        description: 'Staff-created campus zone',
+        total_slots: slotCount,
+        latitude: lat,
+        longitude: lng,
+        photo: photoUri ? { uri: photoUri, base64: photoBase64, mimeType: photoMime } : undefined,
       }, staffId);
       showToast(`${zoneName} is open and will appear on the student map.`);
+      setZoneId('');
       setName('');
+      setSlots('');
+      setLatitude('');
+      setLongitude('');
+      setPhotoUri('');
+      setPhotoBase64(null);
+      setPhotoMime(null);
       onClose();
     } catch (error: unknown) {
-      showToast(error instanceof Error ? error.message : 'Could not create the zone.', 'error');
+      Alert.alert('Could not create the zone', error instanceof Error ? error.message : 'Please try again.');
     }
   };
 
   return (
-    <EntrySheet open={open} onClose={onClose} title="Add a zone" subtitle="Opens with the campus map centre">
+    <EntrySheet open={open} onClose={onClose} title="Add a zone" subtitle="ID, name, slots, latitude, and longitude are required">
+      <TextInput placeholder="Zone ID" placeholderTextColor={theme.muted} value={zoneId} onChangeText={setZoneId} autoCapitalize="characters" style={styles.sheetInput} />
       <TextInput placeholder="Zone name" placeholderTextColor={theme.muted} value={name} onChangeText={setName} style={styles.sheetInput} />
       <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={setSlots} keyboardType="number-pad" style={styles.sheetInput} />
+      <TextInput placeholder="Latitude" placeholderTextColor={theme.muted} value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" style={styles.sheetInput} />
+      <TextInput placeholder="Longitude" placeholderTextColor={theme.muted} value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" style={styles.sheetInput} />
+      {photoUri ? <Image source={{ uri: photoUri }} style={styles.sheetPhoto} contentFit="cover" /> : null}
+      <TouchableOpacity onPress={async () => {
+        const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
+        const asset = result.canceled ? null : result.assets[0];
+        if (asset?.uri && asset.base64) {
+          setPhotoUri(asset.uri);
+          setPhotoBase64(asset.base64);
+          setPhotoMime(asset.mimeType ?? null);
+        }
+      }}>
+        <Text style={styles.sheetLink}>{photoUri ? 'Change zone photo' : 'Upload zone photo'}</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.sheetButton} onPress={create}>
         <Text style={styles.sheetButtonText}>Create zone</Text>
       </TouchableOpacity>
@@ -73,6 +120,8 @@ export default function StaffSlotScreen() {
     }, 0);
     return () => clearTimeout(timer);
   }, [load]);
+
+  useLiveRefresh(load);
 
   const needle = query.trim().toLowerCase();
   const shown = zones.filter((zone) => !needle || zone.name.toLowerCase().includes(needle));
@@ -136,7 +185,7 @@ export default function StaffSlotScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 120 },
+  content: { padding: 20, paddingBottom: 150 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   title: { fontSize: 20, fontWeight: '800', color: theme.ink },
   headerBtn: { position: 'absolute', right: 0, width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
@@ -182,4 +231,6 @@ const styles = StyleSheet.create({
   sheetInput: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
   sheetButton: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
   sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
+  sheetPhoto: { width: '100%', height: 140, borderRadius: 12, backgroundColor: theme.page },
+  sheetLink: { color: theme.accent, fontWeight: '700', textAlign: 'center' },
 });

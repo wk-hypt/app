@@ -7,16 +7,18 @@ export function EntrySheet({
   onClose,
   title,
   subtitle,
+  snapPoints = ['half', 'full'],
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
+  snapPoints?: ('half' | 'full' | { fraction: number } | { height: number })[];
   children: ReactNode;
 }) {
   return (
-    <BottomSheet isPresented={open} onDismiss={onClose} snapPoints={['half', 'full']} containerColor="#FFFFFF">
+    <BottomSheet isPresented={open} onDismiss={onClose} snapPoints={snapPoints} containerColor="#FFFFFF">
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

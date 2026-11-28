@@ -1,16 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import PenaltiesScreen from '../../screens/penalties';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
 import { ThemedDatePicker } from '../../component/ThemedDatePicker';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { parkingController } from '../../controllers/parkingController';
+import { staffController } from '../../controllers/staff_page_Controller/staffController';
 import { Penalties } from '../../models/penalties';
 import { penaltyNoticeImage } from '../../rules/penaltyNotice';
 import { VIOLATIONS } from '../../rules/violations';
+import PenaltiesScreen from '../../screens/penalties';
 import { staffTheme as theme } from '../../theme/palette';
 import { useLayout } from '../../theme/useLayout';
 
@@ -34,7 +34,7 @@ export default function StaffPenaltyScreen() {
     if (!staffId || !plate.trim() || issuing) return;
     try {
       setIssuing(true);
-      const penalty = await parkingController.issuePenalty(plate.trim(), staffId, violation, when.toISOString(), remarks);
+      const penalty = await staffController.issuePenalty(plate.trim(), staffId, violation, when.toISOString(), remarks);
       setIssued(penalty);
       setRemarks('');
       showToast(`Penalty issued for ${penalty.plate_number}. RM ${Number(penalty.amount).toFixed(2)}.`);
@@ -177,7 +177,7 @@ export default function StaffPenaltyScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 120 },
+  content: { padding: 20, paddingBottom: 150 },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   headSide: { width: 40 },
   title: { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', color: theme.ink },

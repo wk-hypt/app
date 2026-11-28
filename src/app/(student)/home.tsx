@@ -1,16 +1,17 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
-import { MapController } from '../../controllers/MapController';
-import { parkingController } from '../../controllers/parkingController';
-import { homeController, HomeDashboardData } from '../../controllers/stuHomeController';
+import { MapController } from '../../controllers/student_page_Controller/MapController';
+import { parkingController } from '../../controllers/student_page_Controller/parkingController';
+import { homeController, HomeDashboardData } from '../../controllers/student_page_Controller/stuHomeController';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { ParkingLog } from '../../models/parking_logs';
-import { CampusParkingLot, markerForZone } from '../../models/parking_zones';
+import { CampusParkingLot, markerForZone, zonePhoto } from '../../models/parking_zones';
 import { studentTheme as theme } from '../../theme/palette';
 
 function greeting() {
@@ -34,6 +35,7 @@ function durationLabel(iso?: string | null) {
 }
 
 export default function StudentHomeScreen() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const { currentUser } = useAuth();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const [loading, setLoading] = useState(true);
@@ -69,9 +71,6 @@ export default function StudentHomeScreen() {
     const timer = setTimeout(() => {
       void fetchDashboard();
     }, 0);
-    const poll = setInterval(() => {
-      void fetchDashboard();
-    }, 15000);
     const channel = supabase
       .channel('campus-broadcasts')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'broadcast_alerts' }, () => {
@@ -80,10 +79,11 @@ export default function StudentHomeScreen() {
       .subscribe();
     return () => {
       clearTimeout(timer);
-      clearInterval(poll);
       supabase.removeChannel(channel);
     };
   }, [fetchDashboard]);
+
+  useLiveRefresh(fetchDashboard);
 
   if (loading && !refreshing) {
     return (
@@ -94,6 +94,34 @@ export default function StudentHomeScreen() {
   }
 
   const { student, activePass, cars, announcements } = dashboardData || {};
+  if (section === 'notices') {
+    return (
+      <View style={styles.page}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.padded}>
+            <View style={styles.topRow}>
+              <TouchableOpacity style={styles.avatar} onPress={() => router.setParams({ section: '' })}>
+                <MaterialIcons name="chevron-left" color="#FFFFFF" size={22} />
+              </TouchableOpacity>
+              <Text style={styles.brandText}>Broadcasts</Text>
+            </View>
+            {(announcements || []).map((notice) => (
+              <View key={notice.id} style={styles.notice}>
+                <View style={styles.noticeIcon}>
+                  <MaterialIcons name="notifications" color={theme.hero} size={16} />
+                </View>
+                <View style={styles.zoneBody}>
+                  <Text style={styles.zoneName}>{notice.title}</Text>
+                  <Text style={styles.zoneMeta}>{notice.body}</Text>
+                </View>
+              </View>
+            ))}
+            {!announcements?.length ? <Text style={styles.empty}>No notices yet.</Text> : null}
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
   const plate = cars?.find((car) => car.id === openLog?.vehicle_id)?.plate_number
     || cars?.find((car) => car.id === activePass?.vehicle_id)?.plate_number
     || 'No plate';
@@ -114,7 +142,7 @@ export default function StudentHomeScreen() {
             <Image source={require('../../../assets/images/logo_park.png')} style={styles.logo} contentFit="cover" />
             <Text style={styles.brandText}>Campus Parking</Text>
           </View>
-          <TouchableOpacity style={styles.avatar} onPress={() => router.push('/account')}>
+          <TouchableOpacity style={styles.avatar} onPress={() => router.navigate('/account')}>
             <Text style={styles.avatarText}>{initial}</Text>
           </TouchableOpacity>
         </View>
@@ -135,6 +163,7 @@ export default function StudentHomeScreen() {
 
         <View style={styles.padded}>
         {(announcements || []).length > 0 ? (
+          <TouchableOpacity onPress={() => router.setParams({ section: 'notices' })}>
           <LinearGradient colors={['#F97316', '#DC2626']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.alertCard}>
             <View style={styles.alertBadge}><Text style={styles.alertBadgeText}>ALERT</Text></View>
             <Text style={styles.alertTitle}>{announcements?.[0].title}</Text>
@@ -143,10 +172,11 @@ export default function StudentHomeScreen() {
               <Text style={styles.alertMore}>{(announcements || []).length - 1} more notice{(announcements || []).length > 2 ? 's' : ''}</Text>
             ) : null}
           </LinearGradient>
+          </TouchableOpacity>
         ) : null}
 
         {(cars || []).length === 0 ? (
-          <TouchableOpacity style={styles.registerBanner} onPress={() => router.push({ pathname: '/account', params: { section: 'vehicle' } })}>
+          <TouchableOpacity style={styles.registerBanner} onPress={() => router.navigate({ pathname: '/account', params: { section: 'vehicle' } })}>
             <MaterialIcons name="directions-car" color={theme.hero} size={22} />
             <View style={{ flex: 1 }}>
               <Text style={styles.registerTitle}>Register your vehicle</Text>
@@ -168,6 +198,7 @@ export default function StudentHomeScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.heroFade}
+            pointerEvents="none"
           />
           <View style={styles.heroCopy}>
             <Text style={styles.heroLabel}>{openLog ? 'Active Parking' : activePass ? 'Parking Pass' : 'No session yet'}</Text>
@@ -179,8 +210,14 @@ export default function StudentHomeScreen() {
                   ? `${activePass.status}  ·  ${plate}`
                   : 'Register on the map after you park'}
             </Text>
-            <TouchableOpacity style={styles.heroButton} onPress={() => router.push(openLog ? '/maps' : '/pass')}>
-              <Text style={styles.heroButtonText}>{openLog ? 'View map' : 'View pass'}</Text>
+            <TouchableOpacity
+              style={styles.heroButton}
+              onPress={() => {
+                if (openLog) router.navigate({ pathname: '/maps', params: { section: 'park', zone: openLog.zone_id } });
+                else router.navigate('/pass');
+              }}
+            >
+              <Text style={styles.heroButtonText}>{openLog ? 'Parking session' : 'View pass'}</Text>
             </TouchableOpacity>
           </View>
         </LinearGradient>
@@ -190,11 +227,11 @@ export default function StudentHomeScreen() {
         </View>
         <View style={styles.actions}>
           {[
-            { label: 'Find\nParking', icon: 'place' as const, featured: false, onPress: () => router.push('/maps') },
-            { label: 'Register\nVehicle', icon: 'directions-car' as const, featured: true, onPress: () => router.push({ pathname: '/account', params: { section: 'vehicle' } }) },
-            { label: 'Top Up\nWallet', icon: 'account-balance-wallet' as const, featured: false, onPress: () => router.push({ pathname: '/wallet', params: { section: 'topup' } }) },
-            { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, featured: false, onPress: () => router.push({ pathname: '/wallet', params: { section: 'pay' } }) },
-            { label: 'Get\nPass', icon: 'confirmation-number' as const, featured: false, onPress: () => router.push({ pathname: '/pass', params: { section: 'apply' } }) },
+            { label: 'Find\nParking', icon: 'place' as const, featured: false, onPress: () => router.navigate('/maps') },
+            { label: 'Register\nVehicle', icon: 'directions-car' as const, featured: true, onPress: () => router.navigate({ pathname: '/account', params: { section: 'vehicle' } }) },
+            { label: 'Top Up\nWallet', icon: 'account-balance-wallet' as const, featured: false, onPress: () => router.navigate({ pathname: '/wallet', params: { section: 'topup' } }) },
+            { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, featured: false, onPress: () => router.navigate({ pathname: '/wallet', params: { section: 'pay' } }) },
+            { label: 'Get\nPass', icon: 'confirmation-number' as const, featured: false, onPress: () => router.navigate({ pathname: '/pass', params: { section: 'apply' } }) },
           ].map((action) => (
             <TouchableOpacity key={action.label} style={[styles.action, action.featured && styles.actionFeatured]} onPress={action.onPress}>
               <View style={[styles.actionIcon, action.featured && styles.actionIconFeatured]}>
@@ -207,7 +244,7 @@ export default function StudentHomeScreen() {
 
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Nearby Parking</Text>
-          <TouchableOpacity onPress={() => router.push('/maps')}>
+          <TouchableOpacity onPress={() => router.navigate('/maps')}>
             <Text style={styles.link}>See All</Text>
           </TouchableOpacity>
         </View>
@@ -216,8 +253,8 @@ export default function StudentHomeScreen() {
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           const dot = closed ? '#64748B' : marker.color;
           return (
-            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.push({ pathname: '/maps', params: { zone: zone.id } })}>
-              <Image source={require('../../../assets/images/logo(horizontal).png')} style={styles.zonePhoto} contentFit="cover" />
+            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.navigate({ pathname: '/maps', params: { zone: zone.id } })}>
+              <Image source={zonePhoto(zone.id, zone.photo_url)} style={styles.zonePhoto} contentFit="cover" />
               <View style={styles.zoneBody}>
                 <Text style={styles.zoneName}>{zone.zone_name}</Text>
                 <Text style={[styles.zoneMeta, closed ? { color: '#64748B' } : null]}>
@@ -239,6 +276,9 @@ export default function StudentHomeScreen() {
 
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Recent Activity</Text>
+          <TouchableOpacity onPress={() => router.setParams({ section: 'notices' })}>
+            <Text style={styles.link}>See All</Text>
+          </TouchableOpacity>
         </View>
         {(announcements || []).slice(0, 3).map((notice) => (
           <View key={notice.id} style={styles.notice}>
@@ -298,7 +338,7 @@ const styles = StyleSheet.create({
   alertMore: { color: '#FFFFFF', fontWeight: '700', marginTop: 10, fontSize: 12 },
   registerBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 14, marginBottom: 16, borderWidth: 1.5, borderColor: theme.hero },
   registerTitle: { fontWeight: '800', color: theme.ink, marginBottom: 2 },
-  zonePhoto: { width: 72, height: 48, borderRadius: 12, backgroundColor: theme.soft },
+  zonePhoto: { width: 88, height: 72, borderRadius: 12, backgroundColor: theme.soft },
   zoneCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10, gap: 12 },
   zoneIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   zoneBody: { flex: 1 },

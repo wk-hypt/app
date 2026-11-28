@@ -6,9 +6,10 @@ import { Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { parkingController } from '../controllers/parkingController';
+import { parkingController } from '../controllers/student_page_Controller/parkingController';
 import { penaltyNoticeCode } from '../rules/penaltyNotice';
 import { confirmPaymentBiometric } from '../services/biometric';
+import { useLayout } from '../theme/useLayout';
 
 export default function PayScreen() {
   const { currentUser } = useAuth();
@@ -20,6 +21,7 @@ export default function PayScreen() {
   const [dueLabel, setDueLabel] = useState('Amount to pay');
   const [paying, setPaying] = useState(false);
   const scanned = useRef(false);
+  const layout = useLayout();
 
   const fillAmount = async (code: string) => {
     if (!studentId || !code.trim()) return;
@@ -53,7 +55,7 @@ export default function PayScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.page} edges={['bottom']}>
+    <SafeAreaView style={[styles.page, { paddingBottom: layout.tabHeight }]} edges={['bottom']}>
       <View style={styles.head}>
         <TouchableOpacity onPress={() => router.setParams({ section: '', id: '' })} style={styles.close}>
           <MaterialIcons name="close" color="#FFFFFF" size={18} />

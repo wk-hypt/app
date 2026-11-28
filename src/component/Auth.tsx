@@ -214,7 +214,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 <>
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>OTP code</Text>
-                    <TextInput value={resetCode} onChangeText={setResetCode} placeholder="6-digit code" placeholderTextColor="#94A3B8" keyboardType="number-pad" style={styles.input} />
+                    <TextInput value={resetCode} onChangeText={setResetCode} placeholder="Code from your email" placeholderTextColor="#94A3B8" keyboardType="number-pad" style={styles.input} />
                   </View>
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>New password</Text>

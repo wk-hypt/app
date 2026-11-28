@@ -1,16 +1,17 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import PayScreen from '../../screens/pay';
-import TransactionsScreen from '../../screens/transactions';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { EntrySheet } from '../../component/EntrySheet';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
-import { Penalties } from '../../models/penalties';
 import { useAuth } from '../../context/AuthContext';
-import { parkingController } from '../../controllers/parkingController';
+import { parkingController } from '../../controllers/student_page_Controller/parkingController';
+import { Penalties } from '../../models/penalties';
+import PayScreen from '../../screens/pay';
+import TransactionsScreen from '../../screens/transactions';
 import { api } from '../../services/api';
 import { studentTheme as theme } from '../../theme/palette';
 
@@ -18,20 +19,35 @@ function MyFines() {
   const { currentUser } = useAuth();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : '';
   const [rows, setRows] = useState<Penalties[]>([]);
+  const [status, setStatus] = useState<'unpaid' | 'paid'>('unpaid');
+
+  const loadFines = useCallback(() => {
+    if (!studentId) return;
+    api.penalties.getByStudent(studentId).then(setRows).catch(() => setRows([]));
+  }, [studentId]);
 
   useEffect(() => {
-    if (!studentId) return;
-    const timer = setTimeout(() => {
-      api.penalties.getByStudent(studentId).then(setRows).catch(() => setRows([]));
-    }, 0);
+    const timer = setTimeout(loadFines, 0);
     return () => clearTimeout(timer);
-  }, [studentId]);
+  }, [loadFines]);
+
+  useLiveRefresh(loadFines);
+
+  const shown = rows.filter((item) => item.status === status);
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.fineContent}>
       <ScreenHeader onBack={() => router.setParams({ section: '' })} title="My penalties" subtitle="Fines on this account. Scan the notice to pay." fallback="/wallet" tint={theme.hero} />
+      <View style={styles.fineFilters}>
+        {(['unpaid', 'paid'] as const).map((value) => (
+          <TouchableOpacity key={value} style={[styles.fineFilter, status === value && styles.fineFilterOn]} onPress={() => setStatus(value)}>
+            <Text style={[styles.fineFilterText, status === value && styles.fineFilterTextOn]}>{value === 'unpaid' ? 'Unpaid' : 'Paid'}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
       {rows.length === 0 ? <Text style={styles.fineEmpty}>No penalties on this account.</Text> : null}
-      {rows.map((item) => (
+      {rows.length > 0 && shown.length === 0 ? <Text style={styles.fineEmpty}>{status === 'unpaid' ? 'No unpaid penalties.' : 'No paid penalties.'}</Text> : null}
+      {shown.map((item) => (
         <View key={item.id} style={styles.fineRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.finePlate}>{item.plate_number}</Text>
@@ -97,18 +113,37 @@ export default function WalletScreen() {
   const { currentUser } = useAuth();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const [balance, setBalance] = useState(0);
+  const [activated, setActivated] = useState<boolean | null>(null);
+  const [activating, setActivating] = useState(false);
 
   const load = useCallback(async () => {
     if (!studentId) return;
     const wallet = await api.wallets.getByStudent(studentId);
+    setActivated(Boolean(wallet));
     setBalance(Number(wallet?.balance ?? 0));
   }, [studentId]);
+
+  const activate = async () => {
+    if (!studentId || activating) return;
+    try {
+      setActivating(true);
+      await parkingController.activateWallet(studentId);
+      showToast('Wallet activated. The balance is RM 0.00.');
+      await load();
+    } catch (error: unknown) {
+      Alert.alert('Could not activate the wallet', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setActivating(false);
+    }
+  };
 
   useFocusEffect(useCallback(() => {
     load().catch(() => undefined);
   }, [load]));
 
-  if (section === 'pay') return <PayScreen />;
+  useLiveRefresh(load);
+
+  if (activated && section === 'pay') return <PayScreen />;
   if (section === 'transactions') return <TransactionsScreen />;
   if (section === 'fines') return <MyFines />;
 
@@ -122,18 +157,29 @@ export default function WalletScreen() {
             <Text style={styles.balanceLabel}>Total Balance</Text>
             <MaterialIcons name="account-balance-wallet" color="#FFFFFF" size={22} />
           </View>
-          <Text style={styles.balanceAmount}>RM {balance.toFixed(2)}</Text>
-          <Text style={styles.balanceHint}>Top up, pay a penalty, or open the transaction list.</Text>
+          <Text style={styles.balanceAmount}>{activated ? `RM ${balance.toFixed(2)}` : 'Not activated'}</Text>
+          <Text style={styles.balanceHint}>
+            {activated ? 'Top up, pay a penalty, or open the transaction list.' : 'Activate the wallet before you can top up or pay.'}
+          </Text>
         </LinearGradient>
+        {activated === false ? (
+          <TouchableOpacity style={styles.activate} onPress={activate} disabled={activating}>
+            <Text style={styles.topButtonText}>{activating ? 'Activating...' : 'Activate wallet'}</Text>
+          </TouchableOpacity>
+        ) : null}
         <View style={styles.shortcuts}>
-          <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'pay' })}>
-            <View style={styles.shortcutIcon}><MaterialIcons name="qr-code" color={theme.hero} size={20} /></View>
-            <Text style={styles.shortcutLabel}>Scan to Pay</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'topup' })}>
-            <View style={styles.shortcutIcon}><MaterialIcons name="north" color={theme.hero} size={20} /></View>
-            <Text style={styles.shortcutLabel}>Top Up</Text>
-          </TouchableOpacity>
+          {activated ? (
+            <>
+              <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'pay' })}>
+                <View style={styles.shortcutIcon}><MaterialIcons name="qr-code" color={theme.hero} size={20} /></View>
+                <Text style={styles.shortcutLabel}>Scan to Pay</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'topup' })}>
+                <View style={styles.shortcutIcon}><MaterialIcons name="north" color={theme.hero} size={20} /></View>
+                <Text style={styles.shortcutLabel}>Top Up</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
           <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'transactions' })}>
             <View style={styles.shortcutIcon}><MaterialIcons name="receipt-long" color={theme.hero} size={20} /></View>
             <Text style={styles.shortcutLabel}>History</Text>
@@ -145,7 +191,7 @@ export default function WalletScreen() {
         </View>
       </ScrollView>
       <TopUpSheet
-        open={section === 'topup'}
+        open={activated === true && section === 'topup'}
         onClose={() => {
           router.setParams({ section: '' });
           void load();
@@ -164,9 +210,15 @@ const styles = StyleSheet.create({
   balanceLabel: { color: '#D6E9FF', fontWeight: '600' },
   balanceAmount: { color: '#FFFFFF', fontSize: 36, fontWeight: '800', marginTop: 8 },
   balanceHint: { color: '#D6E9FF', marginTop: 8, fontSize: 13 },
+  activate: { marginTop: 16, backgroundColor: theme.hero, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
   shortcuts: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: 18 },
   shortcut: { alignItems: 'center', width: 72 },
-  fineContent: { padding: 20, paddingBottom: 120 },
+  fineContent: { padding: 20, paddingBottom: 150 },
+  fineFilters: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  fineFilter: { flex: 1, backgroundColor: theme.surface, borderRadius: 12, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
+  fineFilterOn: { backgroundColor: theme.hero, borderColor: theme.hero },
+  fineFilterText: { color: theme.ink, fontWeight: '700' },
+  fineFilterTextOn: { color: '#FFFFFF' },
   fineEmpty: { color: theme.muted },
   fineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 16, padding: 14, marginBottom: 8 },
   finePlate: { fontWeight: '800', color: theme.ink },

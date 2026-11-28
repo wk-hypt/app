@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { parkingController } from '../controllers/parkingController';
+import { staffController } from '../controllers/staff_page_Controller/staffController';
 import { Penalties } from '../models/penalties';
 import { api } from '../services/api';
 import { staffTheme as theme } from '../theme/palette';
@@ -15,10 +16,16 @@ function PenaltyList() {
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [rows, setRows] = useState<Penalties[]>([]);
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     if (!staffId) return;
     api.penalties.getByStaff(staffId).then(setRows).catch(() => setRows([]));
-  }, [staffId]));
+  }, [staffId]);
+
+  useFocusEffect(useCallback(() => {
+    load();
+  }, [load]));
+
+  useLiveRefresh(load);
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
@@ -60,7 +67,7 @@ function PenaltyDetail() {
   const save = async () => {
     if (!id) return;
     try {
-      await parkingController.updateUnpaidPenalty(id, plate, reason);
+      await staffController.updateUnpaidPenalty(id, plate, reason);
       showToast('Penalty details updated.');
       await load();
     } catch (error: unknown) {
@@ -77,7 +84,7 @@ function PenaltyDetail() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await parkingController.removeUnpaidPenalty(id);
+            await staffController.removeUnpaidPenalty(id);
             showToast('Unpaid penalty removed.');
             router.setParams({ section: 'list', id: '' });
           } catch (error: unknown) {
@@ -120,7 +127,7 @@ export default function PenaltiesScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 16, padding: 14, marginBottom: 8 },
   icon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center' },
   plate: { fontWeight: '800', color: theme.ink },

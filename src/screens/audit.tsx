@@ -40,7 +40,7 @@ export default function StaffAuditScreen() {
         });
     };
     load();
-    const poll = setInterval(load, 15000);
+    const poll = setInterval(load, 2000);
     return () => clearInterval(poll);
   }, []);
 
@@ -79,7 +79,7 @@ export default function StaffAuditScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 150 },
   hero: { borderRadius: 24, padding: 18, marginBottom: 18 },
   heroLabel: { color: '#EDE9FE', fontWeight: '700' },
   heroValue: { color: '#FFFFFF', fontSize: 40, fontWeight: '800', marginTop: 4 },

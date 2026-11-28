@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,9 +8,10 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacit
 import { WebView } from 'react-native-webview';
 import { DbPicker } from '../../component/DbPicker';
 import { useAuth } from '../../context/AuthContext';
-import { MapController } from '../../controllers/MapController';
-import { parkingController } from '../../controllers/parkingController';
-import { CAMPUS_CENTER, CampusParkingLot, markerForZone, occupancyColor, occupancyLabel, occupancyLevel } from '../../models/parking_zones';
+import { MapController } from '../../controllers/student_page_Controller/MapController';
+import { parkingController } from '../../controllers/student_page_Controller/parkingController';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+import { CAMPUS_CENTER, CampusParkingLot, markerForZone, occupancyColor, occupancyLabel, occupancyLevel, zonePhoto } from '../../models/parking_zones';
 import { isVipZoneName, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
 import ParkSession from '../../screens/park';
 
@@ -23,6 +24,7 @@ export default function StudentMapScreen() {
   const [selectedZone, setSelectedZone] = useState<CampusParkingLot | null>(null);
   const [loading, setLoading] = useState(true);
   const [parkedZoneId, setParkedZoneId] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(true);
 
   const loadZones = () => {
     return MapController.loadAllZonesWithAvailability()
@@ -35,8 +37,6 @@ export default function StudentMapScreen() {
 
   useEffect(() => {
     loadZones().finally(() => setLoading(false));
-    const timer = setInterval(loadZones, 15000);
-    return () => clearInterval(timer);
   }, []);
 
   const loadParking = useCallback(async (id: string) => {
@@ -55,6 +55,11 @@ export default function StudentMapScreen() {
     }, [studentId, loadParking]),
   );
 
+  useLiveRefresh(() => {
+    loadZones();
+    if (studentId) void loadParking(studentId);
+  });
+
   const focusZone = (zone: CampusParkingLot) => {
     setSelectedZone(zone);
     webViewRef.current?.injectJavaScript(`
@@ -68,10 +73,12 @@ export default function StudentMapScreen() {
     `);
   };
 
+  const focusedId = useRef<string | null>(null);
   useEffect(() => {
-    if (!focusId || zones.length === 0) return;
+    if (!focusId || zones.length === 0 || focusedId.current === focusId) return;
     const match = zones.find((item) => item.id === focusId);
     if (!match) return;
+    focusedId.current = focusId;
     const timer = setTimeout(() => focusZone(match), 0);
     return () => clearTimeout(timer);
   }, [focusId, zones]);
@@ -233,32 +240,55 @@ export default function StudentMapScreen() {
 
       {selectedZone && (
         <BlurView intensity={80} tint="light" style={styles.cardOverlay}>
-          <Image source={require('../../../assets/images/logo(horizontal).png')} style={styles.zonePhoto} contentFit="cover" />
-          <View>
-            <Text style={styles.zoneArea}>{selectedZone.area}</Text>
-            <Text style={styles.zoneTitle}>{selectedZone.zone_name}</Text>
-            {isVipZoneName(selectedZone.zone_name) ? (
-              <Text style={styles.zoneSub}>VIP zone: {VIP_STUDENT_LIMIT} students with an active pass.</Text>
-            ) : null}
-            {selectedZone.status === 'Under Maintenance' || selectedZone.status === 'Closed' ? (
-              <Text style={[styles.zoneSub, { color: '#64748B', fontWeight: '700' }]}>{selectedZone.status}</Text>
-            ) : (
-              <Text style={styles.zoneSub}>
-                Spaces left:{' '}
-                <Text style={{ color: occupancyColor(selectedLevel), fontWeight: '700' }}>
-                  {`${selectedZone.availableSlot} / ${selectedZone.total_slots}`}
-                </Text>
-                {'  '}• {occupancyLabel(selectedLevel)}
-              </Text>
-            )}
-          </View>
           <TouchableOpacity
-            style={styles.navButton}
-            onPress={() => handleNavigate(selectedZone.latitude, selectedZone.longitude, selectedZone.zone_name)}
+            style={styles.panelHandle}
+            onPress={() => setPanelOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityLabel={panelOpen ? 'Collapse zone details' : 'Expand zone details'}
           >
-            <Ionicons name="navigate" size={20} color="#FFFFFF" />
-            <Text style={styles.navButtonText}>Navigate</Text>
+            <View style={styles.handleBar} />
+            <View style={styles.handleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.zoneArea}>{selectedZone.area}</Text>
+                <Text style={styles.zoneTitle} numberOfLines={1}>{selectedZone.zone_name}</Text>
+              </View>
+              <Ionicons name={panelOpen ? 'chevron-down' : 'chevron-up'} size={22} color="#16324F" />
+            </View>
           </TouchableOpacity>
+          {panelOpen ? (
+            <>
+              <Image source={zonePhoto(selectedZone.id, selectedZone.photo_url)} style={styles.zonePhoto} contentFit="cover" />
+              <View>
+                {isVipZoneName(selectedZone.zone_name) ? (
+                  <Text style={styles.zoneSub}>VIP zone: {VIP_STUDENT_LIMIT} students with an active pass.</Text>
+                ) : null}
+                {selectedZone.status === 'Under Maintenance' || selectedZone.status === 'Closed' ? (
+                  <Text style={[styles.zoneSub, { color: '#64748B', fontWeight: '700' }]}>{selectedZone.status}</Text>
+                ) : (
+                  <Text style={styles.zoneSub}>
+                    Spaces left:{' '}
+                    <Text style={{ color: occupancyColor(selectedLevel), fontWeight: '700' }}>
+                      {`${selectedZone.availableSlot} / ${selectedZone.total_slots}`}
+                    </Text>
+                    {'  '}• {occupancyLabel(selectedLevel)}
+                  </Text>
+                )}
+              </View>
+              <TouchableOpacity
+                style={styles.navButton}
+                onPress={() => handleNavigate(selectedZone.latitude, selectedZone.longitude, selectedZone.zone_name)}
+              >
+                <Ionicons name="navigate" size={20} color="#FFFFFF" />
+                <Text style={styles.navButtonText}>Navigate</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <Text style={styles.zoneSub}>
+              {selectedZone.status === 'Under Maintenance' || selectedZone.status === 'Closed'
+                ? selectedZone.status
+                : `${selectedZone.availableSlot} / ${selectedZone.total_slots} spaces left`}
+            </Text>
+          )}
           {studentId ? (
             <TouchableOpacity
               style={styles.secondaryButton}
@@ -297,7 +327,7 @@ const styles = StyleSheet.create({
     right: 16,
     zIndex: 3,
   },
-  zonePhoto: { width: '100%', height: 64, borderRadius: 12, backgroundColor: '#E7F4FC' },
+  zonePhoto: { width: '100%', height: 120, borderRadius: 12, backgroundColor: '#E7F4FC' },
   lotScroller: {
     position: 'absolute',
     top: 72,
@@ -339,6 +369,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     gap: 12,
   },
+  panelHandle: { gap: 8 },
+  handleBar: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1' },
+  handleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   zoneArea: { fontSize: 12, fontWeight: '700', color: '#2E8AD4', marginBottom: 2 },
   zoneTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 4 },
   zoneDescription: { fontSize: 13, color: '#475569', lineHeight: 18, marginBottom: 8 },

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, Tabs } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { studentTheme } from "../../theme/palette";
@@ -23,6 +23,7 @@ export default function StudentLayout() {
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const side = Math.max(layout.gutter, insets.left, insets.right);
+  const web = Platform.OS === "web";
 
   if (currentUserRole === "staff") {
     return <Redirect href="/(staff)/dashboard" />;
@@ -33,21 +34,30 @@ export default function StudentLayout() {
       backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
-        sceneStyle: { marginHorizontal: side },
-        tabBarStyle: {
-          position: "absolute",
-          borderTopWidth: 0,
-          backgroundColor: "#FFFFFF",
-          height: insets.bottom + layout.tabHeight,
-          paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-          paddingTop: layout.tablet ? 10 : 0,
-          left: side,
-          right: side,
-          borderRadius: layout.tablet ? 24 : 0,
-          marginBottom: layout.tablet ? 10 : 0,
-          overflow: layout.tablet ? "hidden" : "visible",
-        },
-        tabBarBackground: () => <TabBarBackground />,
+        sceneStyle: web ? { marginHorizontal: 0 } : { marginHorizontal: side },
+        tabBarPosition: web ? "left" : "bottom",
+        tabBarVariant: web ? "material" : "uikit",
+        tabBarLabelPosition: web ? "beside-icon" : "below-icon",
+        tabBarStyle: web
+          ? {
+              backgroundColor: "#FFFFFF",
+              borderTopWidth: 0,
+              width: 232,
+            }
+          : {
+              position: "absolute",
+              borderTopWidth: 0,
+              backgroundColor: "#FFFFFF",
+              height: insets.bottom + layout.tabHeight,
+              paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
+              paddingTop: layout.tablet ? 10 : 0,
+              left: side,
+              right: side,
+              borderRadius: layout.tablet ? 24 : 0,
+              marginBottom: layout.tablet ? 10 : 0,
+              overflow: layout.tablet ? "hidden" : "visible",
+            },
+        tabBarBackground: web ? undefined : () => <TabBarBackground />,
         tabBarActiveTintColor: studentTheme.accentDeep,
         tabBarInactiveTintColor: studentTheme.tabInactive,
         tabBarItemStyle: { overflow: "visible" },

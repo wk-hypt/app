@@ -1,7 +1,6 @@
 import { api } from '@/services/api'
-import { Alert } from 'react-native'
+import { supabase } from '../../lib/supabase'
 import { showToast } from '../component/Toast'
-import { consumeResetCode, issueResetCode } from '../services/resetCode'
 
 export const AuthController = {
   async handleLogin(identifier: string, pass: string, role: 'student' | 'staff', onSuccess: (user: any, role: 'student' | 'staff') => void) {
@@ -99,11 +98,17 @@ export const AuthController = {
         showToast('Use the email saved on the student account.', 'error')
         return false
       }
-      const code = await issueResetCode(email)
-      Alert.alert('Reset code', `Code for ${email.trim()}: ${code}. It expires in 5 minutes.`)
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: {
+          shouldCreateUser: true,
+        },
+      })
+      if (error) throw error
+      showToast('A code was sent to that email.')
       return true
     } catch (error: any) {
-      showToast(error.message || 'Could not create a code.', 'error')
+      showToast(error.message || 'Could not send a code.', 'error')
       return false
     }
   },
@@ -113,8 +118,18 @@ export const AuthController = {
       showToast('Enter a new password of at least 4 characters.', 'error')
       return false
     }
+    if (!code.trim()) {
+      showToast('Enter the code from your email.', 'error')
+      return false
+    }
     try {
-      await consumeResetCode(email, code)
+      const { error } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token: code.trim(),
+        type: 'email',
+      })
+      if (error) throw error
+      await supabase.auth.signOut()
       const student = await api.students.findByEmail(email)
       if (!student) throw new Error('Student account not found.')
       await api.students.update(student.student_id, {
@@ -152,11 +167,6 @@ export const AuthController = {
       }
 
       const newStudent = await api.students.create(studentId.trim(), pass, email.trim())
-      try {
-        await api.wallets.create({ student_id: newStudent.student_id, balance: 0 })
-      } catch (walletError) {
-        console.log(walletError)
-      }
       showToast('Account created. Sign in with your new password.')
       onSuccess(newStudent)
     } catch (error: any) {

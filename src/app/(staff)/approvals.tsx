@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import ApprovalScreen from '../../screens/approval';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { showToast } from '../../component/Toast';
-import { PendingPassView, staffController } from '../../controllers/staffController';
+import { PendingPassView, staffController } from '../../controllers/staff_page_Controller/staffController';
+import ApprovalScreen from '../../screens/approval';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
 
@@ -54,6 +55,8 @@ export default function StaffApprovalsScreen() {
     }, 0);
     return () => clearTimeout(timer);
   }, [load]);
+
+  useLiveRefresh(load);
 
   const needle = query.trim().toLowerCase();
   const visible = groups[tab].filter((item) => {
@@ -121,7 +124,7 @@ export default function StaffApprovalsScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 120 },
+  content: { padding: 20, paddingBottom: 150 },
   title: { textAlign: 'center', fontSize: 20, fontWeight: '800', color: theme.ink, marginBottom: 14 },
   tabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   tab: { flex: 1, borderRadius: 16, paddingVertical: 10, alignItems: 'center', backgroundColor: theme.surface },
