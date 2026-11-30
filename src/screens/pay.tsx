@@ -62,7 +62,7 @@ export default function PayScreen() {
         </TouchableOpacity>
         <Text style={styles.title}>Scan to pay</Text>
       </View>
-      <Text style={styles.hint}>Point the camera at the notice QR. Each violation type has its own code, and only that fine fills in. Fingerprint confirms the payment.</Text>
+      <Text style={styles.hint}>Point the camera at the notice QR. Each violation type has its own code, and only that fine fills in. Face ID, Touch ID, or a fingerprint confirms the payment.</Text>
       <View style={styles.frame}>
         {Platform.OS !== 'web' && permission?.granted ? (
           <CameraView

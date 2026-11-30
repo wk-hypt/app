@@ -140,7 +140,7 @@ export default function RegisterParkingScreen() {
       await parkingController.cancelParking(studentId);
       await load();
     } catch {
-      // The fingerprint prompt is the confirmation. Do not add another dialog.
+      // The biometric prompt is the confirmation. Do not add another dialog.
     } finally {
       setBusy(false);
     }
