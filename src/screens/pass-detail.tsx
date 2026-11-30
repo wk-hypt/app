@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { passController } from '../controllers/student_page_Controller/passController';
+import { passController } from '../controllers/student/pass';
 import { ParkingPasses } from '../models/parking_passes';
 import { Vehicles } from '../models/vehicles';
 import { studentTheme as theme } from '../theme/palette';

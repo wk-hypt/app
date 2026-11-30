@@ -8,7 +8,7 @@ import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StyleSheet, 
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { staffController, ZoneOccupancy } from '../controllers/staff_page_Controller/staffController';
+import { zoneController, ZoneOccupancy } from '../controllers/staff/zone';
 import { ZONE_STATUSES } from '../models/parking_zones';
 import { staffTheme as theme } from '../theme/palette';
 
@@ -30,7 +30,7 @@ function ZoneDetail() {
   const seeded = useRef(false);
 
   const load = useCallback(async () => {
-    const overview = await staffController.getZoneOverview();
+    const overview = await zoneController.overview();
     const found = overview.find((item) => item.id === id) || null;
     setZone(found);
     if (found && !seeded.current) {
@@ -54,7 +54,7 @@ function ZoneDetail() {
   const save = async () => {
     if (!zone) return;
     try {
-      await staffController.updateZone(zone.id, {
+      await zoneController.update(zone.id, {
         zone_name: name,
         total_slots: Number(slots),
         status,
@@ -70,7 +70,7 @@ function ZoneDetail() {
   const adjust = async (delta: number) => {
     if (!zone) return;
     try {
-      await staffController.adjustOccupancy(zone, delta, staffId);
+      await zoneController.adjustOccupancy(zone, delta, staffId);
       await load();
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Cannot update the slot count.', 'error');
@@ -80,7 +80,7 @@ function ZoneDetail() {
   const hold = async () => {
     if (!zone) return;
     try {
-      await staffController.holdSlots(staffId, zone.id, eventTitle, eventStart, eventEnd, Number(eventQty));
+      await zoneController.holdSlots(staffId, zone.id, eventTitle, eventStart, eventEnd, Number(eventQty));
       setEventTitle('');
       showToast('Those slots are now occupied. Passes and the VIP count are unchanged.');
       await load();
@@ -98,7 +98,7 @@ function ZoneDetail() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await staffController.deleteZone(zone.id, staffId);
+            await zoneController.remove(zone.id, staffId);
             showToast(`${zone.name} was removed.`);
             router.setParams({ section: '', id: '' });
           } catch (error: unknown) {

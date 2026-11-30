@@ -6,7 +6,7 @@ import { DbPicker } from '../../component/DbPicker';
 import { ThemedDatePicker } from '../../component/ThemedDatePicker';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { staffController } from '../../controllers/staff_page_Controller/staffController';
+import { penaltyController } from '../../controllers/staff/penalty';
 import { Penalties } from '../../models/penalties';
 import { penaltyNoticeImage } from '../../rules/penaltyNotice';
 import { VIOLATIONS } from '../../rules/violations';
@@ -34,7 +34,7 @@ export default function StaffPenaltyScreen() {
     if (!staffId || !plate.trim() || issuing) return;
     try {
       setIssuing(true);
-      const penalty = await staffController.issuePenalty(plate.trim(), staffId, violation, when.toISOString(), remarks);
+      const penalty = await penaltyController.issue(plate.trim(), staffId, violation, when.toISOString(), remarks);
       setIssued(penalty);
       setRemarks('');
       showToast(`Penalty issued for ${penalty.plate_number}. RM ${Number(penalty.amount).toFixed(2)}.`);

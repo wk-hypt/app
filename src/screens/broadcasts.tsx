@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { staffController } from '../controllers/staff_page_Controller/staffController';
+import { broadcastController } from '../controllers/staff/broadcast';
 import { BroadcastAlert } from '../models/broadcast_alerts';
 import { api } from '../services/api';
 import { staffTheme as theme } from '../theme/palette';
@@ -25,8 +25,7 @@ function BroadcastList({ paused }: { paused: boolean }) {
 
   const load = useCallback(async () => {
     try {
-      const data = await staffController.getDashboard();
-      setNotices(data.notices);
+      setNotices(await broadcastController.list());
       setNote('');
     } catch (error: unknown) {
       setNote(error instanceof Error ? error.message : 'Could not load notices.');
@@ -57,7 +56,7 @@ function BroadcastList({ paused }: { paused: boolean }) {
     try {
       setSaving(true);
       setError('');
-      const rows = await staffController.updateBroadcast(editingId, title.trim(), message.trim(), staffId);
+      const rows = await broadcastController.update(editingId, title.trim(), message.trim(), staffId);
       if (!rows?.length) throw new Error('This broadcast was not updated.');
       showToast('Broadcast updated.');
       setEditingId('');
@@ -73,7 +72,7 @@ function BroadcastList({ paused }: { paused: boolean }) {
     try {
       setSaving(true);
       setError('');
-      await staffController.deleteBroadcast(id, staffId);
+      await broadcastController.remove(id, staffId);
       showToast('Broadcast removed.');
       setConfirmId('');
       if (editingId === id) setEditingId('');
@@ -194,12 +193,12 @@ function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () =
     try {
       setError('');
       if (noticeId) {
-        const rows = await staffController.updateBroadcast(noticeId, title.trim(), message.trim(), staffId);
+        const rows = await broadcastController.update(noticeId, title.trim(), message.trim(), staffId);
         if (!rows?.length) throw new Error('This broadcast was not updated.');
         showToast('Broadcast updated.');
       } else {
         if (!staffId) return;
-        await staffController.broadcast(staffId, title.trim(), message.trim());
+        await broadcastController.send(staffId, title.trim(), message.trim());
         showToast('Broadcast sent. Students will see it on Home.');
         setTitle('');
         setMessage('');
@@ -214,7 +213,7 @@ function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () =
     if (!noticeId) return;
     try {
       setError('');
-      await staffController.deleteBroadcast(noticeId, staffId);
+      await broadcastController.remove(noticeId, staffId);
       showToast('Broadcast removed.');
       setConfirming(false);
       onClose();

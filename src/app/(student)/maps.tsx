@@ -8,8 +8,8 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View
 import { WebView } from 'react-native-webview';
 import { DbPicker } from '../../component/DbPicker';
 import { useAuth } from '../../context/AuthContext';
-import { MapController } from '../../controllers/student_page_Controller/MapController';
-import { parkingController } from '../../controllers/student_page_Controller/parkingController';
+import { MapController } from '../../controllers/student/map';
+import { parkingController } from '../../controllers/student/parking';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { CAMPUS_CENTER, CampusParkingLot, markerForZone, occupancyColor, occupancyLabel, occupancyLevel, zonePhoto } from '../../models/parking_zones';
 import { isVipZoneName, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';

@@ -9,7 +9,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View
 import { DbPicker } from '../component/DbPicker';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { parkingController } from '../controllers/student_page_Controller/parkingController';
+import { parkingController } from '../controllers/student/parking';
 import { parkingStayFee } from '../rules/parkingFees';
 import { ParkingLog } from '../models/parking_logs';
 import { ParkingZone } from '../models/parking_zones';

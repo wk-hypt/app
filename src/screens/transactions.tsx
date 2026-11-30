@@ -6,7 +6,7 @@ import { Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-nati
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { parkingController } from '../controllers/student_page_Controller/parkingController';
+import { parkingController } from '../controllers/student/parking';
 import { Transaction, TransactionType } from '../models/transactions';
 import { api } from '../services/api';
 import { studentTheme as theme } from '../theme/palette';

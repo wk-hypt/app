@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInpu
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { PendingPassView, staffController } from '../controllers/staff_page_Controller/staffController';
+import { passController, PendingPassView } from '../controllers/staff/pass';
 import { api } from '../services/api';
 import { staffTheme as theme } from '../theme/palette';
 
@@ -22,7 +22,7 @@ export default function ApprovalScreen() {
       return;
     }
     const pass = await api.parking_passes.getById(id);
-    setItem(await staffController.toPassView(pass));
+    setItem(await passController.toView(pass));
     setLoading(false);
   }, [id]);
 
@@ -43,7 +43,7 @@ export default function ApprovalScreen() {
         text: 'Confirm',
         onPress: async () => {
           try {
-            await staffController.decidePass(item.pass.id, action === 'Approve' ? 'Approved & Active' : 'Rejected', staffId, action === 'Reject' ? feedback.trim() : undefined);
+            await passController.decide(item.pass.id, action === 'Approve' ? 'Approved & Active' : 'Rejected', staffId, action === 'Reject' ? feedback.trim() : undefined);
             showToast(action === 'Approve' ? 'Pass approved. The student wallet was charged.' : 'Pass rejected. The student was notified.');
             await load();
           } catch (error: unknown) {
@@ -63,7 +63,7 @@ export default function ApprovalScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await staffController.deletePass(item.pass.id);
+            await passController.remove(item.pass.id);
             showToast('Pass record removed.');
             router.setParams({ section: '', id: '' });
           } catch (error: unknown) {

@@ -4,7 +4,7 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { passController } from '../../controllers/student_page_Controller/passController';
+import { passController } from '../../controllers/student/pass';
 import { ParkingPasses } from '../../models/parking_passes';
 import { Vehicles } from '../../models/vehicles';
 import ApplyPassScreen from '../../screens/apply-pass';

@@ -6,7 +6,7 @@ import { Alert, Platform, StyleSheet, Text, TextInput, Pressable, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { parkingController } from '../controllers/student_page_Controller/parkingController';
+import { parkingController } from '../controllers/student/parking';
 import { penaltyNoticeCode } from '../rules/penaltyNotice';
 import { confirmPaymentBiometric } from '../services/biometric';
 import { useLayout } from '../theme/useLayout';

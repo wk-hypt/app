@@ -8,7 +8,7 @@ import { ActivityIndicator, Alert, InputAccessoryView, Keyboard, Platform, Scrol
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { staffController, ZoneOccupancy } from '../../controllers/staff_page_Controller/staffController';
+import { zoneController, ZoneOccupancy } from '../../controllers/staff/zone';
 import ZoneScreen from '../../screens/zone';
 import { staffTheme as theme } from '../../theme/palette';
 
@@ -45,7 +45,7 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
       return;
     }
     try {
-      await staffController.createZone({
+      await zoneController.create({
         id,
         zone_name: zoneName,
         total_slots: slotCount,
@@ -120,7 +120,7 @@ export default function StaffSlotScreen() {
 
   const load = useCallback(async () => {
     try {
-      setZones(await staffController.getZoneOverview());
+      setZones(await zoneController.overview());
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Could not load zones.', 'error');
     } finally {

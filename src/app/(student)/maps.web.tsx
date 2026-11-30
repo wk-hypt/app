@@ -3,8 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { MapController } from '../../controllers/student_page_Controller/MapController';
-import { parkingController } from '../../controllers/student_page_Controller/parkingController';
+import { MapController } from '../../controllers/student/map';
+import { parkingController } from '../../controllers/student/parking';
 import { CampusParkingLot } from '../../models/parking_zones';
 import ParkSession from '../../screens/park';
 

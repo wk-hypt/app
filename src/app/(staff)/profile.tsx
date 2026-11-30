@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, Pressable, View } from 'react-native';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { staffController } from '../../controllers/staff_page_Controller/staffController';
+import { accountController } from '../../controllers/staff/account';
 import AuditScreen from '../../screens/audit';
 import { staffTheme as theme } from '../../theme/palette';
 
@@ -26,7 +26,7 @@ export default function StaffProfileScreen() {
 
   useEffect(() => {
     if (!staff?.staff_id) return;
-    staffController.getStaffMetrics(staff.staff_id).then((data) => {
+    accountController.metrics(staff.staff_id).then((data) => {
       setStaffMetrics({
         approvalsToday: data.approvalsToday,
         overridesCount: data.overridesCount,
@@ -54,7 +54,7 @@ export default function StaffProfileScreen() {
     if (!staff) return;
     try {
       setSaving(true);
-      const updated = await staffController.updateProfile(staff, {
+      const updated = await accountController.updateProfile(staff, {
         full_name: fullName.trim(),
         email: email.trim(),
         department: department.trim(),

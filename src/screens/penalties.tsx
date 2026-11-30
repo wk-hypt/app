@@ -6,7 +6,7 @@ import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { staffController } from '../controllers/staff_page_Controller/staffController';
+import { penaltyController } from '../controllers/staff/penalty';
 import { Penalties } from '../models/penalties';
 import { api } from '../services/api';
 import { staffTheme as theme } from '../theme/palette';
@@ -67,7 +67,7 @@ function PenaltyDetail() {
   const save = async () => {
     if (!id) return;
     try {
-      await staffController.updateUnpaidPenalty(id, plate, reason);
+      await penaltyController.updateUnpaid(id, plate, reason);
       showToast('Penalty details updated.');
       await load();
     } catch (error: unknown) {
@@ -84,7 +84,7 @@ function PenaltyDetail() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await staffController.removeUnpaidPenalty(id);
+            await penaltyController.removeUnpaid(id);
             showToast('Unpaid penalty removed.');
             router.setParams({ section: 'list', id: '' });
           } catch (error: unknown) {

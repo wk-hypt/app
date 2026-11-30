@@ -1,3 +1,4 @@
+import { buckets, listFolder, objectPath, removeObjects } from '../../lib/storage'
 import { supabase } from '../../lib/supabase'
 import { audit_logsRequests } from '../dto/requests/audit_logs'
 import { broadcast_alertsRequests } from '../dto/requests/broadcast_alerts'
@@ -42,12 +43,47 @@ async function accountId(table: 'students' | 'staff', code: string) {
   return code
 }
 
-function roadTaxPath(value: unknown) {
-  const raw = typeof value === 'string' ? value : ''
-  const marker = '/road_tax/'
-  const index = raw.indexOf(marker)
-  if (index === -1) return null
-  return decodeURIComponent(raw.slice(index + marker.length).split('?')[0])
+async function deleteVehicleRecords(carId: string) {
+  const car = await api.vehicles.getById(carId)
+  const [{ data: logs, error: logError }, passes] = await Promise.all([
+    supabase.from('parking_logs').select('id, zone_id, status').eq('vehicle_id', carId),
+    api.parking_passes.getByVehicle(carId),
+  ])
+  if (logError) throw logError
+
+  const parked = new Map<string, number>()
+  for (const log of logs ?? []) {
+    if (String(log.status).toLowerCase() !== 'parked') continue
+    parked.set(log.zone_id, (parked.get(log.zone_id) ?? 0) + 1)
+  }
+  for (const [zoneId, count] of parked) {
+    const zone = await api.parking_zones.getById(zoneId).catch(() => null)
+    if (!zone) continue
+    const next = Math.max(0, Number(zone.occupied_slots || 0) - count)
+    await api.parking_zones.update(zoneId, { occupied_slots: next })
+  }
+
+  const passIds = passes.map((pass) => pass.id)
+  const logIds = (logs ?? []).map((log) => log.id)
+  if (passIds.length) {
+    const { error } = await supabase.from('transactions').update({ pass_id: null }).in('pass_id', passIds)
+    if (error) throw error
+  }
+  if (logIds.length) {
+    const { error } = await supabase.from('transactions').update({ parking_log_id: null }).in('parking_log_id', logIds)
+    if (error) throw error
+  }
+  if (logIds.length) {
+    const { error } = await supabase.from('parking_logs').delete().in('id', logIds)
+    if (error) throw error
+  }
+  if (passIds.length) {
+    const { error } = await supabase.from('parking_passes').delete().in('id', passIds)
+    if (error) throw error
+  }
+
+  const tax = objectPath(car.road_tax_url, buckets.roadTax)
+  if (tax) await removeObjects(buckets.roadTax, [tax])
 }
 
 async function deleteStudentRecords(studentId: string) {
@@ -103,12 +139,9 @@ async function deleteStudentRecords(studentId: string) {
     if (error) throw error
   }
 
-  const taxPaths = vehicles.map((car) => roadTaxPath(car.road_tax_url)).filter((path): path is string => Boolean(path))
-  const folder = `road-tax/${studentId}`
-  const listed = await supabase.storage.from('road_tax').list(folder)
-  const stored = listed.error ? [] : listed.data.map((file) => `${folder}/${file.name}`)
-  const photos = [...new Set([...taxPaths, ...stored])]
-  if (photos.length) await supabase.storage.from('road_tax').remove(photos)
+  const taxPaths = vehicles.map((car) => objectPath(car.road_tax_url, buckets.roadTax)).filter((path): path is string => Boolean(path))
+  const stored = await listFolder(buckets.roadTax, `road-tax/${studentId}`)
+  await removeObjects(buckets.roadTax, [...taxPaths, ...stored])
 
   if (vehicles.length) {
     const { error } = await supabase.from('vehicles').delete().eq('student_id', studentId)
@@ -245,6 +278,7 @@ export const api = {
       return data
     },
     async delete(carId: string): Promise<boolean> {
+      await deleteVehicleRecords(carId)
       const { error } = await supabase.from('vehicles').delete().eq('id', carId)
       if (error) throw error
       return true

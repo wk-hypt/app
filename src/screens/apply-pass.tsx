@@ -7,7 +7,7 @@ import { ScreenHeader } from '../component/ScreenHeader';
 import { ThemedDatePicker } from '../component/ThemedDatePicker';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
-import { passController } from '../controllers/student_page_Controller/passController';
+import { passController } from '../controllers/student/pass';
 import { PassType } from '../models/parking_passes';
 import { Vehicles } from '../models/vehicles';
 import { MONTHLY_PASS_FEE, semesterPassFee, YEARLY_PASS_FEE } from '../rules/parkingFees';

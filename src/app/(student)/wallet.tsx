@@ -7,7 +7,7 @@ import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StatusBar, S
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { parkingController } from '../../controllers/student_page_Controller/parkingController';
+import { parkingController } from '../../controllers/student/parking';
 import { Penalties } from '../../models/penalties';
 import PayScreen from '../../screens/pay';
 import TransactionsScreen from '../../screens/transactions';

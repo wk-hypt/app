@@ -7,8 +7,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { AccountController } from '../../controllers/student_page_Controller/AccountController';
-import { passController } from '../../controllers/student_page_Controller/passController';
+import { AccountController } from '../../controllers/student/account';
+import { passController } from '../../controllers/student/pass';
 import { ParkingLog } from '../../models/parking_logs';
 import { Vehicles } from '../../models/vehicles';
 import { api } from '../../services/api';
@@ -214,7 +214,7 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
   };
   const remove = () => {
     if (!id) return;
-    Alert.alert('Delete vehicle', `Remove ${plateNumber}?`, [
+    Alert.alert('Delete vehicle', `Remove ${plateNumber}? Its passes and parking sessions are removed with it. The wallet balance stays as it is.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
         try {

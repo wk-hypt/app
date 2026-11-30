@@ -4,7 +4,7 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { showToast } from '../../component/Toast';
-import { PendingPassView, staffController } from '../../controllers/staff_page_Controller/staffController';
+import { passController, PendingPassView } from '../../controllers/staff/pass';
 import ApprovalScreen from '../../screens/approval';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
@@ -33,14 +33,14 @@ export default function StaffApprovalsScreen() {
   const load = useCallback(async () => {
     try {
       const [pending, approved, rejected] = await Promise.all([
-        staffController.getPendingPasses(),
+        passController.pending(),
         api.parking_passes.getByStatus('Approved & Active'),
         api.parking_passes.getByStatus('Rejected'),
       ]);
       setGroups({
         Pending: pending,
-        'Approved & Active': await Promise.all(approved.map((pass) => staffController.toPassView(pass))),
-        Rejected: await Promise.all(rejected.map((pass) => staffController.toPassView(pass))),
+        'Approved & Active': await Promise.all(approved.map((pass) => passController.toView(pass))),
+        Rejected: await Promise.all(rejected.map((pass) => passController.toView(pass))),
       });
     } catch (error: any) {
       showToast(error.message || 'Could not load applications.', 'error');

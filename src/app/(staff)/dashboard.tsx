@@ -6,7 +6,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
-import { staffController } from '../../controllers/staff_page_Controller/staffController';
+import { accountController } from '../../controllers/staff/account';
+import { broadcastController } from '../../controllers/staff/broadcast';
+import { dashboardController } from '../../controllers/staff/dashboard';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
 import { ParkingPasses } from '../../models/parking_passes';
 import { ParkingZone } from '../../models/parking_zones';
@@ -30,7 +32,7 @@ function SendBroadcast({ onClose }: { onClose: () => void }) {
       return;
     }
     try {
-      await staffController.broadcast(staffId, title.trim(), message.trim());
+      await broadcastController.send(staffId, title.trim(), message.trim());
       showToast('Broadcast sent. Students will see it on Home.');
       setTitle('');
       setMessage('');
@@ -79,7 +81,7 @@ function RemoveStudent() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await staffController.deactivateStudent(studentToRemove, staffId);
+            await accountController.removeStudent(studentToRemove, staffId);
             setStudentToRemove('');
             showToast('The student account has been deleted.');
             await load();
@@ -117,12 +119,12 @@ function RemoveStudent() {
 }
 
 function ParkingLogList() {
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof staffController.currentSessions>>>([]);
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof dashboardController.currentSessions>>>([]);
   const [note, setNote] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      staffController.currentSessions()
+      dashboardController.currentSessions()
         .then(setRows)
         .catch((error: unknown) => setNote(error instanceof Error ? error.message : 'Could not load parking logs.'));
     }, 0);
@@ -177,7 +179,7 @@ export default function StaffDashboardScreen() {
 
   const load = useCallback(async () => {
     try {
-      const data = await staffController.getDashboard();
+      const data = await dashboardController.load();
       setStats({
         totalCapacity: data.totalCapacity,
         occupiedSlots: data.occupiedSlots,
