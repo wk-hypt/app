@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
@@ -45,9 +45,9 @@ function SendBroadcast({ open, onClose }: { open: boolean; onClose: () => void }
     <EntrySheet open={open} onClose={onClose} title="Send a broadcast" subtitle="Students see the title and message on Home.">
       <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.sheetInput} />
       <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.sheetInput, styles.sheetMessage]} />
-      <TouchableOpacity style={styles.sheetButton} onPress={send}>
+      <Pressable style={({ pressed }) => [styles.sheetButton, pressed ? { opacity: 0.7 } : null]} onPress={send}>
         <Text style={styles.sheetButtonText}>Send to students</Text>
-      </TouchableOpacity>
+      </Pressable>
     </EntrySheet>
   );
 }
@@ -100,18 +100,18 @@ function RemoveStudent() {
       {listed.map((student) => {
         const selected = student.student_id === studentToRemove;
         return (
-          <TouchableOpacity key={student.student_id} style={[styles.studentRow, selected && styles.studentRowOn]} onPress={() => setStudentToRemove(student.student_id)}>
+          <Pressable key={student.student_id} style={({ pressed }) => [[styles.studentRow, selected && styles.studentRowOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setStudentToRemove(student.student_id)}>
             <View style={{ flex: 1 }}>
               <Text style={styles.activityTitle}>{student.full_name || 'Student'}</Text>
               <Text style={styles.muted}>{student.student_id}{student.email ? ` · ${student.email}` : ''}</Text>
             </View>
             {selected ? <Ionicons name="checkmark-circle" size={20} color={theme.accent} /> : null}
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
-      <TouchableOpacity style={styles.sheetDanger} onPress={remove}>
+      <Pressable style={({ pressed }) => [styles.sheetDanger, pressed ? { opacity: 0.7 } : null]} onPress={remove}>
         <Text style={styles.sheetDangerText}>Delete student account</Text>
-      </TouchableOpacity>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -230,13 +230,13 @@ export default function StaffDashboardScreen() {
           <Text style={styles.hello}>Hello, {displayName}</Text>
           <Text style={styles.helloSub}>Smart Parking Management</Text>
         </View>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => router.setParams({ section: 'notices' })}>
+        <Pressable style={({ pressed }) => [styles.iconBtn, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'notices' })}>
           <Ionicons name="notifications-outline" size={20} color={theme.accent} />
           {notices.length > 0 ? <View style={styles.dot} /> : null}
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.avatar} onPress={() => router.navigate('/profile')}>
+        </Pressable>
+        <Pressable style={({ pressed }) => [styles.avatar, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate('/profile')}>
           <Text style={styles.avatarText}>{displayName.slice(0, 1).toUpperCase()}</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <LinearGradient colors={['#8B5CF6', '#6D28D9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
@@ -262,7 +262,7 @@ export default function StaffDashboardScreen() {
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <TouchableOpacity onPress={() => router.navigate('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+        <Pressable onPress={() => router.navigate('/slot')} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.link}>See All</Text></Pressable>
       </View>
       <View style={styles.actions}>
         {[
@@ -271,18 +271,18 @@ export default function StaffDashboardScreen() {
           { label: 'Issue\nPenalty', icon: 'warning-outline' as const, onPress: () => router.navigate('/penalty') },
           { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: () => router.setParams({ section: 'broadcast' }) },
         ].map((item) => (
-          <TouchableOpacity key={item.label} style={styles.action} onPress={item.onPress}>
+          <Pressable key={item.label} style={({ pressed }) => [styles.action, pressed ? { opacity: 0.7 } : null]} onPress={item.onPress}>
             <View style={styles.actionIcon}>
               <Ionicons name={item.icon} size={22} color={theme.accent} />
             </View>
             <Text style={styles.actionLabel}>{item.label}</Text>
-          </TouchableOpacity>
+          </Pressable>
         ))}
       </View>
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Zone Overview</Text>
-        <TouchableOpacity onPress={() => router.navigate('/slot')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+        <Pressable onPress={() => router.navigate('/slot')} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.link}>See All</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.zoneRow}>
         {zones.map((zone) => {
@@ -291,18 +291,18 @@ export default function StaffDashboardScreen() {
           const percent = total > 0 ? Math.round((occupied / total) * 100) : 0;
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           return (
-            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.navigate({ pathname: '/slot', params: { section: 'zone', id: zone.id } })}>
+            <Pressable key={zone.id} style={({ pressed }) => [styles.zoneCard, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate({ pathname: '/slot', params: { section: 'zone', id: zone.id } })}>
               <Text style={styles.zoneName} numberOfLines={1}>{zone.zone_name}</Text>
               <Text style={styles.zoneCount}>{occupied}/{total}</Text>
               <Text style={[styles.zonePercent, { color: closed ? '#64748B' : heat(percent) }]}>{closed ? zone.status : `${percent}%`}</Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </ScrollView>
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Recent Activity</Text>
-        <TouchableOpacity onPress={() => router.navigate('/approvals')}><Text style={styles.link}>See All</Text></TouchableOpacity>
+        <Pressable onPress={() => router.navigate('/approvals')} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.link}>See All</Text></Pressable>
       </View>
       {recentPasses.length === 0 ? <Text style={styles.muted}>No recent pass activity yet.</Text> : null}
       {recentPasses.map((pass) => {
@@ -326,13 +326,13 @@ export default function StaffDashboardScreen() {
         { label: 'Audit trail', section: 'audit' },
         { label: 'Remove a student', section: 'remove' },
       ].map((item) => (
-        <TouchableOpacity key={item.section} style={styles.activity} onPress={() => router.setParams({ section: item.section })}>
+        <Pressable key={item.section} style={({ pressed }) => [styles.activity, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: item.section })}>
           <Text style={styles.activityTitle}>{item.label}</Text>
           <Text style={styles.link}>Open</Text>
-        </TouchableOpacity>
+        </Pressable>
       ))}
 
-      <TouchableOpacity style={styles.banner} onPress={() => router.setParams({ section: 'broadcast' })}>
+      <Pressable style={({ pressed }) => [styles.banner, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'broadcast' })}>
         <View style={{ flex: 1 }}>
           <Text style={styles.bannerTitle}>Keep Our Campus{'\n'}Parking Orderly</Text>
           <Text style={styles.bannerSub}>Report congestion to every student.</Text>
@@ -340,7 +340,7 @@ export default function StaffDashboardScreen() {
         <View style={styles.bannerIcon}>
           <Ionicons name="megaphone" size={26} color={theme.accent} />
         </View>
-      </TouchableOpacity>
+      </Pressable>
     </ScrollView>
     <SendBroadcast open={section === 'broadcast'} onClose={() => router.setParams({ section: '' })} />
     </>

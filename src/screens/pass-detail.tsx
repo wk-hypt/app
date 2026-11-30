@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -90,22 +90,22 @@ export default function PassDetailScreen() {
           <Text style={styles.line}>{plate}</Text>
           <Text style={styles.meta}>{pass.valid_from?.slice(0, 10)} – {pass.valid_until?.slice(0, 10)}</Text>
           {pass.status === 'Pending' ? (
-            <TouchableOpacity style={styles.cancel} onPress={cancel}>
+            <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={cancel}>
               <Text style={styles.cancelText}>Cancel application</Text>
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
           {canRefund ? (
-            <TouchableOpacity style={styles.cancel} onPress={cancel}>
+            <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={cancel}>
               <Text style={styles.cancelText}>Cancel and refund</Text>
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
           {pass.status === 'Approved & Active' && !canRefund ? (
             <Text style={styles.meta}>A refund is available after this pass has been active for 15 days.</Text>
           ) : null}
           {canDelete ? (
-            <TouchableOpacity style={styles.cancel} onPress={remove}>
+            <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={remove}>
               <Text style={styles.cancelText}>Delete pass</Text>
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
         </View>
       ) : <Text style={styles.meta}>This pass is no longer on the account.</Text>}

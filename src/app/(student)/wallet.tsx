@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { EntrySheet } from '../../component/EntrySheet';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
@@ -40,9 +40,9 @@ function MyFines() {
       <ScreenHeader onBack={() => router.setParams({ section: '' })} title="My penalties" subtitle="Fines on this account. Scan the notice to pay." fallback="/wallet" tint={theme.hero} />
       <View style={styles.fineFilters}>
         {(['unpaid', 'paid'] as const).map((value) => (
-          <TouchableOpacity key={value} style={[styles.fineFilter, status === value && styles.fineFilterOn]} onPress={() => setStatus(value)}>
+          <Pressable key={value} style={({ pressed }) => [[styles.fineFilter, status === value && styles.fineFilterOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setStatus(value)}>
             <Text style={[styles.fineFilterText, status === value && styles.fineFilterTextOn]}>{value === 'unpaid' ? 'Unpaid' : 'Paid'}</Text>
-          </TouchableOpacity>
+          </Pressable>
         ))}
       </View>
       {rows.length === 0 ? <Text style={styles.fineEmpty}>No penalties on this account.</Text> : null}
@@ -97,9 +97,9 @@ function TopUpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       </View>
       <View style={styles.amounts}>
         {['20', '50', '100'].map((value) => (
-          <TouchableOpacity key={value} style={[styles.amountChip, amount === value && styles.amountChipOn]} onPress={() => setAmount(value)}>
+          <Pressable key={value} style={({ pressed }) => [[styles.amountChip, amount === value && styles.amountChipOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setAmount(value)}>
             <Text style={[styles.amountChipText, amount === value && styles.amountChipTextOn]}>RM {value}</Text>
-          </TouchableOpacity>
+          </Pressable>
         ))}
       </View>
       <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Other amount" placeholderTextColor={theme.muted} style={styles.field} />
@@ -107,15 +107,15 @@ function TopUpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       {Platform.OS === 'ios' ? (
         <InputAccessoryView nativeID={topUpAccessoryId}>
           <View style={styles.accessory}>
-            <TouchableOpacity onPress={() => Keyboard.dismiss()}>
+            <Pressable onPress={() => Keyboard.dismiss()} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
               <Text style={styles.accessoryText}>Done</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </InputAccessoryView>
       ) : null}
-      <TouchableOpacity style={styles.topButton} onPress={submit} disabled={topping}>
+      <Pressable style={({ pressed }) => [styles.topButton, pressed ? { opacity: 0.7 } : null]} onPress={submit} disabled={topping}>
         <Text style={styles.topButtonText}>{topping ? 'Adding...' : 'Add to wallet'}</Text>
-      </TouchableOpacity>
+      </Pressable>
     </EntrySheet>
   );
 }
@@ -175,31 +175,31 @@ export default function WalletScreen() {
           </Text>
         </LinearGradient>
         {activated === false ? (
-          <TouchableOpacity style={styles.activate} onPress={activate} disabled={activating}>
+          <Pressable style={({ pressed }) => [styles.activate, pressed ? { opacity: 0.7 } : null]} onPress={activate} disabled={activating}>
             <Text style={styles.topButtonText}>{activating ? 'Activating...' : 'Activate wallet'}</Text>
-          </TouchableOpacity>
+          </Pressable>
         ) : null}
         <View style={styles.shortcuts}>
           {activated ? (
             <>
-              <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'pay' })}>
+              <Pressable style={({ pressed }) => [styles.shortcut, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'pay' })}>
                 <View style={styles.shortcutIcon}><MaterialIcons name="qr-code" color={theme.hero} size={20} /></View>
                 <Text style={styles.shortcutLabel}>Scan to Pay</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'topup' })}>
+              </Pressable>
+              <Pressable style={({ pressed }) => [styles.shortcut, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'topup' })}>
                 <View style={styles.shortcutIcon}><MaterialIcons name="north" color={theme.hero} size={20} /></View>
                 <Text style={styles.shortcutLabel}>Top Up</Text>
-              </TouchableOpacity>
+              </Pressable>
             </>
           ) : null}
-          <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'transactions' })}>
+          <Pressable style={({ pressed }) => [styles.shortcut, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'transactions' })}>
             <View style={styles.shortcutIcon}><MaterialIcons name="receipt-long" color={theme.hero} size={20} /></View>
             <Text style={styles.shortcutLabel}>History</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.shortcut} onPress={() => router.setParams({ section: 'fines' })}>
+          </Pressable>
+          <Pressable style={({ pressed }) => [styles.shortcut, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'fines' })}>
             <View style={styles.shortcutIcon}><MaterialIcons name="warning" color={theme.hero} size={20} /></View>
             <Text style={styles.shortcutLabel}>Penalties</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </ScrollView>
       <TopUpSheet

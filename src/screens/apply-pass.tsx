@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DbPicker } from '../component/DbPicker';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { ThemedDatePicker } from '../component/ThemedDatePicker';
@@ -116,9 +116,9 @@ export default function ApplyPassScreen() {
         {PASS_TYPES.map((type) => {
           const on = selectedType === type;
           return (
-            <TouchableOpacity key={type} style={[styles.chip, on && styles.chipOn]} onPress={() => setSelectedType(type)}>
+            <Pressable key={type} style={({ pressed }) => [[styles.chip, on && styles.chipOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setSelectedType(type)}>
               <Text style={[styles.chipText, on && styles.chipTextOn]}>{type}</Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </View>
@@ -140,24 +140,24 @@ export default function ApplyPassScreen() {
       {selectedType === 'Semester' ? (
         <View style={styles.card}>
           <Text style={styles.label}>Semester start</Text>
-          <TouchableOpacity style={styles.dateField} onPress={() => { setDraft(parseDateKey(semesterFrom)); setPicking('from'); }}>
+          <Pressable style={({ pressed }) => [styles.dateField, pressed ? { opacity: 0.7 } : null]} onPress={() => { setDraft(parseDateKey(semesterFrom)); setPicking('from'); }}>
             <MaterialIcons name="calendar-today" color={theme.hero} size={18} />
             <Text style={styles.dateText}>{semesterFrom || 'Choose start date'}</Text>
-          </TouchableOpacity>
+          </Pressable>
           <Text style={styles.label}>Semester end</Text>
-          <TouchableOpacity style={styles.dateField} onPress={() => { setDraft(parseDateKey(semesterUntil)); setPicking('until'); }}>
+          <Pressable style={({ pressed }) => [styles.dateField, pressed ? { opacity: 0.7 } : null]} onPress={() => { setDraft(parseDateKey(semesterUntil)); setPicking('until'); }}>
             <MaterialIcons name="calendar-today" color={theme.hero} size={18} />
             <Text style={styles.dateText}>{semesterUntil || 'Choose end date'}</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       ) : null}
       <View style={styles.card}>
         <Text style={styles.validity}>{validity}</Text>
         <Text style={styles.hint}>Staff approval keeps a semester’s dates and charges the wallet. Monthly and yearly start on the approval day.</Text>
       </View>
-      <TouchableOpacity style={styles.primary} onPress={handleApply} disabled={applying}>
+      <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={handleApply} disabled={applying}>
         <Text style={styles.primaryText}>{applying ? 'Submitting...' : 'Submit application'}</Text>
-      </TouchableOpacity>
+      </Pressable>
       <Modal visible={picking !== null} transparent animationType="fade" onRequestClose={() => setPicking(null)}>
         <View style={[styles.backdrop, (layout.tablet || layout.landscape) && styles.backdropCenter]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(null)} />
@@ -181,9 +181,9 @@ export default function ApplyPassScreen() {
                 }}
               />
             ) : null}
-            <TouchableOpacity style={styles.primary} onPress={() => setPicking(null)}>
+            <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => setPicking(null)}>
               <Text style={styles.primaryText}>Done</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
       </Modal>

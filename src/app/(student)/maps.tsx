@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { DbPicker } from '../../component/DbPicker';
 import { useAuth } from '../../context/AuthContext';
@@ -224,24 +224,24 @@ export default function StudentMapScreen() {
         {zones.map((zone) => {
           const selected = selectedZone?.id === zone.id;
           return (
-            <TouchableOpacity
+            <Pressable
               key={zone.id}
-              style={[styles.lotChip, selected && styles.lotChipActive]}
+              style={({ pressed }) => [[styles.lotChip, selected && styles.lotChipActive], pressed ? { opacity: 0.7 } : null]}
               onPress={() => focusZone(zone)}
             >
               <Text style={[styles.lotChipArea, selected && styles.lotChipAreaActive]}>{zone.area}</Text>
               <Text style={[styles.lotChipName, selected && styles.lotChipNameActive]} numberOfLines={2}>
                 {zone.zone_name}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </ScrollView>
 
       {selectedZone && (
         <BlurView intensity={80} tint="light" style={styles.cardOverlay}>
-          <TouchableOpacity
-            style={styles.panelHandle}
+          <Pressable
+            style={({ pressed }) => [styles.panelHandle, pressed ? { opacity: 0.7 } : null]}
             onPress={() => setPanelOpen((open) => !open)}
             accessibilityRole="button"
             accessibilityLabel={panelOpen ? 'Collapse zone details' : 'Expand zone details'}
@@ -254,7 +254,7 @@ export default function StudentMapScreen() {
               </View>
               <Ionicons name={panelOpen ? 'chevron-down' : 'chevron-up'} size={22} color="#16324F" />
             </View>
-          </TouchableOpacity>
+          </Pressable>
           {panelOpen ? (
             <>
               <Image source={zonePhoto(selectedZone.id, selectedZone.photo_url)} style={styles.zonePhoto} contentFit="cover" />
@@ -274,13 +274,13 @@ export default function StudentMapScreen() {
                   </Text>
                 )}
               </View>
-              <TouchableOpacity
-                style={styles.navButton}
+              <Pressable
+                style={({ pressed }) => [styles.navButton, pressed ? { opacity: 0.7 } : null]}
                 onPress={() => handleNavigate(selectedZone.latitude, selectedZone.longitude, selectedZone.zone_name)}
               >
                 <Ionicons name="navigate" size={20} color="#FFFFFF" />
                 <Text style={styles.navButtonText}>Navigate</Text>
-              </TouchableOpacity>
+              </Pressable>
             </>
           ) : (
             <Text style={styles.zoneSub}>
@@ -290,12 +290,12 @@ export default function StudentMapScreen() {
             </Text>
           )}
           {studentId ? (
-            <TouchableOpacity
-              style={styles.secondaryButton}
+            <Pressable
+              style={({ pressed }) => [styles.secondaryButton, pressed ? { opacity: 0.7 } : null]}
               onPress={() => router.setParams({ section: 'park', zone: parkedZoneId || selectedZone.id })}
             >
               <Text style={styles.secondaryButtonText}>{parkedZoneId ? 'Parking session' : 'Register parking'}</Text>
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
         </BlurView>
       )}

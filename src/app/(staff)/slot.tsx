@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
@@ -74,7 +74,7 @@ function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void })
       <TextInput placeholder="Latitude" placeholderTextColor={theme.muted} value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" style={styles.sheetInput} />
       <TextInput placeholder="Longitude" placeholderTextColor={theme.muted} value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" style={styles.sheetInput} />
       {photoUri ? <Image source={{ uri: photoUri }} style={styles.sheetPhoto} contentFit="cover" /> : null}
-      <TouchableOpacity onPress={async () => {
+      <Pressable onPress={async () => {
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
         const asset = result.canceled ? null : result.assets[0];
         if (asset?.uri && asset.base64) {
@@ -82,12 +82,12 @@ function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void })
           setPhotoBase64(asset.base64);
           setPhotoMime(asset.mimeType ?? null);
         }
-      }}>
+      }} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
         <Text style={styles.sheetLink}>{photoUri ? 'Change zone photo' : 'Upload zone photo'}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.sheetButton} onPress={create}>
+      </Pressable>
+      <Pressable style={({ pressed }) => [styles.sheetButton, pressed ? { opacity: 0.7 } : null]} onPress={create}>
         <Text style={styles.sheetButtonText}>Create zone</Text>
-      </TouchableOpacity>
+      </Pressable>
     </EntrySheet>
   );
 }
@@ -141,9 +141,9 @@ export default function StaffSlotScreen() {
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Text style={styles.title}>Parking Slots</Text>
-        <TouchableOpacity style={styles.headerBtn} onPress={() => router.setParams({ section: 'add' })}>
+        <Pressable style={({ pressed }) => [styles.headerBtn, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'add' })}>
           <Ionicons name="add" size={20} color={theme.accent} />
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <View style={styles.search}>
@@ -157,7 +157,7 @@ export default function StaffSlotScreen() {
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           const color = closed ? '#64748B' : heat(percent);
           return (
-            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.setParams({ section: 'zone', id: zone.id })}>
+            <Pressable key={zone.id} style={({ pressed }) => [styles.zoneCard, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'zone', id: zone.id })}>
               <View style={styles.zoneTop}>
                 <Text style={styles.zoneName} numberOfLines={1}>{zone.name}</Text>
                 <View style={styles.carBubble}><Ionicons name="car-sport" size={16} color={color} /></View>
@@ -165,7 +165,7 @@ export default function StaffSlotScreen() {
               <Text style={styles.zoneCount}>{zone.occupiedSlots}/{zone.totalSlots}</Text>
               <View style={styles.track}><View style={[styles.fill, { width: `${percent}%`, backgroundColor: color }]} /></View>
               <Text style={[styles.percent, { color }]}>{closed ? zone.status : `${percent}%`}</Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </View>

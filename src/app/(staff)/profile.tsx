@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, Pressable, View } from 'react-native';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staff_page_Controller/staffController';
@@ -77,9 +77,9 @@ export default function StaffProfileScreen() {
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <View style={{ width: 36 }} />
-        <TouchableOpacity style={styles.gear} onPress={() => setEditing((open) => !open)}>
+        <Pressable style={({ pressed }) => [styles.gear, pressed ? { opacity: 0.7 } : null]} onPress={() => setEditing((open) => !open)}>
           <Ionicons name="settings-outline" size={20} color={theme.accent} />
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <View style={styles.hero}>
@@ -119,19 +119,19 @@ export default function StaffProfileScreen() {
       </View>
 
       <View style={styles.card}>
-        <TouchableOpacity style={styles.menuRow} onPress={() => setEditing((open) => !open)}>
+        <Pressable style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.7 } : null]} onPress={() => setEditing((open) => !open)}>
           <View style={styles.infoIcon}><Ionicons name="create-outline" size={16} color={theme.accent} /></View>
           <Text style={styles.menuText}>Edit Profile</Text>
           <Ionicons name="chevron-forward" size={16} color={theme.muted} />
-        </TouchableOpacity>
+        </Pressable>
         {editing ? (
           <View style={styles.form}>
             <TextInput value={fullName} onChangeText={setFullName} placeholder="Full name" placeholderTextColor={theme.muted} style={styles.input} />
             <TextInput value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
             <TextInput value={department} onChangeText={setDepartment} placeholder="Department" placeholderTextColor={theme.muted} style={styles.input} />
-            <TouchableOpacity style={styles.save} disabled={saving || !staff} onPress={save}>
+            <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} disabled={saving || !staff} onPress={save}>
               <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save profile'}</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         ) : null}
         <View style={styles.menuRow}>
@@ -139,17 +139,17 @@ export default function StaffProfileScreen() {
           <Text style={styles.menuText}>{isOnDuty ? 'On duty' : 'Off duty'}</Text>
           <Switch value={isOnDuty} onValueChange={toggleShiftStatus} trackColor={{ true: '#C4B5FD', false: '#E7E0F4' }} thumbColor={isOnDuty ? theme.accent : '#FFFFFF'} />
         </View>
-        <TouchableOpacity style={styles.menuRow} onPress={() => router.setParams({ section: 'audit' })}>
+        <Pressable style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'audit' })}>
           <View style={styles.infoIcon}><Ionicons name="document-text-outline" size={16} color={theme.accent} /></View>
           <Text style={styles.menuText}>Audit report</Text>
           <Ionicons name="chevron-forward" size={16} color={theme.muted} />
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
-      <TouchableOpacity style={styles.logout} onPress={handleSignOut}>
+      <Pressable style={({ pressed }) => [styles.logout, pressed ? { opacity: 0.7 } : null]} onPress={handleSignOut}>
         <Ionicons name="log-out-outline" size={18} color="#DC2626" />
         <Text style={styles.logoutText}>Log Out</Text>
-      </TouchableOpacity>
+      </Pressable>
     </ScrollView>
   );
 }

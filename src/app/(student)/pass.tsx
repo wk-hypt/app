@@ -2,7 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { passController } from '../../controllers/student_page_Controller/passController';
 import { ParkingPasses } from '../../models/parking_passes';
@@ -48,15 +48,15 @@ export default function StudentPassScreen() {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Text style={styles.title}>My passes</Text>
-      <TouchableOpacity style={styles.primary} onPress={() => router.setParams({ section: 'apply', id: '' })}>
+      <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'apply', id: '' })}>
         <Text style={styles.primaryText}>Apply for a pass</Text>
         <MaterialIcons name="arrow-forward" color="#FFFFFF" size={18} />
-      </TouchableOpacity>
+      </Pressable>
       {passes.length === 0 ? <Text style={styles.hint}>No applications yet.</Text> : null}
       {passes.map((item) => {
         const active = item.status === 'Approved & Active';
         return (
-          <TouchableOpacity key={item.id} style={styles.passRow} onPress={() => router.setParams({ section: 'detail', id: item.id })}>
+          <Pressable key={item.id} style={({ pressed }) => [styles.passRow, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'detail', id: item.id })}>
             <View style={[styles.passIcon, { backgroundColor: active ? '#E8F8EF' : theme.soft }]}>
               <MaterialIcons name={active ? 'check-circle' : 'schedule'} color={active ? theme.success : theme.hero} size={18} />
             </View>
@@ -65,7 +65,7 @@ export default function StudentPassScreen() {
               <Text style={styles.hint}>{cars.find((car) => car.id === item.vehicle_id)?.plate_number || '—'} · {item.valid_from?.slice(0, 10)} – {item.valid_until?.slice(0, 10)}</Text>
             </View>
             <Text style={styles.status}>{item.status}</Text>
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </ScrollView>

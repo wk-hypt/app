@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/student_page_Controller/MapController';
 import { parkingController } from '../../controllers/student_page_Controller/parkingController';
@@ -48,20 +48,20 @@ function WebParking() {
       {loading ? <ActivityIndicator color="#2E8AD4" style={{ marginTop: 24 }} /> : null}
 
       {parkedZoneId ? (
-        <TouchableOpacity style={styles.session} onPress={() => openParking(parkedZoneId)}>
+        <Pressable style={({ pressed }) => [styles.session, pressed ? { opacity: 0.7 } : null]} onPress={() => openParking(parkedZoneId)}>
           <View style={{ flex: 1 }}>
             <Text style={styles.sessionTitle}>Parking session</Text>
             <Text style={styles.sessionMeta}>View, cancel within 15 minutes, or exit and pay.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color="#2E8AD4" />
-        </TouchableOpacity>
+        </Pressable>
       ) : null}
 
       <Text style={styles.heading}>Register parking</Text>
       {zones.map((zone) => {
         const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
         return (
-          <TouchableOpacity key={zone.id} style={styles.zone} onPress={() => openParking(zone.id)}>
+          <Pressable key={zone.id} style={({ pressed }) => [styles.zone, pressed ? { opacity: 0.7 } : null]} onPress={() => openParking(zone.id)}>
             <View style={{ flex: 1 }}>
               <Text style={styles.zoneName}>{zone.zone_name}</Text>
               <Text style={styles.zoneMeta}>
@@ -69,7 +69,7 @@ function WebParking() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#8AA4B8" />
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
       {!loading && zones.length === 0 ? <Text style={styles.zoneMeta}>No parking zones were returned.</Text> : null}

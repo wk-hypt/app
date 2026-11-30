@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 import { useState } from 'react'
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native'
 import { AuthController } from '../controllers/AuthController'
 import { AuthUser, UserRole } from '../models/user'
 
@@ -81,19 +81,19 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
         <BlurView intensity={50} tint="light" style={styles.loginCard}>
           
           <View style={styles.roleContainer}>
-            <TouchableOpacity 
-              style={[styles.roleTab, role === 'student' && styles.activeRoleTab]}
+            <Pressable 
+              style={({ pressed }) => [[styles.roleTab, role === 'student' && styles.activeRoleTab], pressed ? { opacity: 0.7 } : null]}
               onPress={() => selectRole('student')}
             >
               <Text style={[styles.roleText, role === 'student' && styles.activeRoleText, role === 'student' && { color: '#1D74B8' }]}>Student</Text>
-            </TouchableOpacity>
+            </Pressable>
 
-            <TouchableOpacity 
-              style={[styles.roleTab, role === 'staff' && styles.activeRoleTab]}
+            <Pressable 
+              style={({ pressed }) => [[styles.roleTab, role === 'staff' && styles.activeRoleTab], pressed ? { opacity: 0.7 } : null]}
               onPress={() => selectRole('staff')}
             >
               <Text style={[styles.roleText, role === 'staff' && styles.activeRoleText, role === 'staff' && { color: '#7C3AED' }]}>Staff</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           {!resetting && isSignUp && (
@@ -139,20 +139,20 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                     autoCapitalize="none"
                     style={styles.passwordInput}
                   />
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => setShowPassword(!showPassword)}
-                    style={styles.eyeIconContainer}
+                    style={({ pressed }) => [styles.eyeIconContainer, pressed ? { opacity: 0.7 } : null]}
                   >
                     <Ionicons
                       name={showPassword ? "eye-off" : "eye"}
                       size={22}
                       color="#64748B"
                     />
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
                 {role === 'student' && !isSignUp ? (
-                  <TouchableOpacity
-                    style={styles.forgotWrap}
+                  <Pressable
+                    style={({ pressed }) => [styles.forgotWrap, pressed ? { opacity: 0.7 } : null]}
                     onPress={() => {
                       setIdentifier('')
                       setPassword('')
@@ -163,45 +163,45 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                     }}
                   >
                     <Text style={styles.forgotText}>Forgot password?</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 ) : null}
               </View>
 
-              <TouchableOpacity
-                style={[styles.button, role === 'staff' && { backgroundColor: '#7C3AED', boxShadow: '0 6px 14px rgba(124, 58, 237, 0.28)' }, loading && styles.buttonDisabled]}
+              <Pressable
+                style={({ pressed }) => [[styles.button, role === 'staff' && { backgroundColor: '#7C3AED', boxShadow: '0 6px 14px rgba(124, 58, 237, 0.28)' }, loading && styles.buttonDisabled], pressed ? { opacity: 0.7 } : null]}
                 onPress={onSubmit}
                 disabled={loading}
               >
                 <Text style={styles.buttonText}>
                   {loading ? 'Processing...' : isSignUp ? 'Register Account' : 'Sign in'}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </>
           )}
 
           {role === 'student' && !resetting && (
-            <TouchableOpacity 
+            <Pressable 
               onPress={() => setIsSignUp(!isSignUp)} 
-              style={styles.switchModeContainer}
+              style={({ pressed }) => [styles.switchModeContainer, pressed ? { opacity: 0.7 } : null]}
             >
               <Text style={styles.switchModeText}>
                 {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           )}
 
           {role === 'student' && resetting && (
-            <TouchableOpacity
+            <Pressable
               onPress={() => {
                 setResetting(false)
                 setCodeSent(false)
                 setResetCode('')
                 setNewPassword('')
               }}
-              style={styles.switchModeContainer}
+              style={({ pressed }) => [styles.switchModeContainer, pressed ? { opacity: 0.7 } : null]}
             >
               <Text style={styles.forgotText}>Back to sign in</Text>
-            </TouchableOpacity>
+            </Pressable>
           )}
 
           {resetting && role === 'student' && (
@@ -222,8 +222,8 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                   </View>
                 </>
               ) : null}
-              <TouchableOpacity
-                style={styles.button}
+              <Pressable
+                style={({ pressed }) => [styles.button, pressed ? { opacity: 0.7 } : null]}
                 onPress={async () => {
                   if (!codeSent) {
                     const sent = await AuthController.requestPasswordReset(resetEmail)
@@ -240,7 +240,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 }}
               >
                 <Text style={styles.buttonText}>{codeSent ? 'Reset password' : 'Send code'}</Text>
-              </TouchableOpacity>
+              </Pressable>
             </>
           )}
 

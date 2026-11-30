@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -121,7 +121,7 @@ function ZoneDetail() {
           </View>
           <Text style={styles.section}>Update this zone</Text>
           {photoUri ? <Image source={{ uri: photoUri }} style={styles.photo} contentFit="cover" /> : null}
-          <TouchableOpacity onPress={async () => {
+          <Pressable onPress={async () => {
             const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
             const asset = result.canceled ? null : result.assets[0];
             if (asset?.uri && asset.base64) {
@@ -129,25 +129,25 @@ function ZoneDetail() {
               setPhotoBase64(asset.base64);
               setPhotoMime(asset.mimeType ?? null);
             }
-          }}>
+          }} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
             <Text style={styles.link}>{photoUri ? 'Change zone photo' : 'Upload zone photo'}</Text>
-          </TouchableOpacity>
+          </Pressable>
           <TextInput value={name} onChangeText={setName} placeholder="Zone name" placeholderTextColor={theme.muted} style={styles.input} />
           <TextInput value={slots} onChangeText={setSlots} placeholder="Total capacity" placeholderTextColor={theme.muted} keyboardType="number-pad" style={styles.input} />
           <View style={styles.chips}>
             {ZONE_STATUSES.map((item) => (
-              <TouchableOpacity key={item} style={[styles.chip, status === item && styles.chipOn]} onPress={() => setStatus(item)}>
+              <Pressable key={item} style={({ pressed }) => [[styles.chip, status === item && styles.chipOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setStatus(item)}>
                 <Text style={[styles.chipText, status === item && styles.chipTextOn]}>{item}</Text>
-              </TouchableOpacity>
+              </Pressable>
             ))}
           </View>
-          <TouchableOpacity style={styles.primary} onPress={save}><Text style={styles.primaryText}>Save zone details</Text></TouchableOpacity>
+          <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}><Text style={styles.primaryText}>Save zone details</Text></Pressable>
           <View style={styles.counterRow}>
             <Text style={styles.caption}>Occupied</Text>
             <View style={styles.counter}>
-              <TouchableOpacity style={styles.counterBtn} onPress={() => adjust(-1)}><Ionicons name="remove" size={16} color={theme.ink} /></TouchableOpacity>
+              <Pressable style={({ pressed }) => [styles.counterBtn, pressed ? { opacity: 0.7 } : null]} onPress={() => adjust(-1)}><Ionicons name="remove" size={16} color={theme.ink} /></Pressable>
               <Text style={styles.rowTitle}>{zone.occupiedSlots}</Text>
-              <TouchableOpacity style={styles.counterBtn} onPress={() => adjust(1)}><Ionicons name="add" size={16} color={theme.ink} /></TouchableOpacity>
+              <Pressable style={({ pressed }) => [styles.counterBtn, pressed ? { opacity: 0.7 } : null]} onPress={() => adjust(1)}><Ionicons name="add" size={16} color={theme.ink} /></Pressable>
             </View>
           </View>
           <Text style={styles.section}>Hold slots for an event</Text>
@@ -155,8 +155,8 @@ function ZoneDetail() {
           <TextInput value={eventStart} onChangeText={setEventStart} placeholder="Start YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
           <TextInput value={eventEnd} onChangeText={setEventEnd} placeholder="End YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
           <TextInput value={eventQty} onChangeText={setEventQty} placeholder="Number of slots" placeholderTextColor={theme.muted} keyboardType="number-pad" style={styles.input} />
-          <TouchableOpacity style={styles.primary} onPress={hold}><Text style={styles.primaryText}>Hold slots</Text></TouchableOpacity>
-          <TouchableOpacity onPress={remove}><Text style={styles.danger}>Delete zone</Text></TouchableOpacity>
+          <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={hold}><Text style={styles.primaryText}>Hold slots</Text></Pressable>
+          <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>Delete zone</Text></Pressable>
         </>
       ) : <Text style={styles.caption}>This zone is no longer listed.</Text>}
     </ScrollView>

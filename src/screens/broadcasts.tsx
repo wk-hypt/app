@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { EntrySheet } from '../component/EntrySheet';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
@@ -89,9 +89,9 @@ function BroadcastList({ paused }: { paused: boolean }) {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Notifications" subtitle="Modify or delete a broadcast" fallback="/dashboard" />
-      <TouchableOpacity style={styles.primary} onPress={() => router.setParams({ section: 'compose', id: '' })} accessibilityRole="button">
+      <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'compose', id: '' })} accessibilityRole="button">
         <Text style={styles.primaryText}>Send a broadcast</Text>
-      </TouchableOpacity>
+      </Pressable>
       {note ? <Text style={styles.note}>{note}</Text> : null}
       {notices.length === 0 && !note ? <Text style={styles.note}>No broadcasts yet.</Text> : null}
       {notices.map((notice) => {
@@ -117,31 +117,31 @@ function BroadcastList({ paused }: { paused: boolean }) {
               {confirming ? (
                 <View style={styles.actions}>
                   <Text style={styles.error}>Remove this broadcast?</Text>
-                  <TouchableOpacity style={styles.dangerButton} onPress={() => void remove(notice.id)} disabled={saving} accessibilityRole="button">
+                  <Pressable style={({ pressed }) => [styles.dangerButton, pressed ? { opacity: 0.7 } : null]} onPress={() => void remove(notice.id)} disabled={saving} accessibilityRole="button">
                     <Text style={styles.primaryText}>Remove</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => { setConfirmId(''); setError(''); }} accessibilityRole="button">
+                  </Pressable>
+                  <Pressable onPress={() => { setConfirmId(''); setError(''); }} accessibilityRole="button" style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
                     <Text style={styles.delete}>Keep it</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               ) : (
                 <View style={styles.actions}>
                   {editing ? (
-                    <TouchableOpacity style={styles.primary} onPress={() => void save()} disabled={saving} accessibilityRole="button">
+                    <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => void save()} disabled={saving} accessibilityRole="button">
                       <Text style={styles.primaryText}>Save</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   ) : (
-                    <TouchableOpacity style={styles.secondary} onPress={() => startEdit(notice)} accessibilityRole="button">
+                    <Pressable style={({ pressed }) => [styles.secondary, pressed ? { opacity: 0.7 } : null]} onPress={() => startEdit(notice)} accessibilityRole="button">
                       <Text style={styles.secondaryText}>Modify</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   )}
-                  <TouchableOpacity onPress={() => { setConfirmId(notice.id); setError(''); }} accessibilityRole="button">
+                  <Pressable onPress={() => { setConfirmId(notice.id); setError(''); }} accessibilityRole="button" style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
                     <Text style={styles.delete}>Delete</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                   {editing ? (
-                    <TouchableOpacity onPress={() => { setEditingId(''); setError(''); }} accessibilityRole="button">
+                    <Pressable onPress={() => { setEditingId(''); setError(''); }} accessibilityRole="button" style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
                       <Text style={styles.cancel}>Cancel</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   ) : null}
                 </View>
               )}
@@ -235,15 +235,15 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
       <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
       <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.input, styles.message]} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <TouchableOpacity style={styles.primary} onPress={save}>
+      <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}>
         <Text style={styles.primaryText}>{noticeId ? 'Save' : 'Send to students'}</Text>
-      </TouchableOpacity>
-      {noticeId && !confirming ? <TouchableOpacity onPress={() => setConfirming(true)}><Text style={styles.delete}>Delete broadcast</Text></TouchableOpacity> : null}
+      </Pressable>
+      {noticeId && !confirming ? <Pressable onPress={() => setConfirming(true)} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Delete broadcast</Text></Pressable> : null}
       {noticeId && confirming ? (
         <View style={styles.confirm}>
           <Text style={styles.error}>Remove this broadcast? Students will no longer see it.</Text>
-          <TouchableOpacity style={styles.dangerButton} onPress={remove}><Text style={styles.primaryText}>Remove</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setConfirming(false)}><Text style={styles.delete}>Keep it</Text></TouchableOpacity>
+          <Pressable style={({ pressed }) => [styles.dangerButton, pressed ? { opacity: 0.7 } : null]} onPress={remove}><Text style={styles.primaryText}>Remove</Text></Pressable>
+          <Pressable onPress={() => setConfirming(false)} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Keep it</Text></Pressable>
         </View>
       ) : null}
     </EntrySheet>

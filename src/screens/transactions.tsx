@@ -2,7 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useFocusEffect } from 'expo-router';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -72,9 +72,9 @@ export default function TransactionsScreen() {
             <Text style={[styles.amount, { color: incoming ? theme.success : theme.danger }]}>
               {incoming ? '+' : '-'}RM {Number(item.amount).toFixed(2)}
             </Text>
-            <TouchableOpacity onPress={() => remove(item)} hitSlop={8}>
+            <Pressable onPress={() => remove(item)} hitSlop={8} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
               <MaterialIcons name="delete-outline" color={theme.danger} size={20} />
-            </TouchableOpacity>
+            </Pressable>
           </View>
         );
       })}

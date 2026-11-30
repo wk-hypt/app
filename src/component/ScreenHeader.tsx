@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Href, router } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, Pressable, View } from 'react-native';
 
 export function ScreenHeader({
   title,
@@ -17,8 +17,8 @@ export function ScreenHeader({
 }) {
   return (
     <View style={styles.row}>
-      <TouchableOpacity
-        style={[styles.back, { backgroundColor: `${tint}18` }]}
+      <Pressable
+        style={({ pressed }) => [[styles.back, { backgroundColor: `${tint}18` }], pressed ? { opacity: 0.7 } : null]}
         onPress={() => {
           if (onBack) onBack();
           else if (router.canGoBack()) router.back();
@@ -26,7 +26,7 @@ export function ScreenHeader({
         }}
       >
         <Ionicons name="chevron-back" size={22} color={tint} />
-      </TouchableOpacity>
+      </Pressable>
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

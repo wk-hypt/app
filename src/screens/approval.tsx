@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -90,12 +90,12 @@ export default function ApprovalScreen() {
             <>
               <TextInput value={feedback} onChangeText={setFeedback} placeholder="Rejection reason, required to reject" placeholderTextColor={theme.muted} style={styles.note} />
               <View style={styles.actions}>
-                <TouchableOpacity style={styles.reject} onPress={() => decide('Reject')}><Text style={styles.rejectText}>Reject</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.approve} onPress={() => decide('Approve')}><Text style={styles.approveText}>Approve</Text></TouchableOpacity>
+                <Pressable style={({ pressed }) => [styles.reject, pressed ? { opacity: 0.7 } : null]} onPress={() => decide('Reject')}><Text style={styles.rejectText}>Reject</Text></Pressable>
+                <Pressable style={({ pressed }) => [styles.approve, pressed ? { opacity: 0.7 } : null]} onPress={() => decide('Approve')}><Text style={styles.approveText}>Approve</Text></Pressable>
               </View>
             </>
           ) : null}
-          <TouchableOpacity onPress={remove}><Text style={styles.delete}>Delete pass record</Text></TouchableOpacity>
+          <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Delete pass record</Text></Pressable>
         </View>
       ) : <Text style={styles.meta}>This application is no longer listed.</Text>}
     </ScrollView>

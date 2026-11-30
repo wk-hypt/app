@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { DbPicker } from '../component/DbPicker';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -164,9 +164,9 @@ export default function RegisterParkingScreen() {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.back} onPress={goBack} accessibilityLabel="Back to map">
+        <Pressable style={({ pressed }) => [styles.back, pressed ? { opacity: 0.7 } : null]} onPress={goBack} accessibilityLabel="Back to map">
           <Ionicons name="chevron-back" size={22} color={theme.hero} />
-        </TouchableOpacity>
+        </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{open ? 'Parking session' : 'Register parking'}</Text>
           <Text style={styles.headerSub}>{open ? 'Pay when you leave' : 'Record where you parked'}</Text>
@@ -177,9 +177,9 @@ export default function RegisterParkingScreen() {
         <View style={styles.empty}>
           <MaterialIcons name="place" color={theme.hero} size={28} />
           <Text style={styles.zone}>Choose a zone on the map first.</Text>
-          <TouchableOpacity style={styles.primary} onPress={goBack}>
+          <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={goBack}>
             <Text style={styles.primaryText}>Back to map</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       ) : (
         <>
@@ -213,27 +213,27 @@ export default function RegisterParkingScreen() {
             </View>
           </View>
 
-          <TouchableOpacity style={styles.wallet} onPress={() => router.navigate('/wallet')}>
+          <Pressable style={({ pressed }) => [styles.wallet, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate('/wallet')}>
             <View style={styles.walletIcon}><MaterialIcons name="account-balance-wallet" color={theme.hero} size={20} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.walletLabel}>Wallet</Text>
               <Text style={styles.walletAmount}>RM {balance.toFixed(2)}</Text>
             </View>
             <Text style={[styles.walletHint, (short || !walletOn) && styles.walletShort]}>{walletOn ? (short ? `Need RM ${fee.toFixed(2)}` : 'Enough to exit') : 'Activate wallet'}</Text>
-          </TouchableOpacity>
+          </Pressable>
 
           {open ? null : (
             <View style={styles.card}>
               <Text style={styles.section}>Vehicle</Text>
               {cars.length === 0 ? (
-                <TouchableOpacity style={styles.addCar} onPress={() => router.navigate({ pathname: '/account', params: { section: 'vehicle' } })}>
+                <Pressable style={({ pressed }) => [styles.addCar, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate({ pathname: '/account', params: { section: 'vehicle' } })}>
                   <MaterialIcons name="directions-car" color={theme.hero} size={22} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.addTitle}>Add a vehicle</Text>
                     <Text style={styles.meta}>A registered plate is required before this zone can be recorded.</Text>
                   </View>
                   <MaterialIcons name="chevron-right" color={theme.hero} size={20} />
-                </TouchableOpacity>
+                </Pressable>
               ) : (
                 <DbPicker
                   label="Registered vehicles"
@@ -253,18 +253,18 @@ export default function RegisterParkingScreen() {
           {open ? (
             <View style={styles.actions}>
               {canCancel ? (
-                <TouchableOpacity style={[styles.secondary, styles.action]} disabled={busy} onPress={removeSession}>
+                <Pressable style={({ pressed }) => [[styles.secondary, styles.action], pressed ? { opacity: 0.7 } : null]} disabled={busy} onPress={removeSession}>
                   <Text style={styles.secondaryText}>Cancel</Text>
-                </TouchableOpacity>
+                </Pressable>
               ) : null}
-              <TouchableOpacity style={[styles.primary, styles.action, (busy || canCancel) && styles.primaryOff]} disabled={busy || canCancel} onPress={exitAndPay}>
+              <Pressable style={({ pressed }) => [[styles.primary, styles.action, (busy || canCancel) && styles.primaryOff], pressed ? { opacity: 0.7 } : null]} disabled={busy || canCancel} onPress={exitAndPay}>
                 <Text style={styles.primaryText}>{busy ? 'Please wait' : `Exit and pay RM ${fee.toFixed(0)}`}</Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           ) : (
-            <TouchableOpacity style={[styles.primary, (busy || !selectedCarId || closed) && styles.primaryOff]} disabled={busy || !selectedCarId || closed} onPress={register}>
+            <Pressable style={({ pressed }) => [[styles.primary, (busy || !selectedCarId || closed) && styles.primaryOff], pressed ? { opacity: 0.7 } : null]} disabled={busy || !selectedCarId || closed} onPress={register}>
               <Text style={styles.primaryText}>{busy ? 'Please wait' : 'Register parking'}</Text>
-            </TouchableOpacity>
+            </Pressable>
           )}
         </>
       )}

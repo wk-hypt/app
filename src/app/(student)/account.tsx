@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
@@ -64,26 +64,26 @@ function AccountMenu() {
         { label: 'Vehicles', icon: 'directions-car' as const, section: 'vehicles' as const },
         { label: 'Parking sessions', icon: 'history' as const, section: 'history' as const },
       ].map((item) => (
-        <TouchableOpacity key={item.section} style={styles.menuRow} onPress={() => show(item.section)}>
+        <Pressable key={item.section} style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.7 } : null]} onPress={() => show(item.section)}>
           <MaterialIcons name={item.icon} color={theme.hero} size={18} />
           <Text style={styles.menuText}>{item.label}</Text>
           <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
-        </TouchableOpacity>
+        </Pressable>
       ))}
-      <TouchableOpacity style={styles.menuRow} onPress={() => router.navigate({ pathname: '/pass', params: { section: '' } })}>
+      <Pressable style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate({ pathname: '/pass', params: { section: '' } })}>
         <MaterialIcons name="confirmation-number" color={theme.hero} size={18} />
         <Text style={styles.menuText}>Passes</Text>
         <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.menuRow} onPress={() => router.navigate({ pathname: '/wallet', params: { section: '' } })}>
+      </Pressable>
+      <Pressable style={({ pressed }) => [styles.menuRow, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate({ pathname: '/wallet', params: { section: '' } })}>
         <MaterialIcons name="account-balance-wallet" color={theme.hero} size={18} />
         <Text style={styles.menuText}>Wallet</Text>
         <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.logout} onPress={() => AccountController.confirmSignOut(signOut)}>
+      </Pressable>
+      <Pressable style={({ pressed }) => [styles.logout, pressed ? { opacity: 0.7 } : null]} onPress={() => AccountController.confirmSignOut(signOut)}>
         <MaterialIcons name="logout" color={theme.danger} size={18} />
         <Text style={styles.logoutText}>Log Out</Text>
-      </TouchableOpacity>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -123,9 +123,9 @@ function ProfileSection({ open }: { open: boolean }) {
         <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
         <Text style={styles.label}>New password</Text>
         <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Leave blank to keep" placeholderTextColor={theme.muted} style={styles.input} />
-        <TouchableOpacity style={styles.save} onPress={save} disabled={saving}>
+        <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} onPress={save} disabled={saving}>
           <Text style={styles.saveText}>{saving ? 'Saving...' : 'Update profile'}</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
     </EntrySheet>
   );
@@ -148,13 +148,13 @@ function VehicleList() {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <Back title="Vehicles" subtitle="Plates registered on this account" />
-      <TouchableOpacity style={styles.add} onPress={() => show('vehicle', '', 'vehicles')}>
+      <Pressable style={({ pressed }) => [styles.add, pressed ? { opacity: 0.7 } : null]} onPress={() => show('vehicle', '', 'vehicles')}>
         <MaterialIcons name="add" color="#FFFFFF" size={20} />
         <Text style={styles.addText}>Register a vehicle</Text>
-      </TouchableOpacity>
+      </Pressable>
       {cars.length === 0 ? <Text style={styles.empty}>No vehicles yet.</Text> : null}
       {cars.map((car) => (
-        <TouchableOpacity key={car.id} style={styles.row} onPress={() => show('vehicle', car.id, 'vehicles')}>
+        <Pressable key={car.id} style={({ pressed }) => [styles.row, pressed ? { opacity: 0.7 } : null]} onPress={() => show('vehicle', car.id, 'vehicles')}>
           {car.road_tax_url ? <Image source={{ uri: car.road_tax_url }} style={styles.thumb} /> : (
             <View style={styles.icon}><MaterialIcons name="directions-car" color={theme.hero} size={18} /></View>
           )}
@@ -163,7 +163,7 @@ function VehicleList() {
             <Text style={styles.meta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
           </View>
           <MaterialIcons name="chevron-right" color={theme.muted} size={20} />
-        </TouchableOpacity>
+        </Pressable>
       ))}
     </ScrollView>
   );
@@ -238,7 +238,7 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
       <TextInput placeholder="Plate number" placeholderTextColor={theme.muted} value={plateNumber} onChangeText={setPlateNumber} autoCapitalize="characters" style={styles.input} />
       <TextInput placeholder="Model" placeholderTextColor={theme.muted} value={carModel} onChangeText={setCarModel} style={styles.input} />
       <TextInput placeholder="Color" placeholderTextColor={theme.muted} value={carColor} onChangeText={setCarColor} style={styles.input} />
-      <TouchableOpacity onPress={async () => {
+      <Pressable onPress={async () => {
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
         const asset = result.canceled ? null : result.assets[0];
         if (asset?.uri && asset.base64) {
@@ -246,17 +246,17 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
           setRoadTaxBase64(asset.base64);
           setRoadTaxMime(asset.mimeType ?? null);
         }
-      }}>
+      }} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
         <Text style={styles.link}>{roadTaxUri ? 'Change road tax photo' : 'Upload road tax photo'}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.save} onPress={save} disabled={saving}>
+      </Pressable>
+      <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} onPress={save} disabled={saving}>
         <Text style={styles.saveText}>{saving ? 'Saving...' : id ? 'Update vehicle' : 'Save vehicle'}</Text>
-      </TouchableOpacity>
+      </Pressable>
       {id ? (
-        <TouchableOpacity style={styles.delete} onPress={remove}>
+        <Pressable style={({ pressed }) => [styles.delete, pressed ? { opacity: 0.7 } : null]} onPress={remove}>
           <MaterialIcons name="delete-outline" color={theme.danger} size={18} />
           <Text style={styles.deleteText}>Delete vehicle</Text>
-        </TouchableOpacity>
+        </Pressable>
       ) : null}
     </ScrollView>
   );
@@ -309,9 +309,9 @@ function HistorySection() {
 function Back({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
   return (
     <View style={styles.header}>
-      <TouchableOpacity style={styles.back} onPress={onBack || (() => show('menu'))}>
+      <Pressable style={({ pressed }) => [styles.back, pressed ? { opacity: 0.7 } : null]} onPress={onBack || (() => show('menu'))}>
         <MaterialIcons name="chevron-left" color={theme.hero} size={26} />
-      </TouchableOpacity>
+      </Pressable>
       <View style={{ flex: 1 }}>
         <Text style={styles.headerTitle}>{title}</Text>
         {subtitle ? <Text style={styles.meta}>{subtitle}</Text> : null}

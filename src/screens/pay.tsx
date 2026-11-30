@@ -2,7 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -57,9 +57,9 @@ export default function PayScreen() {
   return (
     <SafeAreaView style={[styles.page, { paddingBottom: layout.tabHeight }]} edges={['bottom']}>
       <View style={styles.head}>
-        <TouchableOpacity onPress={() => router.setParams({ section: '', id: '' })} style={styles.close}>
+        <Pressable onPress={() => router.setParams({ section: '', id: '' })} style={({ pressed }) => [styles.close, pressed ? { opacity: 0.7 } : null]}>
           <MaterialIcons name="close" color="#FFFFFF" size={18} />
-        </TouchableOpacity>
+        </Pressable>
         <Text style={styles.title}>Scan to pay</Text>
       </View>
       <Text style={styles.hint}>Point the camera at the notice QR. Each violation type has its own code, and only that fine fills in. Face ID, Touch ID, or a fingerprint confirms the payment.</Text>
@@ -76,9 +76,9 @@ export default function PayScreen() {
             }}
           />
         ) : (
-          <TouchableOpacity style={styles.primary} onPress={requestPermission}>
+          <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={requestPermission}>
             <Text style={styles.primaryText}>{Platform.OS === 'web' ? 'Type the code below' : 'Allow camera'}</Text>
-          </TouchableOpacity>
+          </Pressable>
         )}
       </View>
       <TextInput
@@ -94,9 +94,9 @@ export default function PayScreen() {
         <Text style={styles.dueLabel}>{dueCount > 1 ? `${dueCount} unpaid · ${dueLabel}` : dueLabel}</Text>
         <Text style={styles.dueAmount}>{dueAmount == null ? 'RM —' : `RM ${dueAmount.toFixed(2)}`}</Text>
       </View>
-      <TouchableOpacity style={styles.primary} onPress={pay} disabled={dueAmount == null || paying}>
+      <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={pay} disabled={dueAmount == null || paying}>
         <Text style={styles.primaryText}>{paying ? 'Paying...' : 'Pay from wallet'}</Text>
-      </TouchableOpacity>
+      </Pressable>
     </SafeAreaView>
   );
 }

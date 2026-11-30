@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { showToast } from '../../component/Toast';
 import { PendingPassView, staffController } from '../../controllers/staff_page_Controller/staffController';
 import ApprovalScreen from '../../screens/approval';
@@ -82,9 +82,9 @@ export default function StaffApprovalsScreen() {
           const on = tab === item;
           const label = item === 'Approved & Active' ? 'Approved' : item;
           return (
-            <TouchableOpacity key={item} style={[styles.tab, on && styles.tabOn]} onPress={() => setTab(item)}>
+            <Pressable key={item} style={({ pressed }) => [[styles.tab, on && styles.tabOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setTab(item)}>
               <Text style={[styles.tabText, on && styles.tabTextOn]}>{label} ({groups[item].length})</Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </View>
@@ -94,7 +94,7 @@ export default function StaffApprovalsScreen() {
       </View>
       {visible.length === 0 ? <Text style={styles.empty}>No {tab === 'Approved & Active' ? 'approved' : tab.toLowerCase()} applications.</Text> : null}
       {visible.map((item) => (
-        <TouchableOpacity key={item.pass.id} style={styles.card} onPress={() => router.setParams({ section: 'review', id: item.pass.id })}>
+        <Pressable key={item.pass.id} style={({ pressed }) => [styles.card, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'review', id: item.pass.id })}>
           <View style={styles.cardTop}>
             <View style={styles.avatar}><Text style={styles.avatarText}>{(item.studentName || 'S').slice(0, 1).toUpperCase()}</Text></View>
             <View style={{ flex: 1 }}>
@@ -106,7 +106,7 @@ export default function StaffApprovalsScreen() {
             </View>
             <View style={styles.badge}><Text style={styles.badgeText}>{tab === 'Approved & Active' ? 'Approved' : tab}</Text></View>
           </View>
-        </TouchableOpacity>
+        </Pressable>
       ))}
       {tab === 'Pending' && groups.Pending.length > 0 ? (
         <View style={styles.footer}>

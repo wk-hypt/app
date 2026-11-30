@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, Pressable, View } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { MapController } from '../../controllers/student_page_Controller/MapController';
@@ -100,9 +100,9 @@ export default function StudentHomeScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.padded}>
             <View style={styles.topRow}>
-              <TouchableOpacity style={styles.avatar} onPress={() => router.setParams({ section: '' })}>
+              <Pressable style={({ pressed }) => [styles.avatar, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: '' })}>
                 <MaterialIcons name="chevron-left" color="#FFFFFF" size={22} />
-              </TouchableOpacity>
+              </Pressable>
               <Text style={styles.brandText}>Broadcasts</Text>
             </View>
             {(announcements || []).map((notice) => (
@@ -142,9 +142,9 @@ export default function StudentHomeScreen() {
             <Image source={require('../../../assets/images/logo_park.png')} style={styles.logo} contentFit="cover" />
             <Text style={styles.brandText}>Campus Parking</Text>
           </View>
-          <TouchableOpacity style={styles.avatar} onPress={() => router.navigate('/account')}>
+          <Pressable style={({ pressed }) => [styles.avatar, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate('/account')}>
             <Text style={styles.avatarText}>{initial}</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
         </View>
 
@@ -163,7 +163,7 @@ export default function StudentHomeScreen() {
 
         <View style={styles.padded}>
         {(announcements || []).length > 0 ? (
-          <TouchableOpacity onPress={() => router.setParams({ section: 'notices' })}>
+          <Pressable onPress={() => router.setParams({ section: 'notices' })} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
           <LinearGradient colors={['#F97316', '#DC2626']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.alertCard}>
             <View style={styles.alertBadge}><Text style={styles.alertBadgeText}>ALERT</Text></View>
             <Text style={styles.alertTitle}>{announcements?.[0].title}</Text>
@@ -172,18 +172,18 @@ export default function StudentHomeScreen() {
               <Text style={styles.alertMore}>{(announcements || []).length - 1} more notice{(announcements || []).length > 2 ? 's' : ''}</Text>
             ) : null}
           </LinearGradient>
-          </TouchableOpacity>
+          </Pressable>
         ) : null}
 
         {(cars || []).length === 0 ? (
-          <TouchableOpacity style={styles.registerBanner} onPress={() => router.navigate({ pathname: '/account', params: { section: 'vehicle' } })}>
+          <Pressable style={({ pressed }) => [styles.registerBanner, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate({ pathname: '/account', params: { section: 'vehicle' } })}>
             <MaterialIcons name="directions-car" color={theme.hero} size={22} />
             <View style={{ flex: 1 }}>
               <Text style={styles.registerTitle}>Register your vehicle</Text>
               <Text style={styles.zoneMeta}>A plate and road-tax photo are required before a pass or a parking session.</Text>
             </View>
             <MaterialIcons name="chevron-right" color={theme.hero} size={20} />
-          </TouchableOpacity>
+          </Pressable>
         ) : null}
 
         <LinearGradient colors={['#1C91F8', '#1C91F8']} style={styles.heroCard}>
@@ -210,15 +210,15 @@ export default function StudentHomeScreen() {
                   ? `${activePass.status}  ·  ${plate}`
                   : 'Register on the map after you park'}
             </Text>
-            <TouchableOpacity
-              style={styles.heroButton}
+            <Pressable
+              style={({ pressed }) => [styles.heroButton, pressed ? { opacity: 0.7 } : null]}
               onPress={() => {
                 if (openLog) router.navigate({ pathname: '/maps', params: { section: 'park', zone: openLog.zone_id } });
                 else router.navigate('/pass');
               }}
             >
               <Text style={styles.heroButtonText}>{openLog ? 'Parking session' : 'View pass'}</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </LinearGradient>
 
@@ -233,27 +233,27 @@ export default function StudentHomeScreen() {
             { label: 'Scan &\nPay', icon: 'qr-code-scanner' as const, featured: false, onPress: () => router.navigate({ pathname: '/wallet', params: { section: 'pay' } }) },
             { label: 'Get\nPass', icon: 'confirmation-number' as const, featured: false, onPress: () => router.navigate({ pathname: '/pass', params: { section: 'apply' } }) },
           ].map((action) => (
-            <TouchableOpacity key={action.label} style={[styles.action, action.featured && styles.actionFeatured]} onPress={action.onPress}>
+            <Pressable key={action.label} style={({ pressed }) => [[styles.action, action.featured && styles.actionFeatured], pressed ? { opacity: 0.7 } : null]} onPress={action.onPress}>
               <View style={[styles.actionIcon, action.featured && styles.actionIconFeatured]}>
                 <MaterialIcons name={action.icon} color={action.featured ? '#FFFFFF' : theme.hero} size={22} />
               </View>
               <Text style={[styles.actionLabel, action.featured && styles.actionLabelFeatured]}>{action.label}</Text>
-            </TouchableOpacity>
+            </Pressable>
           ))}
         </View>
 
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Nearby Parking</Text>
-          <TouchableOpacity onPress={() => router.navigate('/maps')}>
+          <Pressable onPress={() => router.navigate('/maps')} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
             <Text style={styles.link}>See All</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
         {zones.slice(0, 3).map((zone) => {
           const marker = markerForZone(zone.status, zone.availableSlot, zone.total_slots);
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           const dot = closed ? '#64748B' : marker.color;
           return (
-            <TouchableOpacity key={zone.id} style={styles.zoneCard} onPress={() => router.navigate({ pathname: '/maps', params: { zone: zone.id } })}>
+            <Pressable key={zone.id} style={({ pressed }) => [styles.zoneCard, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate({ pathname: '/maps', params: { zone: zone.id } })}>
               <Image source={zonePhoto(zone.id, zone.photo_url)} style={styles.zonePhoto} contentFit="cover" />
               <View style={styles.zoneBody}>
                 <Text style={styles.zoneName}>{zone.zone_name}</Text>
@@ -269,16 +269,16 @@ export default function StudentHomeScreen() {
                 </Text>
               </View>
               <MaterialIcons name="chevron-right" color={theme.muted} size={18} />
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
         {zones.length === 0 ? <Text style={styles.empty}>Zones appear here after they load.</Text> : null}
 
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Recent Activity</Text>
-          <TouchableOpacity onPress={() => router.setParams({ section: 'notices' })}>
+          <Pressable onPress={() => router.setParams({ section: 'notices' })} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
             <Text style={styles.link}>See All</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
         {(announcements || []).slice(0, 3).map((notice) => (
           <View key={notice.id} style={styles.notice}>

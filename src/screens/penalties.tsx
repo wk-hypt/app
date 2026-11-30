@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -32,14 +32,14 @@ function PenaltyList() {
       <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Penalties" subtitle="Fines you have issued" fallback="/penalty" />
       {rows.length === 0 ? <Text style={styles.meta}>No penalties issued yet.</Text> : null}
       {rows.map((item) => (
-        <TouchableOpacity key={item.id} style={styles.row} onPress={() => router.setParams({ section: 'fine', id: item.id })}>
+        <Pressable key={item.id} style={({ pressed }) => [styles.row, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'fine', id: item.id })}>
           <View style={styles.icon}><Ionicons name="car" size={16} color={theme.accent} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.plate}>{item.plate_number}</Text>
             <Text style={styles.meta}>{item.reason} · {item.status}</Text>
           </View>
           <Text style={styles.amount}>RM {Number(item.amount).toFixed(2)}</Text>
-        </TouchableOpacity>
+        </Pressable>
       ))}
     </ScrollView>
   );
@@ -109,8 +109,8 @@ function PenaltyDetail() {
           <Text style={styles.meta}>The amount stays RM {Number(row.amount).toFixed(2)}. A parking pass does not change it.</Text>
           {unpaid ? (
             <>
-              <TouchableOpacity style={styles.primary} onPress={save}><Text style={styles.primaryText}>Save details</Text></TouchableOpacity>
-              <TouchableOpacity onPress={remove}><Text style={styles.danger}>Remove unpaid penalty</Text></TouchableOpacity>
+              <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}><Text style={styles.primaryText}>Save details</Text></Pressable>
+              <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>Remove unpaid penalty</Text></Pressable>
             </>
           ) : <Text style={styles.meta}>This fine is paid, so the details stay as they were.</Text>}
         </View>

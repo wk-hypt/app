@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DbPicker } from '../../component/DbPicker';
 import { ThemedDatePicker } from '../../component/ThemedDatePicker';
 import { showToast } from '../../component/Toast';
@@ -54,9 +54,9 @@ export default function StaffPenaltyScreen() {
       <View style={styles.head}>
         <View style={styles.headSide} />
         <Text style={styles.title}>Issue Penalty</Text>
-        <TouchableOpacity style={styles.qrButton} onPress={() => setQrOpen(true)}>
+        <Pressable style={({ pressed }) => [styles.qrButton, pressed ? { opacity: 0.7 } : null]} onPress={() => setQrOpen(true)}>
           <Ionicons name="qr-code-outline" size={22} color={theme.accent} />
-        </TouchableOpacity>
+        </Pressable>
       </View>
       <View style={styles.note}>
         <View style={styles.noteIcon}><Ionicons name="alert-circle" size={18} color={theme.accent} /></View>
@@ -89,12 +89,12 @@ export default function StaffPenaltyScreen() {
         />
 
         <Text style={styles.label}>Violation date and time</Text>
-        <TouchableOpacity style={styles.field} onPress={() => setPicking(true)}>
+        <Pressable style={({ pressed }) => [styles.field, pressed ? { opacity: 0.7 } : null]} onPress={() => setPicking(true)}>
           <Ionicons name="calendar-outline" size={18} color={theme.accent} />
           <Text style={styles.fieldText}>
             {when.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' })} · {when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
         <Text style={styles.label}>Fine amount</Text>
         <View style={styles.amountBox}>
@@ -112,10 +112,10 @@ export default function StaffPenaltyScreen() {
         />
       </View>
 
-      <TouchableOpacity style={styles.issue} onPress={issue} disabled={issuing || !plate}>
+      <Pressable style={({ pressed }) => [styles.issue, pressed ? { opacity: 0.7 } : null]} onPress={issue} disabled={issuing || !plate}>
         <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
         <Text style={styles.issueText}>{issuing ? 'Issuing...' : 'Issue Penalty'}</Text>
-      </TouchableOpacity>
+      </Pressable>
 
       {issued ? (
         <View style={styles.qrCard}>
@@ -128,13 +128,13 @@ export default function StaffPenaltyScreen() {
           </Text>
         </View>
       ) : null}
-      <TouchableOpacity style={styles.row} onPress={() => router.setParams({ section: 'list' })}>
+      <Pressable style={({ pressed }) => [styles.row, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'list' })}>
         <View style={styles.rowIcon}><Ionicons name="list" size={16} color={theme.accent} /></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.plate}>View penalties</Text>
           <Text style={styles.meta}>Open a fine to change it or remove an unpaid one.</Text>
         </View>
-      </TouchableOpacity>
+      </Pressable>
       <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
         <View style={[styles.backdrop, (layout.tablet || layout.landscape) && styles.backdropCenter]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(false)} />
@@ -143,9 +143,9 @@ export default function StaffPenaltyScreen() {
             <View style={styles.calendar}>
               <ThemedDatePicker mode="datetime" value={when} onChange={setWhen} />
             </View>
-            <TouchableOpacity style={styles.issue} onPress={() => setPicking(false)}>
+            <Pressable style={({ pressed }) => [styles.issue, pressed ? { opacity: 0.7 } : null]} onPress={() => setPicking(false)}>
               <Text style={styles.issueText}>Done</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -165,9 +165,9 @@ export default function StaffPenaltyScreen() {
               </View>
             ))}
           </ScrollView>
-          <TouchableOpacity style={styles.issue} onPress={() => setQrOpen(false)}>
+          <Pressable style={({ pressed }) => [styles.issue, pressed ? { opacity: 0.7 } : null]} onPress={() => setQrOpen(false)}>
             <Text style={styles.issueText}>Close</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </View>
     </Modal>
