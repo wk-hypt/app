@@ -1,14 +1,18 @@
 {
   "expo": {
-    "name": "test",
+    "name": "Park Lah!",
     "slug": "test",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/logo_park.png",
     "scheme": "test",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.anonymous.test",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +22,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.test"
+      "package": "com.anonymous.test",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
     },
     "web": {
       "output": "static",
@@ -30,9 +40,9 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
-          "image": "./assets/images/logo.png",
+          "image": "./assets/images/logo_park.png",
           "dark": {
-            "image": "./assets/images/logo.png",
+            "image": "./assets/images/logo_park.png",
             "backgroundColor": "#000000"
           },
           "imageWidth": 200
@@ -59,6 +69,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0865f6df-571e-46d5-8aba-606a1189af85"
+      }
     }
   }
 }
