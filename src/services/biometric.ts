@@ -1,6 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { Keyboard, Platform } from 'react-native';
 
 const keyFor = (userId: string) => `biometric-payment-${userId}`;
 
@@ -15,9 +15,11 @@ async function biometricName() {
 }
 
 async function prompt(message: string) {
+  Keyboard.dismiss();
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage: message,
     cancelLabel: 'Cancel',
+    fallbackLabel: '',
     disableDeviceFallback: true,
     biometricsSecurityLevel: 'strong',
   });
@@ -28,7 +30,10 @@ async function prompt(message: string) {
     throw new Error(`Add ${name} in your phone settings, then try again.`);
   }
   if (result.error === 'not_available') {
-    throw new Error(`This phone cannot use ${name}.`);
+    throw new Error(`Allow ${name} for this app in Settings, then try again.`);
+  }
+  if (String(result.error) === 'missing_usage_description') {
+    throw new Error('Face ID needs an iOS build of this app. Expo Go cannot register Face ID.');
   }
   throw new Error(`${name} was not recognized.`);
 }

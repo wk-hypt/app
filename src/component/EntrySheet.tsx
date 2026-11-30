@@ -19,7 +19,7 @@ export function EntrySheet({
 }) {
   return (
     <BottomSheet isPresented={open} onDismiss={onClose} snapPoints={snapPoints} containerColor="#FFFFFF">
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {children}

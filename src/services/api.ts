@@ -42,12 +42,96 @@ async function accountId(table: 'students' | 'staff', code: string) {
   return code
 }
 
+function roadTaxPath(value: unknown) {
+  const raw = typeof value === 'string' ? value : ''
+  const marker = '/road_tax/'
+  const index = raw.indexOf(marker)
+  if (index === -1) return null
+  return decodeURIComponent(raw.slice(index + marker.length).split('?')[0])
+}
+
+async function deleteStudentRecords(studentId: string) {
+  const [vehicles, passes, logs, penalties, wallet] = await Promise.all([
+    api.vehicles.getByUserId(studentId),
+    api.parking_passes.getByUser(studentId),
+    api.parking_logs.getByStudent(studentId),
+    api.penalties.getByStudent(studentId),
+    api.wallets.getByStudent(studentId),
+  ])
+
+  const parked = new Map<string, number>()
+  for (const log of logs) {
+    if (String(log.status).toLowerCase() !== 'parked') continue
+    parked.set(log.zone_id, (parked.get(log.zone_id) ?? 0) + 1)
+  }
+  for (const [zoneId, count] of parked) {
+    const zone = await api.parking_zones.getById(zoneId).catch(() => null)
+    if (!zone) continue
+    const next = Math.max(0, Number(zone.occupied_slots || 0) - count)
+    await api.parking_zones.update(zoneId, { occupied_slots: next })
+  }
+
+  const passIds = passes.map((pass) => pass.id)
+  const penaltyIds = penalties.map((penalty) => penalty.id)
+  const logIds = logs.map((log) => log.id)
+  if (wallet) {
+    const { error } = await supabase.from('transactions').delete().eq('wallet_id', wallet.id)
+    if (error) throw error
+  }
+  if (passIds.length) {
+    const { error } = await supabase.from('transactions').delete().in('pass_id', passIds)
+    if (error) throw error
+  }
+  if (penaltyIds.length) {
+    const { error } = await supabase.from('transactions').delete().in('penalty_id', penaltyIds)
+    if (error) throw error
+  }
+  if (logIds.length) {
+    const { error } = await supabase.from('transactions').delete().in('parking_log_id', logIds)
+    if (error) throw error
+  }
+  if (logIds.length) {
+    const { error } = await supabase.from('parking_logs').delete().in('id', logIds)
+    if (error) throw error
+  }
+  if (passIds.length) {
+    const { error } = await supabase.from('parking_passes').delete().in('id', passIds)
+    if (error) throw error
+  }
+  if (penaltyIds.length) {
+    const { error } = await supabase.from('penalties').delete().in('id', penaltyIds)
+    if (error) throw error
+  }
+
+  const taxPaths = vehicles.map((car) => roadTaxPath(car.road_tax_url)).filter((path): path is string => Boolean(path))
+  const folder = `road-tax/${studentId}`
+  const listed = await supabase.storage.from('road_tax').list(folder)
+  const stored = listed.error ? [] : listed.data.map((file) => `${folder}/${file.name}`)
+  const photos = [...new Set([...taxPaths, ...stored])]
+  if (photos.length) await supabase.storage.from('road_tax').remove(photos)
+
+  if (vehicles.length) {
+    const { error } = await supabase.from('vehicles').delete().eq('student_id', studentId)
+    if (error) throw error
+  }
+  if (wallet) {
+    const { error } = await supabase.from('wallets').delete().eq('id', wallet.id)
+    if (error) throw error
+  }
+}
+
 export const api = {
   students: {
     async getAll(): Promise<Student[]> {
-      const { data, error } = await supabase.from('students').select('*').order('created_at', { ascending: false })
-      if (error) throw error
-      return data
+      const pageSize = 1000
+      const rows: Student[] = []
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase.from('students').select('*').order('student_id', { ascending: true }).range(from, from + pageSize - 1)
+        if (error) throw error
+        rows.push(...(data ?? []))
+        if (!data || data.length < pageSize) break
+      }
+      return rows
     },
     async getById(id: string, password: string): Promise<Student | null> {
       const { data, error } = await supabase.from('students').select('*').eq('student_id', id).eq('password', password).maybeSingle()
@@ -75,7 +159,9 @@ export const api = {
       return data
     },
     async remove(id: string): Promise<boolean> {
-      const { error } = await supabase.from('students').delete().eq('student_id', id)
+      const studentId = id.trim()
+      await deleteStudentRecords(studentId)
+      const { error } = await supabase.from('students').delete().eq('student_id', studentId)
       if (error) throw error
       return true
     },

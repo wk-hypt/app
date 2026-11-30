@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { DbPicker } from '../../component/DbPicker';
 import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
@@ -53,7 +52,7 @@ function SendBroadcast({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
-function RemoveStudent({ open, onClose }: { open: boolean; onClose: () => void }) {
+function RemoveStudent() {
   const { currentUser } = useAuth();
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [students, setStudents] = useState<Student[]>([]);
@@ -64,10 +63,9 @@ function RemoveStudent({ open, onClose }: { open: boolean; onClose: () => void }
   }, []);
 
   useEffect(() => {
-    if (!open) return;
     const timer = setTimeout(() => { void load().catch(() => setStudents([])); }, 0);
     return () => clearTimeout(timer);
-  }, [load, open]);
+  }, [load]);
 
   const remove = () => {
     if (!studentToRemove) {
@@ -84,7 +82,7 @@ function RemoveStudent({ open, onClose }: { open: boolean; onClose: () => void }
             await staffController.deactivateStudent(studentToRemove, staffId);
             setStudentToRemove('');
             showToast('The student account has been deleted.');
-            onClose();
+            await load();
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not remove the student.', 'error');
           }
@@ -93,26 +91,28 @@ function RemoveStudent({ open, onClose }: { open: boolean; onClose: () => void }
     ]);
   };
 
+  const listed = [...students].sort((a, b) => a.student_id.localeCompare(b.student_id));
+
   return (
-    <EntrySheet open={open} onClose={onClose} title="Remove a student" subtitle="Deletes the student account">
-      <DbPicker
-        label="Student account"
-        tint={theme.accent}
-        ink={theme.ink}
-        muted={theme.muted}
-        field={theme.page}
-        surface={theme.surface}
-        value={studentToRemove}
-        options={students.map((student) => ({
-          value: student.student_id,
-          label: `${student.student_id} · ${student.full_name || 'Student'}`,
-        }))}
-        onChange={setStudentToRemove}
-      />
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScreenHeader onBack={() => router.setParams({ section: '' })} title="Remove a student" subtitle={listed.length === 1 ? '1 student account' : `${listed.length} student accounts`} fallback="/dashboard" tint={theme.accent} />
+      {listed.length === 0 ? <Text style={styles.muted}>No student accounts.</Text> : null}
+      {listed.map((student) => {
+        const selected = student.student_id === studentToRemove;
+        return (
+          <TouchableOpacity key={student.student_id} style={[styles.studentRow, selected && styles.studentRowOn]} onPress={() => setStudentToRemove(student.student_id)}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.activityTitle}>{student.full_name || 'Student'}</Text>
+              <Text style={styles.muted}>{student.student_id}{student.email ? ` · ${student.email}` : ''}</Text>
+            </View>
+            {selected ? <Ionicons name="checkmark-circle" size={20} color={theme.accent} /> : null}
+          </TouchableOpacity>
+        );
+      })}
       <TouchableOpacity style={styles.sheetDanger} onPress={remove}>
         <Text style={styles.sheetDangerText}>Delete student account</Text>
       </TouchableOpacity>
-    </EntrySheet>
+    </ScrollView>
   );
 }
 
@@ -211,6 +211,7 @@ export default function StaffDashboardScreen() {
 
   if (section === 'audit') return <AuditScreen />;
   if (section === 'logs') return <ParkingLogList />;
+  if (section === 'remove') return <RemoveStudent />;
   if (section === 'notices' || section === 'notice' || section === 'compose') return <BroadcastsScreen />;
 
   if (loading) {
@@ -342,7 +343,6 @@ export default function StaffDashboardScreen() {
       </TouchableOpacity>
     </ScrollView>
     <SendBroadcast open={section === 'broadcast'} onClose={() => router.setParams({ section: '' })} />
-    <RemoveStudent open={section === 'remove'} onClose={() => router.setParams({ section: '' })} />
     </>
   );
 }
@@ -404,6 +404,8 @@ const styles = StyleSheet.create({
   sheetMessage: { minHeight: 120, textAlignVertical: 'top' },
   sheetButton: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
   sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
-  sheetDanger: { backgroundColor: '#FEF2F2', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  studentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 14, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: 'transparent' },
+  studentRowOn: { borderColor: theme.accent, backgroundColor: '#F5F3FF' },
+  sheetDanger: { backgroundColor: '#FEF2F2', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 8 },
   sheetDangerText: { color: '#DC2626', fontWeight: '800' },
 });
