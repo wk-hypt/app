@@ -4,15 +4,17 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
-import { EntrySheet } from '../../component/EntrySheet';
+import { ActivityIndicator, Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController, ZoneOccupancy } from '../../controllers/staff_page_Controller/staffController';
 import ZoneScreen from '../../screens/zone';
 import { staffTheme as theme } from '../../theme/palette';
 
-function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+const zonePadId = 'zone-number-pad';
+
+function AddZonePage({ onClose }: { onClose: () => void }) {
   const { currentUser } = useAuth();
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [zoneId, setZoneId] = useState('');
@@ -67,12 +69,14 @@ function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void })
   };
 
   return (
-    <EntrySheet open={open} onClose={onClose} title="Add a zone" subtitle="ID, name, slots, latitude, and longitude are required">
+    <View style={styles.page}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScreenHeader onBack={onClose} title="Add a zone" subtitle="ID, name, slots, latitude, and longitude are required" fallback="/slot" />
       <TextInput placeholder="Zone ID" placeholderTextColor={theme.muted} value={zoneId} onChangeText={setZoneId} autoCapitalize="characters" style={styles.sheetInput} />
       <TextInput placeholder="Zone name" placeholderTextColor={theme.muted} value={name} onChangeText={setName} style={styles.sheetInput} />
-      <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={setSlots} keyboardType="number-pad" style={styles.sheetInput} />
-      <TextInput placeholder="Latitude" placeholderTextColor={theme.muted} value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" style={styles.sheetInput} />
-      <TextInput placeholder="Longitude" placeholderTextColor={theme.muted} value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" style={styles.sheetInput} />
+      <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={setSlots} keyboardType="number-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
+      <TextInput placeholder="Latitude" placeholderTextColor={theme.muted} value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
+      <TextInput placeholder="Longitude" placeholderTextColor={theme.muted} value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
       {photoUri ? <Image source={{ uri: photoUri }} style={styles.sheetPhoto} contentFit="cover" /> : null}
       <Pressable onPress={async () => {
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
@@ -88,7 +92,17 @@ function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void })
       <Pressable style={({ pressed }) => [styles.sheetButton, pressed ? { opacity: 0.7 } : null]} onPress={create}>
         <Text style={styles.sheetButtonText}>Create zone</Text>
       </Pressable>
-    </EntrySheet>
+      {Platform.OS === 'ios' ? (
+        <InputAccessoryView nativeID={zonePadId}>
+          <View style={styles.accessory}>
+            <Pressable onPress={() => Keyboard.dismiss()} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
+              <Text style={styles.accessoryText}>Done</Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      ) : null}
+    </ScrollView>
+    </View>
   );
 }
 
@@ -127,6 +141,7 @@ export default function StaffSlotScreen() {
   const shown = zones.filter((zone) => !needle || zone.name.toLowerCase().includes(needle));
 
   if (section === 'zone') return <ZoneScreen />;
+  if (section === 'add') return <AddZonePage onClose={() => { router.setParams({ section: '' }); void load(); }} />;
 
   if (loading) {
     return (
@@ -137,7 +152,6 @@ export default function StaffSlotScreen() {
   }
 
   return (
-    <>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Text style={styles.title}>Parking Slots</Text>
@@ -171,14 +185,6 @@ export default function StaffSlotScreen() {
       </View>
       {shown.length === 0 ? <Text style={styles.caption}>No parking zones yet. Use + to add one.</Text> : null}
     </ScrollView>
-    <AddZoneSheet
-      open={section === 'add'}
-      onClose={() => {
-        router.setParams({ section: '' });
-        void load();
-      }}
-    />
-    </>
   );
 }
 
@@ -233,4 +239,6 @@ const styles = StyleSheet.create({
   sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
   sheetPhoto: { width: '100%', height: 140, borderRadius: 12, backgroundColor: theme.page },
   sheetLink: { color: theme.accent, fontWeight: '700', textAlign: 'center' },
+  accessory: { backgroundColor: '#F8FAFC', borderTopWidth: 1, borderTopColor: theme.line, alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 10 },
+  accessoryText: { color: theme.accent, fontWeight: '800', fontSize: 16 },
 });

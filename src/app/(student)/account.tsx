@@ -5,7 +5,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
-import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { AccountController } from '../../controllers/student_page_Controller/AccountController';
@@ -32,12 +31,8 @@ export default function StudentAccountScreen() {
   if (section === 'vehicles') return <VehicleList />;
   if (section === 'vehicle') return <VehicleSection id={params.id} from={params.from} />;
   if (section === 'history') return <HistorySection />;
-  return (
-    <>
-      <AccountMenu />
-      <ProfileSection open={section === 'profile'} />
-    </>
-  );
+  if (section === 'profile') return <ProfileSection />;
+  return <AccountMenu />;
 }
 
 function AccountMenu() {
@@ -88,7 +83,7 @@ function AccountMenu() {
   );
 }
 
-function ProfileSection({ open }: { open: boolean }) {
+function ProfileSection() {
   const { currentUser, updateCurrentUser } = useAuth();
   const student = currentUser?.user_type === 'student' ? currentUser : null;
   const [fullName, setFullName] = useState(student?.full_name || '');
@@ -113,7 +108,8 @@ function ProfileSection({ open }: { open: boolean }) {
     }
   };
   return (
-    <EntrySheet open={open} onClose={() => show('menu')} title="Update profile" subtitle={student?.student_id}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <Back title="Update profile" subtitle={student?.student_id} />
       <View style={styles.form}>
         <Text style={styles.label}>Full name</Text>
         <TextInput value={fullName} onChangeText={setFullName} style={styles.input} />
@@ -127,7 +123,7 @@ function ProfileSection({ open }: { open: boolean }) {
           <Text style={styles.saveText}>{saving ? 'Saving...' : 'Update profile'}</Text>
         </Pressable>
       </View>
-    </EntrySheet>
+    </ScrollView>
   );
 }
 

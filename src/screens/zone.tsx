@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -110,7 +110,7 @@ function ZoneDetail() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title={zone?.name || 'Zone'} subtitle="Update status, hold slots, or delete" fallback="/slot" />
       {zone ? (
         <>
@@ -133,7 +133,7 @@ function ZoneDetail() {
             <Text style={styles.link}>{photoUri ? 'Change zone photo' : 'Upload zone photo'}</Text>
           </Pressable>
           <TextInput value={name} onChangeText={setName} placeholder="Zone name" placeholderTextColor={theme.muted} style={styles.input} />
-          <TextInput value={slots} onChangeText={setSlots} placeholder="Total capacity" placeholderTextColor={theme.muted} keyboardType="number-pad" style={styles.input} />
+          <TextInput value={slots} onChangeText={setSlots} placeholder="Total capacity" placeholderTextColor={theme.muted} keyboardType="number-pad" inputAccessoryViewID="zone-edit-pad" style={styles.input} />
           <View style={styles.chips}>
             {ZONE_STATUSES.map((item) => (
               <Pressable key={item} style={({ pressed }) => [[styles.chip, status === item && styles.chipOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setStatus(item)}>
@@ -154,9 +154,18 @@ function ZoneDetail() {
           <TextInput value={eventTitle} onChangeText={setEventTitle} placeholder="Event title" placeholderTextColor={theme.muted} style={styles.input} />
           <TextInput value={eventStart} onChangeText={setEventStart} placeholder="Start YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
           <TextInput value={eventEnd} onChangeText={setEventEnd} placeholder="End YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-          <TextInput value={eventQty} onChangeText={setEventQty} placeholder="Number of slots" placeholderTextColor={theme.muted} keyboardType="number-pad" style={styles.input} />
+          <TextInput value={eventQty} onChangeText={setEventQty} placeholder="Number of slots" placeholderTextColor={theme.muted} keyboardType="number-pad" inputAccessoryViewID="zone-edit-pad" style={styles.input} />
           <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={hold}><Text style={styles.primaryText}>Hold slots</Text></Pressable>
           <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>Delete zone</Text></Pressable>
+          {Platform.OS === 'ios' ? (
+            <InputAccessoryView nativeID="zone-edit-pad">
+              <View style={styles.accessory}>
+                <Pressable onPress={() => Keyboard.dismiss()} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
+                  <Text style={styles.accessoryText}>Done</Text>
+                </Pressable>
+              </View>
+            </InputAccessoryView>
+          ) : null}
         </>
       ) : <Text style={styles.caption}>This zone is no longer listed.</Text>}
     </ScrollView>
@@ -191,4 +200,6 @@ const styles = StyleSheet.create({
   counter: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   counterBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
   danger: { color: '#DC2626', fontWeight: '700', textAlign: 'center', marginBottom: 20 },
+  accessory: { backgroundColor: '#F8FAFC', borderTopWidth: 1, borderTopColor: theme.line, alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 10 },
+  accessoryText: { color: theme.accent, fontWeight: '800', fontSize: 16 },
 });

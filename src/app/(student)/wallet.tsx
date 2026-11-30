@@ -4,7 +4,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
-import { EntrySheet } from '../../component/EntrySheet';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
@@ -62,7 +61,7 @@ function MyFines() {
 
 const topUpAccessoryId = 'wallet-topup-pad';
 
-function TopUpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function TopUpPage({ onClose }: { onClose: () => void }) {
   const { currentUser } = useAuth();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const [amount, setAmount] = useState('20');
@@ -90,7 +89,9 @@ function TopUpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   };
 
   return (
-    <EntrySheet open={open} onClose={onClose} title="Top up" subtitle="The card number is checked, then discarded." snapPoints={['full']}>
+    <View style={styles.page}>
+    <ScrollView contentContainerStyle={styles.fineContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScreenHeader onBack={onClose} title="Top up" subtitle="The card number is checked, then discarded." fallback="/wallet" tint={theme.hero} />
       <View style={styles.topCard}>
         <Text style={styles.topLabel}>Adding</Text>
         <Text style={styles.topAmount}>RM {Number(amount || 0).toFixed(2)}</Text>
@@ -116,7 +117,8 @@ function TopUpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       <Pressable style={({ pressed }) => [styles.topButton, pressed ? { opacity: 0.7 } : null]} onPress={submit} disabled={topping}>
         <Text style={styles.topButtonText}>{topping ? 'Adding...' : 'Add to wallet'}</Text>
       </Pressable>
-    </EntrySheet>
+    </ScrollView>
+    </View>
   );
 }
 
@@ -156,6 +158,7 @@ export default function WalletScreen() {
   useLiveRefresh(load);
 
   if (activated && section === 'pay') return <PayScreen />;
+  if (activated && section === 'topup') return <TopUpPage onClose={() => { router.setParams({ section: '' }); void load(); }} />;
   if (section === 'transactions') return <TransactionsScreen />;
   if (section === 'fines') return <MyFines />;
 
@@ -202,13 +205,6 @@ export default function WalletScreen() {
           </Pressable>
         </View>
       </ScrollView>
-      <TopUpSheet
-        open={activated === true && section === 'topup'}
-        onClose={() => {
-          router.setParams({ section: '' });
-          void load();
-        }}
-      />
     </View>
   );
 }

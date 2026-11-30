@@ -3,7 +3,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
-import { EntrySheet } from '../component/EntrySheet';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -153,7 +152,7 @@ function BroadcastList({ paused }: { paused: boolean }) {
   );
 }
 
-function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: string; onClose: () => void }) {
+function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () => void }) {
   const { currentUser } = useAuth();
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [title, setTitle] = useState('');
@@ -170,7 +169,7 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
   }, [noticeId]);
 
   useEffect(() => {
-    if (!open || !noticeId || loadedFor.current === noticeId) return;
+    if (!noticeId || loadedFor.current === noticeId) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       void load()
@@ -185,7 +184,7 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, noticeId, load]);
+  }, [noticeId, load]);
 
   const save = async () => {
     if (!title.trim() || !message.trim()) {
@@ -225,13 +224,13 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
   };
 
   return (
-    <EntrySheet
-      open={open}
-      onClose={onClose}
-      snapPoints={['full']}
-      title={noticeId ? 'Update broadcast' : 'Send a broadcast'}
-      subtitle={noticeId ? 'Change the title and message, or delete it.' : 'Students see the title and message on Home.'}
-    >
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScreenHeader
+        onBack={onClose}
+        title={noticeId ? 'Update broadcast' : 'Send a broadcast'}
+        subtitle={noticeId ? 'Change the title and message, or delete it.' : 'Students see the title and message on Home.'}
+        fallback="/dashboard"
+      />
       <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
       <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.input, styles.message]} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -246,24 +245,22 @@ function BroadcastForm({ open, noticeId, onClose }: { open: boolean; noticeId?: 
           <Pressable onPress={() => setConfirming(false)} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Keep it</Text></Pressable>
         </View>
       ) : null}
-    </EntrySheet>
+    </ScrollView>
   );
 }
 
 export default function BroadcastsScreen() {
   const { section, id } = useLocalSearchParams<{ section?: string; id?: string }>();
-  const editing = section === 'notice';
-  return (
-    <>
-      <BroadcastList paused={editing || section === 'compose'} />
+  if (section === 'compose' || section === 'notice') {
+    return (
       <BroadcastForm
-        key={editing || section === 'compose' ? `${section ?? ''}-${id ?? ''}` : 'closed'}
-        open={editing || section === 'compose'}
-        noticeId={editing ? id : undefined}
+        key={`${section ?? ''}-${id ?? ''}`}
+        noticeId={section === 'notice' ? id : undefined}
         onClose={() => router.setParams({ section: 'notices', id: '' })}
       />
-    </>
-  );
+    );
+  }
+  return <BroadcastList paused={false} />;
 }
 
 const styles = StyleSheet.create({

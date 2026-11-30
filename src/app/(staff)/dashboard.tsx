@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
-import { EntrySheet } from '../../component/EntrySheet';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { staffController } from '../../controllers/staff_page_Controller/staffController';
@@ -18,7 +17,7 @@ import BroadcastsScreen from '../../screens/broadcasts';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
 
-function SendBroadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SendBroadcast({ onClose }: { onClose: () => void }) {
   const { currentUser } = useAuth();
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [title, setTitle] = useState('');
@@ -42,13 +41,14 @@ function SendBroadcast({ open, onClose }: { open: boolean; onClose: () => void }
   };
 
   return (
-    <EntrySheet open={open} onClose={onClose} title="Send a broadcast" subtitle="Students see the title and message on Home.">
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScreenHeader onBack={onClose} title="Send a broadcast" subtitle="Students see the title and message on Home." fallback="/dashboard" />
       <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.sheetInput} />
       <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.sheetInput, styles.sheetMessage]} />
       <Pressable style={({ pressed }) => [styles.sheetButton, pressed ? { opacity: 0.7 } : null]} onPress={send}>
         <Text style={styles.sheetButtonText}>Send to students</Text>
       </Pressable>
-    </EntrySheet>
+    </ScrollView>
   );
 }
 
@@ -213,6 +213,7 @@ export default function StaffDashboardScreen() {
   if (section === 'logs') return <ParkingLogList />;
   if (section === 'remove') return <RemoveStudent />;
   if (section === 'notices' || section === 'notice' || section === 'compose') return <BroadcastsScreen />;
+  if (section === 'broadcast') return <SendBroadcast onClose={() => { router.setParams({ section: '' }); void load(); }} />;
 
   if (loading) {
     return (
@@ -223,7 +224,6 @@ export default function StaffDashboardScreen() {
   }
 
   return (
-    <>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.top}>
         <View style={{ flex: 1 }}>
@@ -342,8 +342,6 @@ export default function StaffDashboardScreen() {
         </View>
       </Pressable>
     </ScrollView>
-    <SendBroadcast open={section === 'broadcast'} onClose={() => router.setParams({ section: '' })} />
-    </>
   );
 }
 

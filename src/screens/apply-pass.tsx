@@ -109,7 +109,7 @@ export default function ApplyPassScreen() {
       : `Starts on approval · 30 days · RM ${MONTHLY_PASS_FEE.toFixed(2)}`;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Apply for a pass" subtitle={`Approved passes ${quota.used} / ${quota.limit}`} fallback="/pass" tint={theme.hero} />
       <Text style={styles.label}>Pass type</Text>
       <View style={styles.chips}>

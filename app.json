@@ -50,6 +50,13 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Park Lah to attach a road tax photo or a zone photo.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Allow the camera to scan a parking penalty QR."
