@@ -1,8 +1,8 @@
+import { extensionFor, isImageBytes, photoBytes, PickedPhoto } from '../../../lib/storage';
 import { supabase } from '../../../lib/supabase';
 import { ParkingPasses, PassType } from '../../models/parking_passes';
 import { CAMPUS_PASS_LIMIT, isVipZoneName, semesterPassFee, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
 import { api } from '../../services/api';
-import { extensionFor, isImageBytes, photoBytes, PickedPhoto } from '../../services/photoFile';
 
 function durationForType(passType: string) {
   if (passType.startsWith('Semester')) return 120;
