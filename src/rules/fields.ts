@@ -8,10 +8,10 @@ type Rule = {
 const rules = {
   name: { min: 2, max: 40, drop: /[^A-Za-z ]/g, label: 'Name' },
   email: { min: 6, max: 80, drop: /[^A-Za-z0-9@._+-]/g, label: 'Email' },
-  password: { min: 4, max: 32, drop: /[^A-Za-z0-9]/g, label: 'Password' },
+  password: { min: 4, max: 32, drop: /\s/g, label: 'Password' },
   plate: { min: 2, max: 10, drop: /[^A-Za-z0-9 ]/g, label: 'Plate' },
   studentId: { min: 7, max: 7, drop: /[^0-9]/g, label: 'Student ID' },
-  staffId: { min: 10, max: 10, drop: /[^0-9]/g, label: 'Staff ID' },
+  staffId: { min: 10, max: 10, drop: /[^ADMIN0-9]/g, label: 'Staff ID' },
   zoneId: { min: 2, max: 8, drop: /[^A-Za-z0-9]/g, label: 'Zone ID' },
   count: { min: 1, max: 4, drop: /[^0-9]/g, label: 'Number' },
   money: { min: 1, max: 7, drop: /[^0-9.]/g, label: 'Amount' },
@@ -28,7 +28,8 @@ export function fieldMax(kind: FieldKind) {
 }
 
 function clean(kind: FieldKind, value: string) {
-  return value.replace(new RegExp(rules[kind].drop.source, 'g'), '')
+  const text = kind === 'staffId' ? value.toUpperCase() : value
+  return text.replace(new RegExp(rules[kind].drop.source, 'g'), '')
 }
 
 export function clip(kind: FieldKind, value: string) {
@@ -53,7 +54,7 @@ export function clip(kind: FieldKind, value: string) {
 }
 
 export function limitError(kind: FieldKind, value: string, optional = false) {
-  const text = value.trim()
+  const text = kind === 'staffId' ? value.trim().toUpperCase() : value.trim()
   const rule = rules[kind]
   if (!text && optional) return null
   if (clean(kind, text) !== text) return `${rule.label} contains a character that is not allowed.`
@@ -82,7 +83,7 @@ export function limitError(kind: FieldKind, value: string, optional = false) {
   if (kind === 'date') return dateError(text)
   if (kind === 'otp' && !/^\d{6}$/.test(text)) return 'Code must be 6 digits.'
   if (kind === 'studentId' && !/^\d{7}$/.test(text)) return 'Student ID must be 7 digits.'
-  if (kind === 'staffId' && !/^\d{10}$/.test(text)) return 'Staff ID must be 10 digits.'
+  if (kind === 'staffId' && !/^ADMIN\d{5}$/.test(text)) return 'Staff ID must be ADMIN followed by 5 digits.'
   if (text.length < rule.min || text.length > rule.max) {
     return `${rule.label} must be ${rule.min} to ${rule.max} characters.`
   }
@@ -101,8 +102,10 @@ export function emailError(value: string) {
 
 export function passwordError(value: string, optional = false) {
   const password = value.trim()
-  if (!password) return optional ? null : 'Password must be 4 to 32 letters or numbers.'
-  if (!/^[A-Za-z0-9]{4,32}$/.test(password)) return 'Password must be 4 to 32 letters or numbers, with no symbols.'
+  if (!password) return optional ? null : 'Password must be 4 to 32 characters.'
+  if (password.length < 4 || password.length > 32 || /\s/.test(password)) {
+    return 'Password must be 4 to 32 characters. Spaces are not allowed.'
+  }
   return null
 }
 

@@ -29,7 +29,7 @@ export const AuthController = {
   async handleLogin(identifier: string, pass: string, role: 'student' | 'staff', onSuccess: (user: any, role: 'student' | 'staff') => void) {
     const id = identifier.trim()
     if (!id) {
-      showToast(role === 'staff' ? 'Enter your 10-digit staff ID.' : 'Enter your 7-digit student ID.', 'error')
+      showToast(role === 'staff' ? 'Enter a staff ID that starts with ADMIN.' : 'Enter your 7-digit student ID.', 'error')
       return
     }
     const idProblem = limitError(role === 'staff' ? 'staffId' : 'studentId', id)
@@ -174,7 +174,7 @@ export const AuthController = {
       return
     }
     if (passwordError(pass)) {
-      showToast(passwordError(pass) ?? 'Password must be 4 to 32 letters or numbers.', 'error')
+      showToast(passwordError(pass) ?? 'Password must be 4 to 32 characters.', 'error')
       return
     }
     if (emailError(email)) {

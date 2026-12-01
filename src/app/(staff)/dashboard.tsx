@@ -2,13 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PurpleScene, SceneBody } from '../../component/Scene';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { accountController } from '../../controllers/staff/account';
-import { broadcastController } from '../../controllers/staff/broadcast';
 import { dashboardController } from '../../controllers/staff/dashboard';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
@@ -19,41 +18,6 @@ import AuditScreen from '../../screens/audit';
 import BroadcastsScreen from '../../screens/broadcasts';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
-
-function SendBroadcast({ onClose }: { onClose: () => void }) {
-  const { currentUser } = useAuth();
-  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
-  const [title, setTitle] = useState('');
-  const [message, setMessage] = useState('');
-
-  const send = async () => {
-    if (!staffId) return;
-    if (!title.trim() || !message.trim()) {
-      showToast('Enter a title and a message.', 'error');
-      return;
-    }
-    try {
-      await broadcastController.send(staffId, title.trim(), message.trim());
-      showToast('Broadcast sent. Students will see it on Home.');
-      setTitle('');
-      setMessage('');
-      onClose();
-    } catch (error: unknown) {
-      showToast(error instanceof Error ? error.message : 'Broadcast failed.', 'error');
-    }
-  };
-
-  return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <ScreenHeader onBack={onClose} title="Send a broadcast" subtitle="Students see the title and message on Home." fallback="/dashboard" />
-      <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.sheetInput} />
-      <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.sheetInput, styles.sheetMessage]} />
-      <Pressable style={({ pressed }) => [styles.sheetButton, pressed ? { opacity: 0.7 } : null]} onPress={send}>
-        <Text style={styles.sheetButtonText}>Send to students</Text>
-      </Pressable>
-    </ScrollView>
-  );
-}
 
 function RemoveStudent() {
   const { currentUser } = useAuth();
@@ -223,8 +187,7 @@ export default function StaffDashboardScreen() {
   if (section === 'audit') return <AuditScreen />;
   if (section === 'logs') return <ParkingLogList />;
   if (section === 'remove') return <RemoveStudent />;
-  if (section === 'notices' || section === 'notice' || section === 'compose') return <BroadcastsScreen />;
-  if (section === 'broadcast') return <SendBroadcast onClose={() => { router.setParams({ section: '' }); void load(); }} />;
+  if (section === 'notices' || section === 'notice' || section === 'compose' || section === 'broadcast') return <BroadcastsScreen />;
 
   if (loading) {
     return (
@@ -280,7 +243,7 @@ export default function StaffDashboardScreen() {
           { label: 'View\nSlots', icon: 'grid-outline' as const, onPress: () => router.navigate('/slot') },
           { label: 'Manage\nPass', icon: 'checkmark-circle-outline' as const, onPress: () => router.navigate('/approvals') },
           { label: 'Issue\nPenalty', icon: 'warning-outline' as const, onPress: () => router.navigate('/penalty') },
-          { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: () => router.setParams({ section: 'broadcast' }) },
+          { label: 'Broadcast', icon: 'megaphone-outline' as const, onPress: () => router.setParams({ section: 'compose', id: '' }) },
         ].map((item) => (
           <Pressable key={item.label} style={({ pressed }) => [styles.action, pressed ? { opacity: 0.7 } : null]} onPress={item.onPress}>
             <View style={styles.actionIcon}>
@@ -343,7 +306,7 @@ export default function StaffDashboardScreen() {
         </Pressable>
       ))}
 
-      <Pressable style={({ pressed }) => [styles.banner, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'broadcast' })}>
+      <Pressable style={({ pressed }) => [styles.banner, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'compose', id: '' })}>
         <View style={{ flex: 1 }}>
           <Text style={styles.bannerTitle}>Keep Our Campus{'\n'}Parking Orderly</Text>
           <Text style={styles.bannerSub}>Report congestion to every student.</Text>
@@ -410,10 +373,6 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: theme.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36 },
   message: { minHeight: 110, textAlignVertical: 'top' },
   secondary: { alignItems: 'center', paddingVertical: 12 },
-  sheetInput: { backgroundColor: theme.page, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
-  sheetMessage: { minHeight: 120, textAlignVertical: 'top' },
-  sheetButton: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
   studentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 14, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: 'transparent' },
   studentRowOn: { borderColor: theme.accent, backgroundColor: '#F5F3FF' },
   sheetDanger: { backgroundColor: '#FEF2F2', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 8 },

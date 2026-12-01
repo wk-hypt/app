@@ -57,6 +57,32 @@ function MyFines() {
             <Text style={styles.fineMeta}>{item.reason} · {item.status}</Text>
           </View>
           <Text style={styles.fineAmount}>RM {Number(item.amount).toFixed(2)}</Text>
+          {item.status === 'paid' ? (
+            <Pressable
+              hitSlop={8}
+              style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}
+              onPress={() => {
+                Alert.alert('Delete penalty', 'Remove this paid fine? The wallet balance stays as it is.', [
+                  { text: 'Back', style: 'cancel' },
+                  {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                      try {
+                        await parkingController.removePaidPenalty(studentId, item.id);
+                        showToast('Paid penalty removed.');
+                        loadFines();
+                      } catch (error: unknown) {
+                        showToast(error instanceof Error ? error.message : 'Could not delete the penalty.', 'error');
+                      }
+                    },
+                  },
+                ]);
+              }}
+            >
+              <MaterialIcons name="delete-outline" color={theme.danger} size={20} />
+            </Pressable>
+          ) : null}
         </View>
       ))}
     </ScrollView>
@@ -163,6 +189,11 @@ export default function WalletScreen() {
   useFocusEffect(useCallback(() => {
     load().catch(() => undefined);
   }, [load]));
+
+  useEffect(() => {
+    if (section) return;
+    void load().catch(() => undefined);
+  }, [section, load]);
 
   useLiveRefresh(load);
 

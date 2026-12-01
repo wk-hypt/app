@@ -83,7 +83,7 @@ function PenaltyDetail() {
 
   const remove = () => {
     if (!id) return;
-    Alert.alert('Remove penalty', 'Delete this unpaid fine? A paid fine stays on the record.', [
+    Alert.alert('Remove penalty', row?.status === 'paid' ? 'Delete this paid fine? The wallet balance stays as it is.' : 'Delete this unpaid fine?', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Remove',
@@ -91,7 +91,7 @@ function PenaltyDetail() {
         onPress: async () => {
           try {
             await penaltyController.removeUnpaid(id);
-            showToast('Unpaid penalty removed.');
+            showToast('Penalty removed.');
             router.setParams({ section: 'list', id: '' });
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not remove the penalty.', 'error');
@@ -114,11 +114,9 @@ function PenaltyDetail() {
           <TextInput value={reason} onChangeText={setReason} editable={unpaid} multiline style={[styles.input, styles.reason]} />
           <Text style={styles.meta}>The amount stays RM {Number(row.amount).toFixed(2)}. A parking pass does not change it.</Text>
           {unpaid ? (
-            <>
-              <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}><Text style={styles.primaryText}>Save details</Text></Pressable>
-              <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>Remove unpaid penalty</Text></Pressable>
-            </>
+            <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}><Text style={styles.primaryText}>Save details</Text></Pressable>
           ) : <Text style={styles.meta}>This fine is paid, so the details stay as they were.</Text>}
+          <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>{unpaid ? 'Remove unpaid penalty' : 'Delete paid penalty'}</Text></Pressable>
         </View>
       ) : <Text style={styles.meta}>This penalty is no longer listed.</Text>}
     </ScrollView>

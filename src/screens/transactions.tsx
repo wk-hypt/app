@@ -22,10 +22,12 @@ export default function TransactionsScreen() {
   const { currentUser } = useAuth();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const [rows, setRows] = useState<Transaction[]>([]);
+  const [balance, setBalance] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!studentId) return;
     const wallet = await api.wallets.getByStudent(studentId);
+    setBalance(wallet ? Number(wallet.balance) : null);
     setRows(wallet ? await api.transactions.getByWallet(wallet.id) : []);
   }, [studentId]);
 
@@ -36,7 +38,7 @@ export default function TransactionsScreen() {
   useLiveRefresh(load);
 
   const remove = (row: Transaction) => {
-    Alert.alert('Delete transaction', 'The wallet balance is adjusted by this amount. A pass or penalty status is left as it is.', [
+    Alert.alert('Delete transaction', 'Remove this record only. The wallet balance stays as it is.', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Delete',
@@ -44,7 +46,7 @@ export default function TransactionsScreen() {
         onPress: async () => {
           try {
             await parkingController.removeTransaction(row.id);
-            showToast('Transaction removed.');
+            showToast('Transaction removed. The wallet balance is unchanged.');
             await load();
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not delete the transaction.', 'error');
@@ -56,7 +58,7 @@ export default function TransactionsScreen() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Transactions" subtitle="Top-ups and payments on this wallet" fallback="/wallet" tint={theme.hero} />
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Transactions" subtitle={balance == null ? 'Top-ups and payments on this wallet' : `Wallet RM ${balance.toFixed(2)}`} fallback="/wallet" tint={theme.hero} />
       {rows.length === 0 ? <Text style={styles.empty}>No transactions yet.</Text> : null}
       {rows.map((item) => {
         const incoming = item.type === 'topup';

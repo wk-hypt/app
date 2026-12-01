@@ -196,15 +196,23 @@ export const parkingController = {
     await shiftOccupied(open.zone_id, -1);
   },
 
+  async removeExitedSession(studentId: string, logId: string) {
+    const logs = await api.parking_logs.getByStudent(studentId);
+    const log = logs.find((item) => item.id === logId);
+    if (!log) throw new Error('This parking session is not on your account.');
+    if (String(log.status).toLowerCase() !== 'exited') throw new Error('Exit the session before deleting it.');
+    await api.parking_logs.remove(logId);
+  },
+
+  async removePaidPenalty(studentId: string, penaltyId: string) {
+    const rows = await api.penalties.getByStudent(studentId);
+    const row = rows.find((item) => item.id === penaltyId);
+    if (!row) throw new Error('This penalty is not on your account.');
+    if (row.status !== 'paid') throw new Error('Pay the penalty before deleting it.');
+    await api.penalties.remove(penaltyId);
+  },
+
   async removeTransaction(transactionId: string) {
-    const row = await api.transactions.getById(transactionId);
-    const wallet = await api.wallets.getById(row.wallet_id);
-    const amount = Number(row.amount);
-    const balance = Number(wallet.balance);
-    const next = row.type === 'topup' ? balance - amount : balance + amount;
-    if (next < 0) throw new Error('Removing this top-up would make the wallet negative.');
-    await api.wallets.update(wallet.id, { balance: next });
     await api.transactions.remove(transactionId);
-    return next;
   },
 };

@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 import { useState } from 'react'
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native'
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { AuthController } from '../controllers/AuthController'
-import { clip, fieldMax } from '../rules/fields'
 import { AuthUser, UserRole } from '../models/user'
+import { clip, fieldMax } from '../rules/fields'
 
 interface AuthProps {
   onLoginSuccess?: (user: AuthUser, role: UserRole) => void | Promise<void>;
@@ -26,7 +26,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
 
   const idKind = role === 'staff' ? 'staffId' : 'studentId'
   const idLabel = role === 'staff' ? 'Staff ID' : 'Student ID'
-  const idPlaceholder = role === 'staff' ? '10-digit staff ID' : '7-digit student ID'
+  const idPlaceholder = role === 'staff' ? 'Staff ID' : 'Student ID'
 
   function selectRole(next: 'student' | 'staff') {
     setRole(next)
@@ -122,9 +122,9 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                   value={identifier}
                   maxLength={fieldMax(idKind)}
                   placeholder={idPlaceholder}
-                  keyboardType="number-pad"
+                  keyboardType={role === 'staff' ? 'default' : 'number-pad'}
                   placeholderTextColor="#94A3B8"
-                  autoCapitalize="none"
+                  autoCapitalize={role === 'staff' ? 'characters' : 'none'}
                   style={styles.input}
                 />
               </View>

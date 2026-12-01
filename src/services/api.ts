@@ -439,6 +439,8 @@ export const api = {
       return data
     },
     async remove(logId: string): Promise<boolean> {
+      const { error: clearError } = await supabase.from('transactions').update({ parking_log_id: null }).eq('parking_log_id', logId)
+      if (clearError) throw clearError
       const { error } = await supabase.from('parking_logs').delete().eq('id', logId)
       if (error) throw error
       return true
@@ -581,6 +583,8 @@ export const api = {
       return data
     },
     async remove(penaltyId: string): Promise<boolean> {
+      const { error: clearError } = await supabase.from('transactions').update({ penalty_id: null }).eq('penalty_id', penaltyId)
+      if (clearError) throw clearError
       const { error } = await supabase.from('penalties').delete().eq('id', penaltyId)
       if (error) throw error
       return true

@@ -34,8 +34,7 @@ export const penaltyController = {
   },
 
   async removeUnpaid(penaltyId: string) {
-    const row = await api.penalties.getById(penaltyId)
-    if (row.status === 'paid') throw new Error('A paid penalty cannot be removed.')
+    await api.penalties.getById(penaltyId)
     await api.penalties.remove(penaltyId)
   },
 }

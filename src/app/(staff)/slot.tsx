@@ -244,11 +244,11 @@ const styles = StyleSheet.create({
   counterBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: theme.page, alignItems: 'center', justifyContent: 'center' },
   counterText: { fontWeight: '800', color: theme.ink, minWidth: 24, textAlign: 'center' },
   danger: { color: '#DC2626', fontWeight: '700', textAlign: 'center' },
-  sheetInput: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
+  sheetInput: { backgroundColor: theme.surface,margin:4, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
   sheetButton: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
   sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
   sheetPhoto: { width: '100%', height: 140, borderRadius: 12, backgroundColor: theme.page },
-  sheetLink: { color: theme.accent, fontWeight: '700', textAlign: 'center' },
+  sheetLink: { color: theme.accent, marginVertical:4, fontWeight: '700', textAlign: 'center' },
   accessory: { backgroundColor: '#F8FAFC', borderTopWidth: 1, borderTopColor: theme.line, alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 10 },
   accessoryText: { color: theme.accent, fontWeight: '800', fontSize: 16 },
 });

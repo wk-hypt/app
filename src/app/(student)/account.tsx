@@ -9,6 +9,7 @@ import { BluePill, BlueScene, CampusArt, SceneBody } from '../../component/Scene
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { AccountController } from '../../controllers/student/account';
+import { parkingController } from '../../controllers/student/parking';
 import { passController } from '../../controllers/student/pass';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { ParkingLog } from '../../models/parking_logs';
@@ -345,6 +346,24 @@ function HistorySection() {
     return () => clearTimeout(timer);
   }, [load]);
   useLiveRefresh(load);
+  const remove = (logId: string) => {
+    Alert.alert('Delete session', 'Remove this exited parking session? The wallet balance stays as it is.', [
+      { text: 'Back', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await parkingController.removeExitedSession(studentId, logId);
+            showToast('Parking session removed.');
+            load();
+          } catch (error: unknown) {
+            showToast(error instanceof Error ? error.message : 'Could not delete the session.', 'error');
+          }
+        },
+      },
+    ]);
+  };
   return (
     <BlueScene>
     <SceneBody>
@@ -360,6 +379,11 @@ function HistorySection() {
             <Text style={styles.meta}>{log.parked_at ? new Date(log.parked_at).toLocaleString() : ''}</Text>
           </View>
           <Text style={styles.plate}>{log.fee != null ? `RM ${Number(log.fee).toFixed(2)}` : '—'}</Text>
+          {String(log.status).toLowerCase() === 'exited' ? (
+            <Pressable onPress={() => remove(log.id)} hitSlop={8} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
+              <MaterialIcons name="delete-outline" color={theme.danger} size={20} />
+            </Pressable>
+          ) : null}
         </View>
       ))}
     </ScrollView>
