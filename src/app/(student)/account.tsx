@@ -252,7 +252,7 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
   };
   const remove = () => {
     if (!id) return;
-    Alert.alert('Delete vehicle', `Remove ${plateNumber}? Its passes and parking sessions are removed with it. The wallet balance stays as it is.`, [
+    Alert.alert('Delete vehicle', `Remove ${plateNumber}? This is refused while it has a pending or approved pass, or a parking session that is still parked.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
         try {

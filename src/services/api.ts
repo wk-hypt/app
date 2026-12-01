@@ -52,6 +52,12 @@ async function deleteVehicleRecords(carId: string) {
   ])
   if (logError) throw logError
 
+  const openPass = passes.some((pass) => pass.status === 'Pending' || pass.status === 'Approved & Active')
+  const parkedNow = (logs ?? []).some((log) => String(log.status).toLowerCase() === 'parked')
+  if (openPass || parkedNow) {
+    throw new Error('This vehicle cannot be removed while it has a pending or approved pass, or a parking session that is still parked.')
+  }
+
   const parked = new Map<string, number>()
   for (const log of logs ?? []) {
     if (String(log.status).toLowerCase() !== 'parked') continue
