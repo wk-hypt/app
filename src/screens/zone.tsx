@@ -4,14 +4,32 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
-import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { Alert, InputAccessoryView, Keyboard, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
+import { ThemedDatePicker } from '../component/ThemedDatePicker';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
 import { zoneController, ZoneOccupancy } from '../controllers/staff/zone';
 import { ZONE_STATUSES } from '../models/parking_zones';
 import { clip, fieldMax, limitError } from '../rules/fields';
 import { staffTheme as theme } from '../theme/palette';
+import { useLayout } from '../theme/useLayout';
+
+function dateKey(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function parseDateKey(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return startOfDay(new Date());
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
 
 function ZoneDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -25,6 +43,9 @@ function ZoneDetail() {
   const [eventStart, setEventStart] = useState('');
   const [eventEnd, setEventEnd] = useState('');
   const [eventQty, setEventQty] = useState('1');
+  const [picking, setPicking] = useState<'start' | 'end' | null>(null);
+  const [draft, setDraft] = useState<Date | null>(null);
+  const layout = useLayout();
   const [photoUri, setPhotoUri] = useState('');
   const [photoBase64, setPhotoBase64] = useState<string | null>(null);
   const [photoMime, setPhotoMime] = useState<string | null>(null);
@@ -163,8 +184,14 @@ function ZoneDetail() {
           </View>
           <Text style={styles.section}>Hold slots for an event</Text>
           <TextInput value={eventTitle} onChangeText={setEventTitle} placeholder="Event title" placeholderTextColor={theme.muted} style={styles.input} />
-          <TextInput value={eventStart} onChangeText={(text) => setEventStart(clip('date', text))} maxLength={fieldMax('date')} placeholder="Start YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-          <TextInput value={eventEnd} onChangeText={(text) => setEventEnd(clip('date', text))} maxLength={fieldMax('date')} placeholder="End YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
+          <Pressable style={({ pressed }) => [styles.dateField, pressed ? { opacity: 0.7 } : null]} onPress={() => { setDraft(parseDateKey(eventStart)); setPicking('start'); }}>
+            <Ionicons name="calendar-outline" size={18} color={theme.accent} />
+            <Text style={styles.dateText}>{eventStart || 'Choose start date'}</Text>
+          </Pressable>
+          <Pressable style={({ pressed }) => [styles.dateField, pressed ? { opacity: 0.7 } : null]} onPress={() => { setDraft(parseDateKey(eventEnd)); setPicking('end'); }}>
+            <Ionicons name="calendar-outline" size={18} color={theme.accent} />
+            <Text style={styles.dateText}>{eventEnd || 'Choose end date'}</Text>
+          </Pressable>
           <TextInput value={eventQty} onChangeText={(text) => setEventQty(clip('count', text))} maxLength={fieldMax('count')} placeholder="Number of slots" placeholderTextColor={theme.muted} keyboardType="number-pad" inputAccessoryViewID="zone-edit-pad" style={styles.input} />
           <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={hold}><Text style={styles.primaryText}>Hold slots</Text></Pressable>
           <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>Delete zone</Text></Pressable>
@@ -179,6 +206,34 @@ function ZoneDetail() {
           ) : null}
         </>
       ) : <Text style={styles.caption}>This zone is no longer listed.</Text>}
+      <Modal visible={picking !== null} transparent animationType="fade" onRequestClose={() => setPicking(null)}>
+        <View style={[styles.backdrop, (layout.tablet || layout.landscape) && styles.backdropCenter]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(null)} />
+          <View style={[styles.sheet, (layout.tablet || layout.landscape) && styles.sheetWide]}>
+            <Text style={styles.section}>{picking === 'end' ? 'End date' : 'Start date'}</Text>
+            {draft ? (
+              <ThemedDatePicker
+                mode="date"
+                value={draft}
+                minimumDate={picking === 'end' && eventStart ? parseDateKey(eventStart) : startOfDay(new Date())}
+                onChange={(date) => {
+                  const day = startOfDay(date);
+                  setDraft(day);
+                  const key = dateKey(day);
+                  if (picking === 'end') setEventEnd(key);
+                  else {
+                    setEventStart(key);
+                    if (eventEnd && eventEnd < key) setEventEnd(key);
+                  }
+                }}
+              />
+            ) : null}
+            <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => setPicking(null)}>
+              <Text style={styles.primaryText}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -200,6 +255,12 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: 160, borderRadius: 16, marginBottom: 8, backgroundColor: theme.surface },
   link: { color: theme.accent, fontWeight: '700', marginBottom: 12 },
   input: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, marginBottom: 8, color: theme.ink },
+  dateField: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, marginBottom: 8 },
+  dateText: { flex: 1, color: theme.ink, fontWeight: '700' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(46, 16, 101, 0.45)', justifyContent: 'flex-end' },
+  backdropCenter: { justifyContent: 'center', padding: 24 },
+  sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingBottom: 28 },
+  sheetWide: { width: '100%', maxWidth: 520, alignSelf: 'center', borderRadius: 24 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { backgroundColor: theme.surface, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },
   chipOn: { backgroundColor: theme.accent },

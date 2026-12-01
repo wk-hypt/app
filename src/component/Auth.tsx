@@ -24,10 +24,9 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
   const [newPassword, setNewPassword] = useState('')
   const [codeSent, setCodeSent] = useState(false)
 
+  const idKind = role === 'staff' ? 'staffId' : 'studentId'
   const idLabel = role === 'staff' ? 'Staff ID' : 'Student ID'
-  const idPlaceholder = isSignUp
-    ? 'e.g. 2312345'
-    : role === 'staff'? 'Staff ID': 'Student ID'
+  const idPlaceholder = role === 'staff' ? '10-digit staff ID' : '7-digit student ID'
 
   function selectRole(next: 'student' | 'staff') {
     setRole(next)
@@ -119,11 +118,11 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 <Text style={styles.label}>{idLabel}</Text>
                 <TextInput
                   key={`${role}-${isSignUp ? 'up' : 'in'}`}
-                  onChangeText={(text) => setIdentifier(clip(isSignUp ? 'studentId' : 'loginId', text))}
+                  onChangeText={(text) => setIdentifier(clip(idKind, text))}
                   value={identifier}
-                  maxLength={fieldMax(isSignUp ? 'studentId' : 'loginId')}
+                  maxLength={fieldMax(idKind)}
                   placeholder={idPlaceholder}
-                  keyboardType={isSignUp ? 'number-pad' : 'email-address'}
+                  keyboardType="number-pad"
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="none"
                   style={styles.input}

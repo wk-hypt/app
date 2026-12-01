@@ -10,15 +10,15 @@ const rules = {
   email: { min: 6, max: 80, drop: /[^A-Za-z0-9@._+-]/g, label: 'Email' },
   password: { min: 4, max: 32, drop: /[^A-Za-z0-9]/g, label: 'Password' },
   plate: { min: 2, max: 10, drop: /[^A-Za-z0-9 ]/g, label: 'Plate' },
-  studentId: { min: 6, max: 10, drop: /[^0-9]/g, label: 'Student ID' },
-  loginId: { min: 1, max: 80, drop: /[^A-Za-z0-9@._+-]/g, label: 'ID' },
+  studentId: { min: 7, max: 7, drop: /[^0-9]/g, label: 'Student ID' },
+  staffId: { min: 10, max: 10, drop: /[^0-9]/g, label: 'Staff ID' },
   zoneId: { min: 2, max: 8, drop: /[^A-Za-z0-9]/g, label: 'Zone ID' },
   count: { min: 1, max: 4, drop: /[^0-9]/g, label: 'Number' },
   money: { min: 1, max: 7, drop: /[^0-9.]/g, label: 'Amount' },
   card: { min: 13, max: 19, drop: /[^0-9]/g, label: 'Card number' },
   coord: { min: 1, max: 11, drop: /[^0-9.-]/g, label: 'Coordinate' },
   date: { min: 10, max: 10, drop: /[^0-9-]/g, label: 'Date' },
-  otp: { min: 6, max: 8, drop: /[^0-9]/g, label: 'Code' },
+  otp: { min: 6, max: 6, drop: /[^0-9]/g, label: 'Code' },
 } as const satisfies Record<string, Rule>
 
 export type FieldKind = keyof typeof rules
@@ -77,12 +77,12 @@ export function limitError(kind: FieldKind, value: string, optional = false) {
     if (!/^-?\d{1,3}(\.\d{1,6})?$/.test(text)) return 'Use digits with at most one decimal point.'
     return null
   }
-  if (kind === 'loginId' && text.includes('@')) return emailError(text)
   if (kind === 'email') return emailError(text)
   if (kind === 'password') return passwordError(text)
   if (kind === 'date') return dateError(text)
-  if (kind === 'otp' && !/^\d{6,8}$/.test(text)) return 'Code must be 6 to 8 digits.'
-  if (kind === 'studentId' && !/^\d{6,10}$/.test(text)) return 'Student ID must be 6 to 10 digits.'
+  if (kind === 'otp' && !/^\d{6}$/.test(text)) return 'Code must be 6 digits.'
+  if (kind === 'studentId' && !/^\d{7}$/.test(text)) return 'Student ID must be 7 digits.'
+  if (kind === 'staffId' && !/^\d{10}$/.test(text)) return 'Staff ID must be 10 digits.'
   if (text.length < rule.min || text.length > rule.max) {
     return `${rule.label} must be ${rule.min} to ${rule.max} characters.`
   }

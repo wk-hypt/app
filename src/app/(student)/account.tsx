@@ -13,6 +13,8 @@ import { passController } from '../../controllers/student/pass';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { ParkingLog } from '../../models/parking_logs';
 import { Vehicles } from '../../models/vehicles';
+import { DbPicker } from '../../component/DbPicker';
+import { CAR_COLORS, TARUMT_PROGRAMMES, choiceOptions } from '../../rules/choices';
 import { clip, emailError, fieldMax, limitError, passwordError } from '../../rules/fields';
 import { api } from '../../services/api';
 import { studentTheme as theme } from '../../theme/palette';
@@ -97,8 +99,8 @@ function ProfileSection() {
   const save = async () => {
     if (!student?.student_id || saving) return;
     const problem = limitError('name', fullName) || emailError(email) || passwordError(password, true);
-    if (problem) {
-      showToast(problem, 'error');
+    if (problem || !program.trim()) {
+      showToast(problem || 'Choose a programme.', 'error');
       return;
     }
     setSaving(true);
@@ -127,7 +129,7 @@ function ProfileSection() {
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Programme</Text>
-          <TextInput value={program} onChangeText={setProgram} placeholder="Programme" placeholderTextColor="#8AA0B8" style={styles.input} />
+          <DbPicker compact label="Programme" value={program} options={choiceOptions(TARUMT_PROGRAMMES, program)} onChange={setProgram} tint="#4C8DEF" ink="#1E3A5F" muted="#8AA0B8" field="#F4F8FD" surface="#FFFFFF" />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Email</Text>
@@ -298,7 +300,7 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
           <Text style={styles.detailLabel}>Model</Text>
           <TextInput value={carModel} onChangeText={setCarModel} placeholder="Proton S70" placeholderTextColor="#A8B9C9" style={styles.detailInput} />
           <Text style={styles.detailLabel}>Color</Text>
-          <TextInput value={carColor} onChangeText={setCarColor} placeholder="Black" placeholderTextColor="#A8B9C9" style={styles.detailInput} />
+          <DbPicker compact label="Color" value={carColor} options={choiceOptions(CAR_COLORS, carColor)} onChange={setCarColor} tint="#4C8DEF" ink="#1E3A5F" muted="#A8B9C9" field="#F4F8FD" surface="#FFFFFF" />
           <Pressable onPress={pickPhoto} style={({ pressed }) => [styles.photoRow, pressed ? { opacity: 0.7 } : null]}>
             <MaterialIcons name="photo-camera" color="#4C8DEF" size={18} />
             <Text style={styles.photoRowText}>{roadTaxUri ? 'Change road tax photo' : 'Upload road tax photo'}</Text>

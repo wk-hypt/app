@@ -2,10 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, Pressable, View } from 'react-native';
+import { DbPicker } from '../../component/DbPicker';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { accountController } from '../../controllers/staff/account';
 import AuditScreen from '../../screens/audit';
+import { TARUMT_DEPARTMENTS, choiceOptions } from '../../rules/choices';
 import { clip, emailError, fieldMax, limitError } from '../../rules/fields';
 import { staffTheme as theme } from '../../theme/palette';
 
@@ -54,8 +56,8 @@ export default function StaffProfileScreen() {
   const save = async () => {
     if (!staff) return;
     const problem = limitError('name', fullName) || emailError(email);
-    if (problem) {
-      showToast(problem, 'error');
+    if (problem || !department.trim()) {
+      showToast(problem || 'Choose a department.', 'error');
       return;
     }
     try {
@@ -134,7 +136,7 @@ export default function StaffProfileScreen() {
           <View style={styles.form}>
             <TextInput value={fullName} onChangeText={(text) => setFullName(clip('name', text))} maxLength={fieldMax('name')} placeholder="Full name" placeholderTextColor={theme.muted} style={styles.input} />
             <TextInput value={email} onChangeText={(text) => setEmail(clip('email', text))} maxLength={fieldMax('email')} placeholder="Email" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
-            <TextInput value={department} onChangeText={setDepartment} placeholder="Department" placeholderTextColor={theme.muted} style={styles.input} />
+            <DbPicker label="Department" value={department} options={choiceOptions(TARUMT_DEPARTMENTS, department)} onChange={setDepartment} tint={theme.accent} ink={theme.ink} muted={theme.muted} field={theme.page} surface={theme.surface} />
             <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} disabled={saving || !staff} onPress={save}>
               <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save profile'}</Text>
             </Pressable>

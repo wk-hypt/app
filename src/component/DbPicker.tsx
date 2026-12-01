@@ -26,7 +26,7 @@ export function DbPicker({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const selected = options.find((item) => item.value === value) ?? options[0];
+  const selected = options.find((item) => item.value === value);
 
   return (
     <View style={compact ? undefined : styles.block}>
@@ -35,8 +35,8 @@ export function DbPicker({
         onPress={() => options.length && setOpen(true)}
         style={[styles.field, { backgroundColor: field, borderColor: `${tint}33` }, compact && styles.compact]}
       >
-        <Text style={[styles.value, { color: selected ? ink : muted }]} numberOfLines={1}>
-          {selected?.label || label}
+        <Text style={[styles.value, { color: selected || value ? ink : muted }]} numberOfLines={1}>
+          {selected?.label || value || label}
         </Text>
         <Ionicons name="chevron-down" size={18} color={tint} />
       </Pressable>
@@ -46,7 +46,7 @@ export function DbPicker({
             <Text style={[styles.sheetTitle, { color: ink }]}>{label}</Text>
             <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
               {options.map((item) => {
-                const on = item.value === (selected?.value ?? '');
+                const on = item.value === value;
                 return (
                   <Pressable
                     key={item.value}
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  compact: { minHeight: 48, backgroundColor: '#FFFFFF' },
+  compact: { minHeight: 48 },
   value: { flex: 1, fontSize: 16, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 16, paddingBottom: 28, maxHeight: '70%' },
