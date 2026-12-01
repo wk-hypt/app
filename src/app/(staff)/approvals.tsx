@@ -117,8 +117,7 @@ export default function StaffApprovalsScreen() {
         <View style={styles.footer}>
           <Ionicons name="information-circle" size={18} color={theme.accent} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.footerTitle}>{groups.Pending.length} pending approval(s)</Text>
-            <Text style={styles.meta}>Please review the requests.</Text>
+            <Text style={styles.footerTitle}>{groups.Pending.length} pending</Text>
           </View>
         </View>
       ) : null}

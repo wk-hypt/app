@@ -38,7 +38,7 @@ export default function TransactionsScreen() {
   useLiveRefresh(load);
 
   const remove = (row: Transaction) => {
-    Alert.alert('Delete transaction', 'Remove this record only. The wallet balance stays as it is.', [
+    Alert.alert('Delete transaction', 'Delete this record?', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Delete',
@@ -46,7 +46,7 @@ export default function TransactionsScreen() {
         onPress: async () => {
           try {
             await parkingController.removeTransaction(row.id);
-            showToast('Transaction removed. The wallet balance is unchanged.');
+            showToast('Transaction removed.');
             await load();
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not delete the transaction.', 'error');
@@ -58,7 +58,7 @@ export default function TransactionsScreen() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Transactions" subtitle={balance == null ? 'Top-ups and payments on this wallet' : `Wallet RM ${balance.toFixed(2)}`} fallback="/wallet" tint={theme.hero} />
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Transactions" subtitle={balance == null ? undefined : `Wallet RM ${balance.toFixed(2)}`} fallback="/wallet" tint={theme.hero} />
       {rows.length === 0 ? <Text style={styles.empty}>No transactions yet.</Text> : null}
       {rows.map((item) => {
         const incoming = item.type === 'topup';

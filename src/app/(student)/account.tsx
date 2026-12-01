@@ -228,7 +228,7 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
     if (!studentId || saving) return;
     const plateProblem = limitError('plate', plateNumber);
     if (plateProblem || !carModel.trim() || !carColor.trim()) {
-      Alert.alert('Check the vehicle', plateProblem || 'Enter the model and color.');
+      Alert.alert('Check the vehicle', plateProblem || 'Enter the model and colour.');
       return;
     }
     if (!roadTaxUri.trim()) {
@@ -243,7 +243,7 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
       }
       if (id) await passController.updateVehicle(id, plateNumber, carModel, carColor, taxUrl);
       else await passController.registerVehicle(studentId, plateNumber, carModel, carColor, taxUrl);
-      showToast(id ? 'Vehicle updated.' : 'Vehicle saved.');
+      showToast('Saved.');
       back();
     } catch (error: unknown) {
       Alert.alert('Could not save vehicle', error instanceof Error ? error.message : 'Please try again.');
@@ -253,12 +253,12 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
   };
   const remove = () => {
     if (!id) return;
-    Alert.alert('Delete vehicle', `Remove ${plateNumber}? This is refused while it has a pending or approved pass, or a parking session that is still parked.`, [
+    Alert.alert('Delete vehicle', `Remove ${plateNumber}?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
         try {
           await passController.deleteVehicle(id);
-          showToast(`${plateNumber} was removed.`);
+          showToast('Vehicle removed.');
           back();
         } catch (error: unknown) {
           showToast(error instanceof Error ? error.message : 'Could not delete the vehicle.', 'error');
@@ -347,7 +347,7 @@ function HistorySection() {
   }, [load]);
   useLiveRefresh(load);
   const remove = (logId: string) => {
-    Alert.alert('Delete session', 'Remove this exited parking session? The wallet balance stays as it is.', [
+    Alert.alert('Delete session', 'Delete this session?', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Delete',
@@ -355,7 +355,7 @@ function HistorySection() {
         onPress: async () => {
           try {
             await parkingController.removeExitedSession(studentId, logId);
-            showToast('Parking session removed.');
+            showToast('Session removed.');
             load();
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not delete the session.', 'error');
@@ -368,7 +368,7 @@ function HistorySection() {
     <BlueScene>
     <SceneBody>
     <ScrollView style={styles.clear} contentContainerStyle={styles.content}>
-      <Back title="Parking sessions" subtitle="Your own parking log" />
+      <Back title="Parking sessions" />
       {note ? <Text style={styles.empty}>{note}</Text> : null}
       {rows.length === 0 && !note ? <Text style={styles.empty}>No parking sessions yet.</Text> : null}
       {rows.map(({ log, plate, zone }) => (

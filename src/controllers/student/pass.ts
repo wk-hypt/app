@@ -43,7 +43,7 @@ export async function campusPassQuota() {
 export async function assertCampusPassRoom() {
   const { used, limit } = await campusPassQuota();
   if (used >= limit) {
-    throw new Error(`Campus pass quota is full (${used}/${limit}).`);
+    throw new Error(`Pass quota is full (${used}/${limit}).`);
   }
 }
 
@@ -52,7 +52,7 @@ export async function assertVipStudentRoom(studentId: string) {
   const now = Date.now();
   const hasPass = own.some((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now);
   if (!hasPass) {
-    throw new Error('VIP zones are limited to students with an active pass.');
+    throw new Error('VIP zones need an active pass.');
   }
   const zones = await api.parking_zones.getAll();
   const vipIds = zones.filter((zone) => isVipZoneName(zone.zone_name)).map((zone) => zone.id);
@@ -104,7 +104,7 @@ export const passController = {
       && rangesOverlap(validFrom, validUntil.toISOString(), pass.valid_from, pass.valid_until)
     ));
     if (clash) {
-      throw new Error('You already have a pending or active pass of this type for those dates.');
+      throw new Error('You already have this pass.');
     }
     const created = await api.parking_passes.create({
       student_id: studentId,
@@ -123,7 +123,7 @@ export const passController = {
 
   async registerVehicle(studentId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl: string) {
     const taxUrl = roadTaxUrl.trim();
-    if (!taxUrl) throw new Error('A road tax photo is required.');
+    if (!taxUrl) throw new Error('Add a road tax photo.');
     const plate = plateNumber.trim().toUpperCase();
     const created = await api.vehicles.register({
       student_id: studentId,
@@ -138,7 +138,7 @@ export const passController = {
 
   async updateVehicle(carId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl: string) {
     const taxUrl = roadTaxUrl.trim();
-    if (!taxUrl) throw new Error('A road tax photo is required.');
+    if (!taxUrl) throw new Error('Add a road tax photo.');
     const plate = plateNumber.trim().toUpperCase();
     const updated = await api.vehicles.update(carId, {
       plate_number: plate,
@@ -177,7 +177,7 @@ export const passController = {
       throw new Error('This pass can no longer be cancelled.');
     }
     if (!this.canRefundPass(pass)) {
-      throw new Error('A refund is available only after this pass has been active for 15 days.');
+      throw new Error('Refund opens after 15 days.');
     }
     let refunded = 0;
     const wallet = await api.wallets.getByStudent(studentId);

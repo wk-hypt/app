@@ -95,7 +95,7 @@ export default function RegisterParkingScreen() {
   const register = async () => {
     if (!studentId || !zone || busy) return;
     if (!selectedCarId) {
-      Alert.alert('Add a vehicle', 'Register a vehicle on Account before parking.', [
+      Alert.alert('Add a vehicle', 'Add a vehicle before parking.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Add a vehicle', onPress: () => router.navigate({ pathname: '/account', params: { section: 'vehicle' } }) },
       ]);
@@ -124,7 +124,7 @@ export default function RegisterParkingScreen() {
         return;
       }
       const result = await parkingController.exitParking(studentId);
-      showToast(`Parked session closed. RM ${result.fee.toFixed(2)} was taken from your wallet${result.discounted ? ' (pass rate)' : ''}.`);
+      showToast(`Charged RM ${result.fee.toFixed(2)}.`);
       await load();
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Could not exit.', 'error');
@@ -174,7 +174,7 @@ export default function RegisterParkingScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{open ? 'Parking session' : 'Register parking'}</Text>
-          <Text style={styles.headerSub}>{open ? 'Pay when you leave' : 'Record where you parked'}</Text>
+          {open ? <Text style={styles.headerSub}>Pay when you leave</Text> : null}
         </View>
       </View>
 
@@ -235,7 +235,7 @@ export default function RegisterParkingScreen() {
                   <MaterialIcons name="directions-car" color={theme.hero} size={22} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.addTitle}>Add a vehicle</Text>
-                    <Text style={styles.meta}>A registered plate is required before this zone can be recorded.</Text>
+                    <Text style={styles.meta}>Add a vehicle first.</Text>
                   </View>
                   <MaterialIcons name="chevron-right" color={theme.hero} size={20} />
                 </Pressable>

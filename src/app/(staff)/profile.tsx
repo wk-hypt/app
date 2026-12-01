@@ -38,16 +38,10 @@ export default function StaffProfileScreen() {
     }).catch(() => undefined);
   }, [staff?.staff_id]);
 
-  const toggleShiftStatus = () => {
-    setIsOnDuty((prev) => {
-      const nextState = !prev;
-      showToast(nextState ? 'You are marked on duty.' : 'You are marked off duty.');
-      return nextState;
-    });
-  };
+  const toggleShiftStatus = () => setIsOnDuty((prev) => !prev);
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to end your administrative session?', [
+    Alert.alert('Sign out', 'Sign out?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
     ]);
@@ -69,7 +63,7 @@ export default function StaffProfileScreen() {
       });
       updateCurrentUser(updated);
       setEditing(false);
-      showToast('Staff profile updated.');
+      showToast('Saved.');
     } catch (error: any) {
       showToast(error.message || 'Could not update the profile.', 'error');
     } finally {

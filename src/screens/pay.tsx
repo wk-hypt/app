@@ -50,7 +50,7 @@ export default function PayScreen() {
       setPaying(true);
       await confirmPaymentBiometric(studentId);
       const paid = await parkingController.payPenaltyByQr(studentId, qrText);
-      showToast(`Paid RM ${Number(paid.amount).toFixed(2)} from your wallet.`);
+      showToast(`Paid RM ${Number(paid.amount).toFixed(2)}.`);
       router.setParams({ section: '', id: '' });
     } catch (error: unknown) {
       Alert.alert('Payment failed', error instanceof Error ? error.message : 'Please try again.');
@@ -67,7 +67,7 @@ export default function PayScreen() {
         </Pressable>
         <Text style={styles.title}>Scan to pay</Text>
       </View>
-      <Text style={styles.hint}>Choose the notice type, or point the camera at its QR. Face ID, Touch ID, or a fingerprint confirms the payment.</Text>
+      <Text style={styles.hint}>Choose a notice, or scan its QR.</Text>
       <View style={styles.frame}>
         {Platform.OS !== 'web' && permission?.granted ? (
           <CameraView

@@ -40,8 +40,7 @@ export default function PassDetailScreen() {
 
   const remove = () => {
     if (!pass) return;
-    const charged = pass.status === 'Approved & Active';
-    Alert.alert('Delete pass', charged ? 'Delete this approved pass? The fee already taken stays in your wallet history.' : 'Delete this rejected application?', [
+    Alert.alert('Delete pass', 'Delete this pass?', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Delete',
@@ -61,7 +60,7 @@ export default function PassDetailScreen() {
 
   const cancel = () => {
     if (!pass) return;
-    Alert.alert('Cancel pass', canRefund ? 'Cancel this pass and return the fee that was taken from your wallet?' : 'Cancel this application? No fee has been taken yet.', [
+    Alert.alert('Cancel pass', canRefund ? 'Cancel and refund this pass?' : 'Cancel this application?', [
       { text: 'Back', style: 'cancel' },
       {
         text: canRefund ? 'Cancel and refund' : 'Cancel pass',
@@ -69,7 +68,7 @@ export default function PassDetailScreen() {
         onPress: async () => {
           try {
             const refunded = await passController.cancelPass(studentId, pass.id);
-            showToast(refunded > 0 ? `Pass cancelled. RM ${refunded.toFixed(2)} was returned to your wallet.` : 'Pass cancelled. No fee had been charged.');
+            showToast(refunded > 0 ? `Refunded RM ${refunded.toFixed(2)}.` : 'Cancelled.');
             router.setParams({ section: '', id: '' });
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not cancel the pass.', 'error');
@@ -100,7 +99,7 @@ export default function PassDetailScreen() {
             </Pressable>
           ) : null}
           {pass.status === 'Approved & Active' && !canRefund ? (
-            <Text style={styles.meta}>A refund is available after this pass has been active for 15 days.</Text>
+            <Text style={styles.meta}>Refund after 15 days.</Text>
           ) : null}
           {canDelete ? (
             <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={remove}>

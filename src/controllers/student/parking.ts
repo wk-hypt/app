@@ -21,7 +21,7 @@ export function parkingFeeFor(passes: ParkingPasses[], parkedAt: string, now = D
 
 async function requireWallet(studentId: string): Promise<Wallet> {
   const existing = await api.wallets.getByStudent(studentId);
-  if (!existing) throw new Error('Activate the wallet before adding money or paying.');
+  if (!existing) throw new Error('Activate your wallet first.');
   return existing;
 }
 
@@ -35,7 +35,7 @@ async function chargeWallet(
   const wallet = await requireWallet(studentId);
   const balance = Number(wallet.balance);
   if (balance < amount) {
-    throw new Error(`Not enough wallet balance. This costs RM ${amount.toFixed(2)}. You have RM ${balance.toFixed(2)}.`);
+    throw new Error(`Not enough balance. Need RM ${amount.toFixed(2)}.`);
   }
   const updated = await api.wallets.update(wallet.id, { balance: balance - amount });
   await api.transactions.create({
@@ -154,7 +154,7 @@ export const parkingController = {
 
   async registerParking(studentId: string, vehicleId: string, zoneId: string) {
     const open = await api.parking_logs.getOpenByStudent(studentId);
-    if (open) throw new Error('You already have a parking session. Exit before registering again.');
+    if (open) throw new Error('You are already parked.');
     const zone = await api.parking_zones.getById(zoneId);
     const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0));
     if (available <= 0) throw new Error('This zone is full.');
@@ -168,7 +168,7 @@ export const parkingController = {
     const open = await api.parking_logs.getOpenByStudent(studentId);
     if (!open) throw new Error('You have not registered a parking session.');
     if (this.canCancelParking(open.parked_at)) {
-      throw new Error('Exit and pay opens after 15 minutes. Cancel now if you do not want to be charged.');
+      throw new Error('Wait 15 minutes, or cancel now.');
     }
     const passes = await api.parking_passes.getByUser(studentId);
     const discounted = hasActivePass(passes);
@@ -190,7 +190,7 @@ export const parkingController = {
     const open = await api.parking_logs.getOpenByStudent(studentId);
     if (!open) throw new Error('You have not registered a parking session.');
     if (!this.canCancelParking(open.parked_at)) {
-      throw new Error('The 15-minute cancel window has passed. Exit and pay instead.');
+      throw new Error('Too late to cancel. Exit and pay.');
     }
     await api.parking_logs.remove(open.id);
     await shiftOccupied(open.zone_id, -1);

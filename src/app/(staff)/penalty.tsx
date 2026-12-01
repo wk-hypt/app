@@ -43,7 +43,7 @@ export default function StaffPenaltyScreen() {
       const penalty = await penaltyController.issue(plate.trim(), staffId, violation, when.toISOString(), remarks);
       setIssued(penalty);
       setRemarks('');
-      showToast(`Penalty issued for ${penalty.plate_number}. RM ${Number(penalty.amount).toFixed(2)}.`);
+      showToast(`Issued RM ${Number(penalty.amount).toFixed(2)}.`);
     } catch (error: unknown) {
       setIssued(null);
       showToast(error instanceof Error ? error.message : 'No penalty issued.', 'error');
@@ -64,12 +64,7 @@ export default function StaffPenaltyScreen() {
           <Ionicons name="qr-code-outline" size={22} color={theme.accent} />
         </Pressable>
       </View>
-      <View style={styles.note}>
-        <View style={styles.noteIcon}><Ionicons name="alert-circle" size={18} color={theme.accent} /></View>
-        <Text style={styles.noteText}>Each violation type has its own QR. Write the plate on that notice. Scanning it fills only this fine.</Text>
-      </View>
-
-      <Text style={styles.section}>Violation Information</Text>
+      <Text style={styles.section}>Violation</Text>
       <View style={styles.card}>
         <Text style={styles.label}>Vehicle plate</Text>
         <TextInput
@@ -128,18 +123,12 @@ export default function StaffPenaltyScreen() {
         <View style={styles.qrCard}>
           <Text style={styles.plate}>{issued.plate_number} · RM {Number(issued.amount).toFixed(2)}</Text>
           <Text style={styles.meta}>{issued.reason}</Text>
-          <Text style={styles.meta}>
-            {issued.student_id
-              ? 'The owner already uses the app, so this fine is on their account. A parking pass does not change it.'
-              : 'This plate is not registered yet. The fine stays on the plate and is given to the owner when they register it. A parking pass does not change it.'}
-          </Text>
         </View>
       ) : null}
       <Pressable style={({ pressed }) => [styles.row, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'list' })}>
         <View style={styles.rowIcon}><Ionicons name="list" size={16} color={theme.accent} /></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.plate}>View penalties</Text>
-          <Text style={styles.meta}>Open a fine to change it or remove an unpaid one.</Text>
         </View>
       </Pressable>
       <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
@@ -162,7 +151,6 @@ export default function StaffPenaltyScreen() {
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setQrOpen(false)} />
         <View style={[styles.sheet, styles.noticeSheet, { maxHeight: layout.height * 0.86 }]}>
           <Text style={styles.section}>Notice QR codes</Text>
-          <Text style={styles.meta}>Each violation has its own code. Scroll to the one on the paper notice.</Text>
           <ScrollView style={{ maxHeight: layout.height * 0.86 - 168 }} contentContainerStyle={styles.qrListContent} showsVerticalScrollIndicator>
             {VIOLATIONS.map((item) => (
               <View key={item.id} style={styles.qrItem}>

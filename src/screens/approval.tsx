@@ -35,7 +35,7 @@ export default function ApprovalScreen() {
   const decide = (action: 'Approve' | 'Reject') => {
     if (!item) return;
     if (action === 'Reject' && !feedback.trim()) {
-      showToast('Enter a rejection reason before rejecting this pass.', 'error');
+      showToast('Enter a reason.', 'error');
       return;
     }
     Alert.alert(action === 'Approve' ? 'Confirm Approval' : 'Confirm Rejection', `${action} this pass for ${item.studentName}?`, [
@@ -45,7 +45,7 @@ export default function ApprovalScreen() {
         onPress: async () => {
           try {
             await passController.decide(item.pass.id, action === 'Approve' ? 'Approved & Active' : 'Rejected', staffId, action === 'Reject' ? feedback.trim() : undefined);
-            showToast(action === 'Approve' ? 'Pass approved. The student wallet was charged.' : 'Pass rejected. The student was notified.');
+            showToast(action === 'Approve' ? 'Approved.' : 'Rejected.');
             await load();
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not update the application.', 'error');
@@ -97,7 +97,7 @@ export default function ApprovalScreen() {
           {item.roadTaxUrl ? <Image source={{ uri: item.roadTaxUrl }} style={styles.photo} /> : null}
           {item.pass.status === 'Pending' ? (
             <>
-              <TextInput value={feedback} onChangeText={setFeedback} placeholder="Rejection reason, required to reject" placeholderTextColor={theme.muted} style={styles.note} />
+              <TextInput value={feedback} onChangeText={setFeedback} placeholder="Reason" placeholderTextColor={theme.muted} style={styles.note} />
               <View style={styles.actions}>
                 <Pressable style={({ pressed }) => [styles.reject, pressed ? { opacity: 0.7 } : null]} onPress={() => decide('Reject')}><Text style={styles.rejectText}>Reject</Text></Pressable>
                 <Pressable style={({ pressed }) => [styles.approve, pressed ? { opacity: 0.7 } : null]} onPress={() => decide('Approve')}><Text style={styles.approveText}>Approve</Text></Pressable>

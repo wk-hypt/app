@@ -33,7 +33,7 @@ async function prompt(message: string) {
     throw new Error(`Allow ${name} for this app in Settings, then try again.`);
   }
   if (String(result.error) === 'missing_usage_description') {
-    throw new Error('Face ID needs an iOS build of this app. Expo Go cannot register Face ID.');
+    throw new Error('Face ID needs the installed app.');
   }
   throw new Error(`${name} was not recognized.`);
 }
@@ -57,7 +57,7 @@ export async function confirmPaymentBiometric(userId: string) {
   if (Platform.OS === 'web') return;
   const hardware = await LocalAuthentication.hasHardwareAsync();
   const name = await biometricName();
-  if (!hardware) throw new Error(`This phone cannot use ${name}, so the payment cannot be confirmed.`);
+  if (!hardware) throw new Error('This phone cannot confirm payment.');
   const enrolled = await LocalAuthentication.isEnrolledAsync();
   if (!enrolled) throw new Error(`Add ${name} in your phone settings before paying.`);
   const saved = await SecureStore.getItemAsync(keyFor(userId));

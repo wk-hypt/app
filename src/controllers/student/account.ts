@@ -6,7 +6,7 @@ import { api } from '../../services/api';
 
 export const AccountController = {
   confirmSignOut(onConfirm: () => void) {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out of your account?', [
+    Alert.alert('Sign out', 'Sign out?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign Out', style: 'destructive', onPress: onConfirm },
     ]);
@@ -20,7 +20,7 @@ export const AccountController = {
         showToast('Could not update your profile.', 'error');
         return null;
       }
-      showToast('Your student profile was updated.');
+      showToast('Saved.');
       return {
         ...updated,
         programme: updated.programme ?? undefined,

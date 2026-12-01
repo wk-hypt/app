@@ -29,7 +29,7 @@ export const AuthController = {
   async handleLogin(identifier: string, pass: string, role: 'student' | 'staff', onSuccess: (user: any, role: 'student' | 'staff') => void) {
     const id = identifier.trim()
     if (!id) {
-      showToast(role === 'staff' ? 'Enter a staff ID that starts with ADMIN.' : 'Enter your 7-digit student ID.', 'error')
+      showToast(role === 'staff' ? 'Enter your staff ID.' : 'Enter your student ID.', 'error')
       return
     }
     const idProblem = limitError(role === 'staff' ? 'staffId' : 'studentId', id)
@@ -107,13 +107,13 @@ export const AuthController = {
 
   async requestPasswordReset(email: string) {
     if (emailError(email)) {
-      showToast('Enter the email on the student account.', 'error')
+      showToast('Enter your account email.', 'error')
       return false
     }
     try {
       const student = await api.students.findByEmail(email)
       if (!student) {
-        showToast('Use the email saved on the student account.', 'error')
+        showToast('Email not found.', 'error')
         return false
       }
       const { error } = await supabase.auth.signInWithOtp({
@@ -123,7 +123,7 @@ export const AuthController = {
         },
       })
       if (error) throw error
-      showToast('A code was sent to that email.')
+      showToast('Code sent.')
       return true
     } catch (error: any) {
       showToast(error.message || 'Could not send a code.', 'error')
@@ -133,7 +133,7 @@ export const AuthController = {
 
   async confirmPasswordReset(email: string, code: string, nextPassword: string) {
     if (passwordError(nextPassword)) {
-      showToast('Enter a new password of at least 4 characters.', 'error')
+      showToast('Enter a new password.', 'error')
       return false
     }
     if (!/^\d{6}$/.test(code.trim())) {
@@ -151,7 +151,7 @@ export const AuthController = {
       const student = await api.students.findByEmail(email)
       if (!student) throw new Error('Student account not found.')
       await api.students.update(student.student_id, { password: nextPassword.trim() })
-      showToast('Password updated. Sign in with the new password.')
+      showToast('Password updated.')
       return true
     } catch (error: any) {
       showToast(error.message || 'Reset failed.', 'error')
@@ -188,11 +188,11 @@ export const AuthController = {
         api.students.findByEmail(email.trim()),
       ])
       if (existingId || existingEmail) {
-        showToast('Student ID or email already exists. Please log in.', 'error')
+        showToast('Account already exists. Sign in.', 'error')
         return
       }
       const created = await api.students.create(studentId.trim(), pass, email.trim())
-      showToast('Account created. Sign in with your new password.')
+      showToast('Account created.')
       onSuccess({ ...created, user_type: 'student' })
     } catch (error: any) {
       console.log('Sign Up error:', error)

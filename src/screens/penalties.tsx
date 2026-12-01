@@ -30,7 +30,7 @@ function PenaltyList() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Penalties" subtitle="Fines you have issued" fallback="/penalty" />
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Penalties" fallback="/penalty" />
       {rows.length === 0 ? <Text style={styles.meta}>No penalties issued yet.</Text> : null}
       {rows.map((item) => (
         <Pressable key={item.id} style={({ pressed }) => [styles.row, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'fine', id: item.id })}>
@@ -74,7 +74,7 @@ function PenaltyDetail() {
     }
     try {
       await penaltyController.updateUnpaid(id, plate, reason);
-      showToast('Penalty details updated.');
+      showToast('Saved.');
       await load();
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Could not update the penalty.', 'error');
@@ -83,7 +83,7 @@ function PenaltyDetail() {
 
   const remove = () => {
     if (!id) return;
-    Alert.alert('Remove penalty', row?.status === 'paid' ? 'Delete this paid fine? The wallet balance stays as it is.' : 'Delete this unpaid fine?', [
+    Alert.alert('Remove penalty', 'Delete this fine?', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Remove',
@@ -112,10 +112,9 @@ function PenaltyDetail() {
           <TextInput value={plate} onChangeText={(text) => setPlate(clip('plate', text))} maxLength={fieldMax('plate')} autoCapitalize="characters" editable={unpaid} style={styles.input} />
           <Text style={styles.label}>Reason</Text>
           <TextInput value={reason} onChangeText={setReason} editable={unpaid} multiline style={[styles.input, styles.reason]} />
-          <Text style={styles.meta}>The amount stays RM {Number(row.amount).toFixed(2)}. A parking pass does not change it.</Text>
           {unpaid ? (
-            <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}><Text style={styles.primaryText}>Save details</Text></Pressable>
-          ) : <Text style={styles.meta}>This fine is paid, so the details stay as they were.</Text>}
+            <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}><Text style={styles.primaryText}>Save</Text></Pressable>
+          ) : <Text style={styles.meta}>Paid. Details are locked.</Text>}
           <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>{unpaid ? 'Remove unpaid penalty' : 'Delete paid penalty'}</Text></Pressable>
         </View>
       ) : <Text style={styles.meta}>This penalty is no longer listed.</Text>}

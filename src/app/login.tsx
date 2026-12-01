@@ -1,6 +1,5 @@
 import { Redirect } from 'expo-router';
 import Auth from '../component/Auth';
-import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
 import { registerBiometric } from '../services/biometric';
 
@@ -21,7 +20,6 @@ export default function LoginScreen() {
     <Auth
       onLoginSuccess={async (user, role) => {
         setSession(user, role);
-        showToast('Signed in.');
         if (role === 'student' && user.user_type === 'student') {
           void registerBiometric(user.student_id).catch(() => undefined);
         }

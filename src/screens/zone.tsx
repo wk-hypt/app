@@ -114,7 +114,7 @@ function ZoneDetail() {
     try {
       await zoneController.holdSlots(staffId, zone.id, eventTitle, eventStart, eventEnd, Number(eventQty));
       setEventTitle('');
-      showToast('Those slots are now occupied. Passes and the VIP count are unchanged.');
+      showToast('Slots held.');
       await load();
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Could not hold the slots.', 'error');
@@ -143,7 +143,7 @@ function ZoneDetail() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title={zone?.name || 'Zone'} subtitle="Update status, hold slots, or delete" fallback="/slot" />
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title={zone?.name || 'Zone'} fallback="/slot" />
       {zone ? (
         <>
           <View style={styles.summaryRow}>

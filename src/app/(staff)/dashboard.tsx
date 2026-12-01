@@ -202,7 +202,6 @@ export default function StaffDashboardScreen() {
       <View style={styles.top}>
         <View style={{ flex: 1 }}>
           <Text style={styles.hello}>Hello, {displayName}</Text>
-          <Text style={styles.helloSub}>Smart Parking Management</Text>
         </View>
         <Pressable style={({ pressed }) => [styles.iconBtn, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'notices' })}>
           <Ionicons name="notifications-outline" size={20} color={theme.accent} />
@@ -308,8 +307,7 @@ export default function StaffDashboardScreen() {
 
       <Pressable style={({ pressed }) => [styles.banner, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'compose', id: '' })}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.bannerTitle}>Keep Our Campus{'\n'}Parking Orderly</Text>
-          <Text style={styles.bannerSub}>Report congestion to every student.</Text>
+          <Text style={styles.bannerTitle}>Send a notice</Text>
         </View>
         <View style={styles.bannerIcon}>
           <Ionicons name="megaphone" size={26} color={theme.accent} />

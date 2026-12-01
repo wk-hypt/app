@@ -160,7 +160,6 @@ export default function StudentHomeScreen() {
           />
           <View style={styles.columnLeft}>
             <Text style={styles.hello}>{greeting()}, {firstName(student?.full_name)}!</Text>
-            <Text style={styles.helloSub}>Let&apos;s find a parking spot today.</Text>
           </View>
         </View>
 
@@ -183,7 +182,7 @@ export default function StudentHomeScreen() {
             <MaterialIcons name="directions-car" color={theme.hero} size={22} />
             <View style={{ flex: 1 }}>
               <Text style={styles.registerTitle}>Register your vehicle</Text>
-              <Text style={styles.zoneMeta}>A plate and road-tax photo are required before a pass or a parking session.</Text>
+              <Text style={styles.zoneMeta}>Add a plate and road tax.</Text>
             </View>
             <MaterialIcons name="chevron-right" color={theme.hero} size={20} />
           </Pressable>

@@ -42,7 +42,7 @@ function WebParking() {
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={styles.card}>
         <Ionicons name="map-outline" size={36} color="#2E8AD4" />
-        <Text style={styles.title}>This website is unable to open the map</Text>
+        <Text style={styles.title}>Map is unavailable here</Text>
       </View>
 
       {loading ? <ActivityIndicator color="#2E8AD4" style={{ marginTop: 24 }} /> : null}
@@ -51,7 +51,7 @@ function WebParking() {
         <Pressable style={({ pressed }) => [styles.session, pressed ? { opacity: 0.7 } : null]} onPress={() => openParking(parkedZoneId)}>
           <View style={{ flex: 1 }}>
             <Text style={styles.sessionTitle}>Parking session</Text>
-            <Text style={styles.sessionMeta}>View, cancel within 15 minutes, or exit and pay.</Text>
+            <Text style={styles.sessionMeta}>Open your session</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color="#2E8AD4" />
         </Pressable>

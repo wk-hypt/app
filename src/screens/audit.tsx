@@ -46,14 +46,13 @@ export default function StaffAuditScreen() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Audit log" subtitle="Refreshes while this page is open" fallback="/profile" />
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Audit log" fallback="/profile" />
       <LinearGradient colors={['#8B5CF6', '#6D28D9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <Text style={styles.heroLabel}>Recorded actions</Text>
         <Text style={styles.heroValue}>{audits.length}</Text>
-        <Text style={styles.heroHint}>Broadcasts, zones, passes, penalties, and profile changes.</Text>
       </LinearGradient>
       {note ? <Text style={styles.note}>{note}</Text> : null}
-      {audits.length === 0 && !note ? <Text style={styles.note}>No staff actions recorded yet.</Text> : null}
+      {audits.length === 0 && !note ? <Text style={styles.note}>No actions yet.</Text> : null}
       {audits.map((entry, index) => {
         const tone = toneFor(entry.action);
         return (

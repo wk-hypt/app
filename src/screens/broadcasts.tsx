@@ -89,7 +89,7 @@ function BroadcastList({ paused }: { paused: boolean }) {
     <PurpleScene>
     <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Notifications" subtitle="Modify or delete a broadcast" fallback="/dashboard" />
+      <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Notifications" fallback="/dashboard" />
       <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'compose', id: '' })} accessibilityRole="button">
         <Text style={styles.primaryText}>Send a broadcast</Text>
       </Pressable>
@@ -204,7 +204,7 @@ function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () =
       } else {
         if (!staffId) return;
         await broadcastController.send(staffId, title.trim(), message.trim());
-        showToast('Broadcast sent. Students will see it on Home.');
+        showToast('Sent.');
         setTitle('');
         setMessage('');
       }
@@ -234,19 +234,18 @@ function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () =
       <ScreenHeader
         onBack={onClose}
         title={noticeId ? 'Update broadcast' : 'Send a broadcast'}
-        subtitle={noticeId ? 'Change the title and message, or delete it.' : 'Students see the title and message on Home.'}
         fallback="/dashboard"
       />
       <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
       <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.input, styles.message]} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}>
-        <Text style={styles.primaryText}>{noticeId ? 'Save' : 'Send to students'}</Text>
+        <Text style={styles.primaryText}>{noticeId ? 'Save' : 'Send'}</Text>
       </Pressable>
       {noticeId && !confirming ? <Pressable onPress={() => setConfirming(true)} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Delete broadcast</Text></Pressable> : null}
       {noticeId && confirming ? (
         <View style={styles.confirm}>
-          <Text style={styles.error}>Remove this broadcast? Students will no longer see it.</Text>
+          <Text style={styles.error}>Delete this broadcast?</Text>
           <Pressable style={({ pressed }) => [styles.dangerButton, pressed ? { opacity: 0.7 } : null]} onPress={remove}><Text style={styles.primaryText}>Remove</Text></Pressable>
           <Pressable onPress={() => setConfirming(false)} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Keep it</Text></Pressable>
         </View>

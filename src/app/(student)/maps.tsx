@@ -193,10 +193,7 @@ export default function StudentMapScreen() {
 
       {zones.length === 0 && (
         <View style={styles.emptyBanner}>
-          <Text style={styles.emptyTitle}>No parking zones were returned</Text>
-          <Text style={styles.emptyBody}>
-            The rows are in Supabase, but the app key cannot read them without a select policy for parking_zones.
-          </Text>
+          <Text style={styles.emptyTitle}>No zones yet</Text>
         </View>
       )}
 

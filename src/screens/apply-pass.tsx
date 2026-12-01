@@ -72,7 +72,7 @@ export default function ApplyPassScreen() {
   const handleApply = async () => {
     if (!studentId || applying) return;
     if (!selectedPlate) {
-      showToast('Register a vehicle before applying for a pass.', 'error');
+      showToast('Add a vehicle first.', 'error');
       return;
     }
     try {
@@ -83,7 +83,7 @@ export default function ApplyPassScreen() {
         selectedType,
         selectedType === 'Semester' ? { from: semesterFrom.trim(), until: semesterUntil.trim() } : undefined,
       );
-      showToast('Pass submitted. It stays pending until staff approve it. The wallet is charged only then.');
+      showToast('Submitted.');
       router.setParams({ section: '', id: '' });
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Application failed.', 'error');
@@ -99,14 +99,14 @@ export default function ApplyPassScreen() {
   const validity = selectedType === 'Semester'
     ? (() => {
       try {
-        return `RM ${semesterPassFee(semesterFrom.trim(), semesterUntil.trim()).toFixed(2)} · RM 20 for every 30 days`;
+        return `RM ${semesterPassFee(semesterFrom.trim(), semesterUntil.trim()).toFixed(2)}`;
       } catch {
-        return 'Enter both dates. RM 20 for every 30 days.';
+        return 'Choose both dates.';
       }
     })()
     : selectedType === 'Yearly'
-      ? `Starts on approval · 365 days · RM ${YEARLY_PASS_FEE.toFixed(2)}`
-      : `Starts on approval · 30 days · RM ${MONTHLY_PASS_FEE.toFixed(2)}`;
+      ? `RM ${YEARLY_PASS_FEE.toFixed(2)} · 365 days`
+      : `RM ${MONTHLY_PASS_FEE.toFixed(2)} · 30 days`;
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
@@ -153,7 +153,6 @@ export default function ApplyPassScreen() {
       ) : null}
       <View style={styles.card}>
         <Text style={styles.validity}>{validity}</Text>
-        <Text style={styles.hint}>Staff approval keeps a semester’s dates and charges the wallet. Monthly and yearly start on the approval day.</Text>
       </View>
       <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={handleApply} disabled={applying}>
         <Text style={styles.primaryText}>{applying ? 'Submitting...' : 'Submit application'}</Text>

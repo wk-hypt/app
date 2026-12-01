@@ -68,7 +68,7 @@ export const passController = {
     if (!wallet) throw new Error('This student has not activated a wallet.')
     const balance = Number(wallet.balance)
     if (balance < fee) {
-      throw new Error(`Student wallet has RM ${balance.toFixed(2)}. This pass costs RM ${fee.toFixed(2)}.`)
+      throw new Error(`Not enough balance. Pass costs RM ${fee.toFixed(2)}.`)
     }
     const start = new Date()
     const end = new Date(start)

@@ -40,7 +40,7 @@ function MyFines() {
     <BlueScene>
     <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.fineContent}>
-      <ScreenHeader onBack={() => router.setParams({ section: '' })} title="My penalties" subtitle="Fines on this account. Scan the notice to pay." fallback="/wallet" tint={theme.hero} />
+      <ScreenHeader onBack={() => router.setParams({ section: '' })} title="My penalties" fallback="/wallet" tint={theme.hero} />
       <View style={styles.fineFilters}>
         {(['unpaid', 'paid'] as const).map((value) => (
           <Pressable key={value} style={({ pressed }) => [[styles.fineFilter, status === value && styles.fineFilterOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setStatus(value)}>
@@ -62,7 +62,7 @@ function MyFines() {
               hitSlop={8}
               style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}
               onPress={() => {
-                Alert.alert('Delete penalty', 'Remove this paid fine? The wallet balance stays as it is.', [
+                Alert.alert('Delete penalty', 'Delete this paid fine?', [
                   { text: 'Back', style: 'cancel' },
                   {
                     text: 'Delete',
@@ -70,7 +70,7 @@ function MyFines() {
                     onPress: async () => {
                       try {
                         await parkingController.removePaidPenalty(studentId, item.id);
-                        showToast('Paid penalty removed.');
+                        showToast('Fine removed.');
                         loadFines();
                       } catch (error: unknown) {
                         showToast(error instanceof Error ? error.message : 'Could not delete the penalty.', 'error');
@@ -112,7 +112,7 @@ function TopUpPage({ onClose }: { onClose: () => void }) {
     try {
       setTopping(true);
       await parkingController.topUp(studentId, Number(amount), digits);
-      showToast(`RM ${Number(amount).toFixed(2)} added. Card ending ${digits.slice(-4)} was not stored.`);
+      showToast(`Added RM ${Number(amount).toFixed(2)}.`);
       onClose();
     } catch (error: unknown) {
       Alert.alert('Top up failed', error instanceof Error ? error.message : 'Please try again.');
@@ -125,7 +125,7 @@ function TopUpPage({ onClose }: { onClose: () => void }) {
     <BlueScene>
     <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.fineContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <ScreenHeader onBack={onClose} title="Top up" subtitle="The card number is checked, then discarded." fallback="/wallet" tint={theme.hero} />
+      <ScreenHeader onBack={onClose} title="Top up" fallback="/wallet" tint={theme.hero} />
       <View style={styles.topCard}>
         <Text style={styles.topLabel}>Adding</Text>
         <Text style={styles.topAmount}>RM {Number(amount || 0).toFixed(2)}</Text>
@@ -138,7 +138,7 @@ function TopUpPage({ onClose }: { onClose: () => void }) {
         ))}
       </View>
       <TextInput value={amount} onChangeText={(text) => setAmount(clip('money', text))} maxLength={fieldMax('money')} keyboardType="decimal-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Other amount" placeholderTextColor={theme.muted} style={styles.field} />
-      <TextInput value={cardNumber} onChangeText={(text) => setCardNumber(clip('card', text))} maxLength={fieldMax('card')} keyboardType="number-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Card number, 13 to 19 digits" placeholderTextColor={theme.muted} style={styles.field} />
+      <TextInput value={cardNumber} onChangeText={(text) => setCardNumber(clip('card', text))} maxLength={fieldMax('card')} keyboardType="number-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Card number" placeholderTextColor={theme.muted} style={styles.field} />
       {Platform.OS === 'ios' ? (
         <InputAccessoryView nativeID={topUpAccessoryId}>
           <View style={styles.accessory}>
@@ -177,7 +177,7 @@ export default function WalletScreen() {
     try {
       setActivating(true);
       await parkingController.activateWallet(studentId);
-      showToast('Wallet activated. The balance is RM 0.00.');
+      showToast('Wallet ready.');
       await load();
     } catch (error: unknown) {
       Alert.alert('Could not activate the wallet', error instanceof Error ? error.message : 'Please try again.');

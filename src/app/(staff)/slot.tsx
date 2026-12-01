@@ -40,7 +40,7 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
       return;
     }
     if (!id || !zoneName || !slots.trim() || !latitude.trim() || !longitude.trim()) {
-      Alert.alert('Missing details', 'Zone ID, name, slots, latitude, and longitude are required.');
+      Alert.alert('Missing details', 'Fill in every field.');
       return;
     }
     if (!Number.isInteger(slotCount) || slotCount < 1) {
@@ -60,7 +60,7 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
         longitude: lng,
         photo: photoUri ? { uri: photoUri, base64: photoBase64, mimeType: photoMime } : undefined,
       }, staffId);
-      showToast(`${zoneName} is open and will appear on the student map.`);
+      showToast(`${zoneName} added.`);
       setZoneId('');
       setName('');
       setSlots('');
@@ -79,7 +79,7 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
     <PurpleScene>
     <SceneBody>
     <ScrollView style={styles.clear} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <ScreenHeader onBack={onClose} title="Add a zone" subtitle="ID, name, slots, latitude, and longitude are required" fallback="/slot" />
+      <ScreenHeader onBack={onClose} title="Add a zone" fallback="/slot" />
       <TextInput placeholder="Zone ID" placeholderTextColor={theme.muted} value={zoneId} onChangeText={(text) => setZoneId(clip('zoneId', text))} maxLength={fieldMax('zoneId')} autoCapitalize="characters" style={styles.sheetInput} />
       <TextInput placeholder="Zone name" placeholderTextColor={theme.muted} value={name} onChangeText={setName} style={styles.sheetInput} />
       <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={(text) => setSlots(clip('count', text))} maxLength={fieldMax('count')} keyboardType="number-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
@@ -192,7 +192,7 @@ export default function StaffSlotScreen() {
           );
         })}
       </View>
-      {shown.length === 0 ? <Text style={styles.caption}>No parking zones yet. Use + to add one.</Text> : null}
+      {shown.length === 0 ? <Text style={styles.caption}>No zones yet.</Text> : null}
     </ScrollView>
   );
 }
