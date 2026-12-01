@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PurpleScene, SceneBody } from '../../component/Scene';
 import { showToast } from '../../component/Toast';
 import { passController, PendingPassView } from '../../controllers/staff/pass';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import ApprovalScreen from '../../screens/approval';
 import { api } from '../../services/api';
 import { staffTheme as theme } from '../../theme/palette';
@@ -68,13 +69,17 @@ export default function StaffApprovalsScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color={theme.accent} />
-      </View>
+      <PurpleScene>
+        <View style={styles.loader}>
+          <ActivityIndicator size="large" color={theme.accent} />
+        </View>
+      </PurpleScene>
     );
   }
 
   return (
+    <PurpleScene>
+    <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Text style={styles.title}>Approvals</Text>
       <View style={styles.tabs}>
@@ -118,12 +123,14 @@ export default function StaffApprovalsScreen() {
         </View>
       ) : null}
     </ScrollView>
+    </SceneBody>
+    </PurpleScene>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: theme.page },
-  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
+  page: { flex: 1, backgroundColor: 'transparent' },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
   content: { padding: 20, paddingBottom: 150 },
   title: { textAlign: 'center', fontSize: 20, fontWeight: '800', color: theme.ink, marginBottom: 14 },
   tabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },

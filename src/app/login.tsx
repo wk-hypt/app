@@ -20,16 +20,11 @@ export default function LoginScreen() {
     //login form page
     <Auth
       onLoginSuccess={async (user, role) => {
-        let biometricNote = '';
-        if (role === 'student' && user.user_type === 'student') {
-          try {
-            await registerBiometric(user.student_id);
-          } catch (error: unknown) {
-            biometricNote = error instanceof Error ? error.message : 'Face ID could not be registered.';
-          }
-        }
         setSession(user, role);
-        showToast(biometricNote ? `${biometricNote} You are signed in.` : 'Signed in.', biometricNote ? 'info' : 'success');
+        showToast('Signed in.');
+        if (role === 'student' && user.user_type === 'student') {
+          void registerBiometric(user.student_id).catch(() => undefined);
+        }
       }}
     />
   );

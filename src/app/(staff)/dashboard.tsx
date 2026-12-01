@@ -1,19 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PurpleScene, SceneBody } from '../../component/Scene';
+import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { accountController } from '../../controllers/staff/account';
 import { broadcastController } from '../../controllers/staff/broadcast';
 import { dashboardController } from '../../controllers/staff/dashboard';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
 import { ParkingPasses } from '../../models/parking_passes';
 import { ParkingZone } from '../../models/parking_zones';
 import { Student } from '../../models/user';
-import { ScreenHeader } from '../../component/ScreenHeader';
 import AuditScreen from '../../screens/audit';
 import BroadcastsScreen from '../../screens/broadcasts';
 import { api } from '../../services/api';
@@ -96,7 +97,9 @@ function RemoveStudent() {
   const listed = [...students].sort((a, b) => a.student_id.localeCompare(b.student_id));
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <PurpleScene>
+    <SceneBody>
+    <ScrollView style={styles.clear} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <ScreenHeader onBack={() => router.setParams({ section: '' })} title="Remove a student" subtitle={listed.length === 1 ? '1 student account' : `${listed.length} student accounts`} fallback="/dashboard" tint={theme.accent} />
       {listed.length === 0 ? <Text style={styles.muted}>No student accounts.</Text> : null}
       {listed.map((student) => {
@@ -115,6 +118,8 @@ function RemoveStudent() {
         <Text style={styles.sheetDangerText}>Delete student account</Text>
       </Pressable>
     </ScrollView>
+    </SceneBody>
+    </PurpleScene>
   );
 }
 
@@ -132,7 +137,9 @@ function ParkingLogList() {
   }, []);
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <PurpleScene>
+    <SceneBody>
+    <ScrollView style={styles.clear} contentContainerStyle={styles.content}>
       <ScreenHeader onBack={() => router.setParams({ section: '' })} title="Parking logs" subtitle="Vehicles parked now" fallback="/dashboard" tint={theme.accent} />
       {note ? <Text style={styles.muted}>{note}</Text> : null}
       {rows.length === 0 && !note ? <Text style={styles.muted}>No one is parked.</Text> : null}
@@ -146,6 +153,8 @@ function ParkingLogList() {
         </View>
       ))}
     </ScrollView>
+    </SceneBody>
+    </PurpleScene>
   );
 }
 
@@ -349,6 +358,7 @@ export default function StaffDashboardScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
+  clear: { flex: 1, backgroundColor: 'transparent' },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
   content: { padding: 20, paddingBottom: 150 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },

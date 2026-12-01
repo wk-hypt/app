@@ -32,6 +32,7 @@ import { Transaction, TransactionType } from '../models/transactions'
 import { Staff, Student } from '../models/user'
 import { Vehicles } from '../models/vehicles'
 import { Wallet } from '../models/wallets'
+import { hashPassword } from './password'
 
 const zoneColumns = 'id:zone_id,zone_name,total_slots:total_capacity,occupied_slots,latitude,longitude,status,photo_url,updated_at'
 
@@ -182,12 +183,14 @@ export const api = {
       return data
     },
     async create(id: string, password: string, email: string): Promise<Student> {
-      const { data, error } = await supabase.from('students').insert([{ student_id: id, password, email, full_name: email }]).select().single()
+      const hashed = await hashPassword(password)
+      const { data, error } = await supabase.from('students').insert([{ student_id: id, password: hashed, email, full_name: email }]).select().single()
       if (error) throw error
       return data
     },
     async update(id: string, updates: Partial<studentsRequests>): Promise<studentsResponce[]> {
-      const { data, error } = await supabase.from('students').update(updates).eq('student_id', id).select()
+      const next = updates.password ? { ...updates, password: await hashPassword(updates.password) } : updates
+      const { data, error } = await supabase.from('students').update(next).eq('student_id', id).select()
       if (error) throw error
       return data
     },
@@ -222,12 +225,14 @@ export const api = {
       return data
     },
     async create(staff: Omit<Staff, 'user_type' | 'created_at'>): Promise<Staff> {
-      const { data, error } = await supabase.from('staff').insert([staff]).select().single()
+      const next = staff.password ? { ...staff, password: await hashPassword(staff.password) } : staff
+      const { data, error } = await supabase.from('staff').insert([next]).select().single()
       if (error) throw error
       return data
     },
     async update(staffId: string, updates: Partial<staffRequests>): Promise<staffResponce[]> {
-      const { data, error } = await supabase.from('staff').update(updates).eq('staff_id', staffId).select()
+      const next = updates.password ? { ...updates, password: await hashPassword(updates.password) } : updates
+      const { data, error } = await supabase.from('staff').update(next).eq('staff_id', staffId).select()
       if (error) throw error
       return data
     },

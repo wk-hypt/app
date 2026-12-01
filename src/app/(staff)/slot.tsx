@@ -2,13 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, InputAccessoryView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PurpleScene, SceneBody } from '../../component/Scene';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { zoneController, ZoneOccupancy } from '../../controllers/staff/zone';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
+import { clip, fieldMax, limitError } from '../../rules/fields';
 import ZoneScreen from '../../screens/zone';
 import { staffTheme as theme } from '../../theme/palette';
 
@@ -32,6 +34,11 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
     const slotCount = Number(slots);
     const lat = Number(latitude);
     const lng = Number(longitude);
+    const problem = limitError('zoneId', zoneId) || limitError('count', slots) || limitError('coord', latitude) || limitError('coord', longitude);
+    if (problem) {
+      Alert.alert('Check the zone', problem);
+      return;
+    }
     if (!id || !zoneName || !slots.trim() || !latitude.trim() || !longitude.trim()) {
       Alert.alert('Missing details', 'Zone ID, name, slots, latitude, and longitude are required.');
       return;
@@ -69,14 +76,15 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <View style={styles.page}>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <PurpleScene>
+    <SceneBody>
+    <ScrollView style={styles.clear} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <ScreenHeader onBack={onClose} title="Add a zone" subtitle="ID, name, slots, latitude, and longitude are required" fallback="/slot" />
-      <TextInput placeholder="Zone ID" placeholderTextColor={theme.muted} value={zoneId} onChangeText={setZoneId} autoCapitalize="characters" style={styles.sheetInput} />
+      <TextInput placeholder="Zone ID" placeholderTextColor={theme.muted} value={zoneId} onChangeText={(text) => setZoneId(clip('zoneId', text))} maxLength={fieldMax('zoneId')} autoCapitalize="characters" style={styles.sheetInput} />
       <TextInput placeholder="Zone name" placeholderTextColor={theme.muted} value={name} onChangeText={setName} style={styles.sheetInput} />
-      <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={setSlots} keyboardType="number-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
-      <TextInput placeholder="Latitude" placeholderTextColor={theme.muted} value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
-      <TextInput placeholder="Longitude" placeholderTextColor={theme.muted} value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
+      <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={(text) => setSlots(clip('count', text))} maxLength={fieldMax('count')} keyboardType="number-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
+      <TextInput placeholder="Latitude" placeholderTextColor={theme.muted} value={latitude} onChangeText={(text) => setLatitude(clip('coord', text))} maxLength={fieldMax('coord')} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
+      <TextInput placeholder="Longitude" placeholderTextColor={theme.muted} value={longitude} onChangeText={(text) => setLongitude(clip('coord', text))} maxLength={fieldMax('coord')} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
       {photoUri ? <Image source={{ uri: photoUri }} style={styles.sheetPhoto} contentFit="cover" /> : null}
       <Pressable onPress={async () => {
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
@@ -102,7 +110,8 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
         </InputAccessoryView>
       ) : null}
     </ScrollView>
-    </View>
+    </SceneBody>
+    </PurpleScene>
   );
 }
 
@@ -190,6 +199,7 @@ export default function StaffSlotScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
+  clear: { flex: 1, backgroundColor: 'transparent' },
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
   content: { padding: 20, paddingBottom: 150 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },

@@ -6,6 +6,7 @@ import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { accountController } from '../../controllers/staff/account';
 import AuditScreen from '../../screens/audit';
+import { clip, emailError, fieldMax, limitError } from '../../rules/fields';
 import { staffTheme as theme } from '../../theme/palette';
 
 export default function StaffProfileScreen() {
@@ -52,6 +53,11 @@ export default function StaffProfileScreen() {
 
   const save = async () => {
     if (!staff) return;
+    const problem = limitError('name', fullName) || emailError(email);
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
     try {
       setSaving(true);
       const updated = await accountController.updateProfile(staff, {
@@ -126,8 +132,8 @@ export default function StaffProfileScreen() {
         </Pressable>
         {editing ? (
           <View style={styles.form}>
-            <TextInput value={fullName} onChangeText={setFullName} placeholder="Full name" placeholderTextColor={theme.muted} style={styles.input} />
-            <TextInput value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
+            <TextInput value={fullName} onChangeText={(text) => setFullName(clip('name', text))} maxLength={fieldMax('name')} placeholder="Full name" placeholderTextColor={theme.muted} style={styles.input} />
+            <TextInput value={email} onChangeText={(text) => setEmail(clip('email', text))} maxLength={fieldMax('email')} placeholder="Email" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
             <TextInput value={department} onChangeText={setDepartment} placeholder="Department" placeholderTextColor={theme.muted} style={styles.input} />
             <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} disabled={saving || !staff} onPress={save}>
               <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save profile'}</Text>

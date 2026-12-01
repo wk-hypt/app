@@ -1,10 +1,12 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BluePill, BlueScene, PassEmptyArt } from '../../component/Scene';
 import { useAuth } from '../../context/AuthContext';
 import { passController } from '../../controllers/student/pass';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { ParkingPasses } from '../../models/parking_passes';
 import { Vehicles } from '../../models/vehicles';
 import ApplyPassScreen from '../../screens/apply-pass';
@@ -14,6 +16,7 @@ import { studentTheme as theme } from '../../theme/palette';
 export default function StudentPassScreen() {
   const { section } = useLocalSearchParams<{ section?: string }>();
   const { currentUser } = useAuth();
+  const insets = useSafeAreaInsets();
   const studentId = currentUser?.user_type === 'student' ? currentUser.student_id : null;
   const [loading, setLoading] = useState(true);
   const [passes, setPasses] = useState<ParkingPasses[]>([]);
@@ -42,47 +45,51 @@ export default function StudentPassScreen() {
   if (section === 'detail') return <PassDetailScreen />;
 
   if (loading) {
-    return <View style={styles.loader}><ActivityIndicator size="large" color={theme.hero} /></View>;
+    return <BlueScene style={styles.loader}><ActivityIndicator size="large" color={theme.hero} /></BlueScene>;
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <Text style={styles.title}>My passes</Text>
-      <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'apply', id: '' })}>
-        <Text style={styles.primaryText}>Apply for a pass</Text>
-        <MaterialIcons name="arrow-forward" color="#FFFFFF" size={18} />
-      </Pressable>
-      {passes.length === 0 ? <Text style={styles.hint}>No applications yet.</Text> : null}
-      {passes.map((item) => {
-        const active = item.status === 'Approved & Active';
-        return (
-          <Pressable key={item.id} style={({ pressed }) => [styles.passRow, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'detail', id: item.id })}>
-            <View style={[styles.passIcon, { backgroundColor: active ? '#E8F8EF' : theme.soft }]}>
-              <MaterialIcons name={active ? 'check-circle' : 'schedule'} color={active ? theme.success : theme.hero} size={18} />
-            </View>
-            <View style={styles.passBody}>
-              <Text style={styles.passTitle}>{item.pass_type}</Text>
-              <Text style={styles.hint}>{cars.find((car) => car.id === item.vehicle_id)?.plate_number || '—'} · {item.valid_from?.slice(0, 10)} – {item.valid_until?.slice(0, 10)}</Text>
-            </View>
-            <Text style={styles.status}>{item.status}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <BlueScene>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.heading}>
+          <MaterialIcons name="confirmation-number" color="#4C8DEF" size={28} />
+          <View>
+            <Text style={styles.title}>My Passes</Text>
+            <Text style={styles.subtitle}>View and manage your passes</Text>
+          </View>
+        </View>
+        <BluePill label="Apply for a pass" onPress={() => router.setParams({ section: 'apply', id: '' })} />
+        {passes.length === 0 ? <PassEmptyArt /> : null}
+        {passes.map((item) => {
+          const active = item.status === 'Approved & Active';
+          return (
+            <Pressable key={item.id} style={({ pressed }) => [styles.passRow, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'detail', id: item.id })}>
+              <View style={[styles.passIcon, { backgroundColor: active ? '#E8F8EF' : '#E7F1FF' }]}>
+                <MaterialIcons name={active ? 'check-circle' : 'schedule'} color={active ? theme.success : '#4C8DEF'} size={18} />
+              </View>
+              <View style={styles.passBody}>
+                <Text style={styles.passTitle}>{item.pass_type}</Text>
+                <Text style={styles.hint}>{cars.find((car) => car.id === item.vehicle_id)?.plate_number || '—'} · {item.valid_from?.slice(0, 10)} – {item.valid_until?.slice(0, 10)}</Text>
+              </View>
+              <Text style={styles.status}>{item.status}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </BlueScene>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: theme.canvas },
-  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.canvas },
-  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 150 },
-  title: { fontSize: 20, fontWeight: '800', color: theme.ink, textAlign: 'center', marginBottom: 16 },
-  primary: { backgroundColor: theme.hero, borderRadius: 16, paddingVertical: 16, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginBottom: 16 },
-  primaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
-  hint: { color: theme.muted, fontSize: 12 },
-  passRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10, gap: 10 },
-  passIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  loader: { alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 22, paddingBottom: 140 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 22 },
+  title: { fontSize: 28, fontWeight: '800', color: '#1E3A5F' },
+  subtitle: { color: '#8AA0B8', fontSize: 14, marginTop: 2 },
+  hint: { color: '#8AA0B8', fontSize: 12, marginTop: 2 },
+  passRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 22, padding: 14, marginTop: 12, gap: 12, shadowColor: '#8FB4DE', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  passIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   passBody: { flex: 1 },
-  passTitle: { fontWeight: '800', color: theme.ink },
-  status: { fontSize: 11, fontWeight: '700', maxWidth: 90, textAlign: 'right', color: theme.ink },
+  passTitle: { fontWeight: '800', color: '#1E3A5F', fontSize: 16 },
+  status: { fontSize: 11, fontWeight: '700', maxWidth: 90, textAlign: 'right', color: '#1E3A5F' },
 });

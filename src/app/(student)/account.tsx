@@ -2,15 +2,18 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BluePill, BlueScene, CampusArt, SceneBody } from '../../component/Scene';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { AccountController } from '../../controllers/student/account';
 import { passController } from '../../controllers/student/pass';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { ParkingLog } from '../../models/parking_logs';
 import { Vehicles } from '../../models/vehicles';
+import { clip, emailError, fieldMax, limitError, passwordError } from '../../rules/fields';
 import { api } from '../../services/api';
 import { studentTheme as theme } from '../../theme/palette';
 
@@ -93,6 +96,11 @@ function ProfileSection() {
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!student?.student_id || saving) return;
+    const problem = limitError('name', fullName) || emailError(email) || passwordError(password, true);
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
     setSaving(true);
     const updated = await AccountController.updateUserData(student.student_id, {
       full_name: fullName.trim(),
@@ -108,22 +116,34 @@ function ProfileSection() {
     }
   };
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <BlueScene>
+    <SceneBody>
+    <ScrollView style={styles.clear} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Back title="Update profile" subtitle={student?.student_id} />
       <View style={styles.form}>
-        <Text style={styles.label}>Full name</Text>
-        <TextInput value={fullName} onChangeText={setFullName} style={styles.input} />
-        <Text style={styles.label}>Programme</Text>
-        <TextInput value={program} onChangeText={setProgram} placeholder="Programme" placeholderTextColor={theme.muted} style={styles.input} />
-        <Text style={styles.label}>Email</Text>
-        <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
-        <Text style={styles.label}>New password</Text>
-        <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Leave blank to keep" placeholderTextColor={theme.muted} style={styles.input} />
+        <View style={styles.field}>
+          <Text style={styles.label}>Full name</Text>
+          <TextInput value={fullName} onChangeText={(text) => setFullName(clip('name', text))} maxLength={fieldMax('name')} placeholder="Your name" placeholderTextColor="#8AA0B8" style={styles.input} />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Programme</Text>
+          <TextInput value={program} onChangeText={setProgram} placeholder="Programme" placeholderTextColor="#8AA0B8" style={styles.input} />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Email</Text>
+          <TextInput value={email} onChangeText={(text) => setEmail(clip('email', text))} maxLength={fieldMax('email')} autoCapitalize="none" keyboardType="email-address" placeholder="name@email.com" placeholderTextColor="#8AA0B8" style={styles.input} />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>New password</Text>
+          <TextInput value={password} onChangeText={(text) => setPassword(clip('password', text))} maxLength={fieldMax('password')} secureTextEntry autoCapitalize="none" placeholder="Leave blank to keep" placeholderTextColor="#8AA0B8" style={styles.input} />
+        </View>
         <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} onPress={save} disabled={saving}>
           <Text style={styles.saveText}>{saving ? 'Saving...' : 'Update profile'}</Text>
         </Pressable>
       </View>
     </ScrollView>
+    </SceneBody>
+    </BlueScene>
   );
 }
 
@@ -141,27 +161,38 @@ function VehicleList() {
     return () => clearTimeout(timer);
   }, [load]);
   useLiveRefresh(load);
+  const insets = useSafeAreaInsets();
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Back title="Vehicles" subtitle="Plates registered on this account" />
-      <Pressable style={({ pressed }) => [styles.add, pressed ? { opacity: 0.7 } : null]} onPress={() => show('vehicle', '', 'vehicles')}>
-        <MaterialIcons name="add" color="#FFFFFF" size={20} />
-        <Text style={styles.addText}>Register a vehicle</Text>
-      </Pressable>
-      {cars.length === 0 ? <Text style={styles.empty}>No vehicles yet.</Text> : null}
-      {cars.map((car) => (
-        <Pressable key={car.id} style={({ pressed }) => [styles.row, pressed ? { opacity: 0.7 } : null]} onPress={() => show('vehicle', car.id, 'vehicles')}>
-          {car.road_tax_url ? <Image source={{ uri: car.road_tax_url }} style={styles.thumb} /> : (
-            <View style={styles.icon}><MaterialIcons name="directions-car" color={theme.hero} size={18} /></View>
-          )}
+    <BlueScene>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.vehiclePage, { paddingTop: insets.top + 12 }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.vehicleHead}>
+          <Pressable style={({ pressed }) => [styles.roundBack, pressed ? { opacity: 0.7 } : null]} onPress={() => show('menu')}>
+            <MaterialIcons name="chevron-left" color="#4C8DEF" size={28} />
+          </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={styles.plate}>{car.plate_number}</Text>
-            <Text style={styles.meta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
+            <Text style={styles.vehicleTitle}>Vehicles</Text>
+            <Text style={styles.vehicleSubtitle}>Plates registered on this account</Text>
           </View>
-          <MaterialIcons name="chevron-right" color={theme.muted} size={20} />
-        </Pressable>
-      ))}
-    </ScrollView>
+        </View>
+        <BluePill label="Register a vehicle" onPress={() => show('vehicle', '', 'vehicles')} />
+        <View style={styles.vehicleList}>
+          {cars.map((car) => (
+            <Pressable key={car.id} style={({ pressed }) => [styles.vehicleCard, pressed ? { opacity: 0.7 } : null]} onPress={() => show('vehicle', car.id, 'vehicles')}>
+              {car.road_tax_url ? <Image source={{ uri: car.road_tax_url }} style={styles.thumb} /> : (
+                <View style={styles.vehicleIcon}><MaterialIcons name="directions-car" color="#4C8DEF" size={22} /></View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.vehiclePlate}>{car.plate_number}</Text>
+                <Text style={styles.vehicleMeta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
+              </View>
+              <MaterialIcons name="chevron-right" color="#A8B9C9" size={22} />
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ flexGrow: 1 }} />
+        <CampusArt />
+      </ScrollView>
+    </BlueScene>
   );
 }
 
@@ -192,8 +223,13 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
   const back = () => show(from === 'vehicles' ? 'vehicles' : 'menu');
   const save = async () => {
     if (!studentId || saving) return;
-    if (!plateNumber.trim() || !carModel.trim() || !carColor.trim() || !roadTaxUri.trim()) {
-      Alert.alert('Missing details', 'Please fill in plate, model, color, and a road tax photo.');
+    const plateProblem = limitError('plate', plateNumber);
+    if (plateProblem || !carModel.trim() || !carColor.trim()) {
+      Alert.alert('Check the vehicle', plateProblem || 'Enter the model and color.');
+      return;
+    }
+    if (!roadTaxUri.trim()) {
+      Alert.alert('Road tax photo', 'Upload a road tax photo.');
       return;
     }
     try {
@@ -227,34 +263,58 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
       } },
     ]);
   };
+  const insets = useSafeAreaInsets();
+  const pickPhoto = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset?.uri && asset.base64) {
+      setRoadTaxUri(asset.uri);
+      setRoadTaxBase64(asset.base64);
+      setRoadTaxMime(asset.mimeType ?? null);
+    }
+  };
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Back title={id ? 'Vehicle details' : 'Register a vehicle'} onBack={back} />
-      {roadTaxUri ? <Image source={{ uri: roadTaxUri }} style={styles.photo} contentFit="cover" /> : null}
-      <TextInput placeholder="Plate number" placeholderTextColor={theme.muted} value={plateNumber} onChangeText={setPlateNumber} autoCapitalize="characters" style={styles.input} />
-      <TextInput placeholder="Model" placeholderTextColor={theme.muted} value={carModel} onChangeText={setCarModel} style={styles.input} />
-      <TextInput placeholder="Color" placeholderTextColor={theme.muted} value={carColor} onChangeText={setCarColor} style={styles.input} />
-      <Pressable onPress={async () => {
-        const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
-        const asset = result.canceled ? null : result.assets[0];
-        if (asset?.uri && asset.base64) {
-          setRoadTaxUri(asset.uri);
-          setRoadTaxBase64(asset.base64);
-          setRoadTaxMime(asset.mimeType ?? null);
-        }
-      }} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
-        <Text style={styles.link}>{roadTaxUri ? 'Change road tax photo' : 'Upload road tax photo'}</Text>
-      </Pressable>
-      <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} onPress={save} disabled={saving}>
-        <Text style={styles.saveText}>{saving ? 'Saving...' : id ? 'Update vehicle' : 'Save vehicle'}</Text>
-      </Pressable>
-      {id ? (
-        <Pressable style={({ pressed }) => [styles.delete, pressed ? { opacity: 0.7 } : null]} onPress={remove}>
-          <MaterialIcons name="delete-outline" color={theme.danger} size={18} />
-          <Text style={styles.deleteText}>Delete vehicle</Text>
+    <BlueScene>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.vehiclePage, { paddingTop: insets.top + 12 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={styles.vehicleHead}>
+          <Pressable style={({ pressed }) => [styles.roundBack, pressed ? { opacity: 0.7 } : null]} onPress={back}>
+            <MaterialIcons name="chevron-left" color="#4C8DEF" size={28} />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.vehicleTitle}>{id ? 'Vehicle' : 'New vehicle'}</Text>
+            <Text style={styles.vehicleSubtitle}>{id ? 'Plate, model and road tax' : 'Add a plate to this account'}</Text>
+          </View>
+        </View>
+        <View style={styles.detailHero}>
+          {roadTaxUri ? <Image source={{ uri: roadTaxUri }} style={styles.detailPhoto} contentFit="cover" /> : (
+            <View style={styles.detailIcon}><MaterialIcons name="directions-car" color="#4C8DEF" size={36} /></View>
+          )}
+          <Text style={styles.detailPlate}>{plateNumber.trim() || 'PLATE'}</Text>
+          <Text style={styles.vehicleMeta}>{carModel.trim() || 'Model'}{carColor.trim() ? ` · ${carColor.trim()}` : ''}</Text>
+        </View>
+        <View style={styles.detailForm}>
+          <Text style={styles.detailLabel}>Plate number</Text>
+          <TextInput value={plateNumber} onChangeText={(text) => setPlateNumber(clip('plate', text))} maxLength={fieldMax('plate')} autoCapitalize="characters" placeholder="ABC 1234" placeholderTextColor="#A8B9C9" style={styles.detailInput} />
+          <Text style={styles.detailLabel}>Model</Text>
+          <TextInput value={carModel} onChangeText={setCarModel} placeholder="Proton S70" placeholderTextColor="#A8B9C9" style={styles.detailInput} />
+          <Text style={styles.detailLabel}>Color</Text>
+          <TextInput value={carColor} onChangeText={setCarColor} placeholder="Black" placeholderTextColor="#A8B9C9" style={styles.detailInput} />
+          <Pressable onPress={pickPhoto} style={({ pressed }) => [styles.photoRow, pressed ? { opacity: 0.7 } : null]}>
+            <MaterialIcons name="photo-camera" color="#4C8DEF" size={18} />
+            <Text style={styles.photoRowText}>{roadTaxUri ? 'Change road tax photo' : 'Upload road tax photo'}</Text>
+          </Pressable>
+        </View>
+        <Pressable style={({ pressed }) => [styles.detailSave, pressed ? { opacity: 0.86 } : null]} onPress={save} disabled={saving}>
+          <Text style={styles.saveText}>{saving ? 'Saving...' : id ? 'Save changes' : 'Save vehicle'}</Text>
         </Pressable>
-      ) : null}
-    </ScrollView>
+        {id ? (
+          <Pressable style={({ pressed }) => [styles.delete, pressed ? { opacity: 0.7 } : null]} onPress={remove}>
+            <MaterialIcons name="delete-outline" color={theme.danger} size={18} />
+            <Text style={styles.deleteText}>Remove this vehicle</Text>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+    </BlueScene>
   );
 }
 
@@ -284,7 +344,9 @@ function HistorySection() {
   }, [load]);
   useLiveRefresh(load);
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <BlueScene>
+    <SceneBody>
+    <ScrollView style={styles.clear} contentContainerStyle={styles.content}>
       <Back title="Parking sessions" subtitle="Your own parking log" />
       {note ? <Text style={styles.empty}>{note}</Text> : null}
       {rows.length === 0 && !note ? <Text style={styles.empty}>No parking sessions yet.</Text> : null}
@@ -299,6 +361,8 @@ function HistorySection() {
         </View>
       ))}
     </ScrollView>
+    </SceneBody>
+    </BlueScene>
   );
 }
 
@@ -318,14 +382,36 @@ function Back({ title, subtitle, onBack }: { title: string; subtitle?: string; o
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.canvas },
+  clear: { flex: 1, backgroundColor: 'transparent' },
+  vehiclePage: { flexGrow: 1, paddingHorizontal: 22, paddingBottom: 130 },
+  vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 22 },
+  roundBack: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' },
+  vehicleTitle: { fontSize: 28, fontWeight: '800', color: '#1E3A5F' },
+  vehicleSubtitle: { color: '#8AA0B8', fontSize: 14, marginTop: 2 },
+  vehicleList: { marginTop: 16, gap: 12 },
+  vehicleCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 12, shadowColor: '#8FB4DE', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  vehicleIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#E7F1FF', alignItems: 'center', justifyContent: 'center' },
+  vehiclePlate: { fontWeight: '800', color: '#1E3A5F', fontSize: 16 },
+  vehicleMeta: { color: '#8AA0B8', marginTop: 2, fontSize: 13 },
+  detailHero: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 28, paddingVertical: 22, paddingHorizontal: 16, marginBottom: 14, shadowColor: '#8FB4DE', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
+  detailPhoto: { width: '100%', height: 150, borderRadius: 18, marginBottom: 14, backgroundColor: '#E7F1FF' },
+  detailIcon: { width: 72, height: 72, borderRadius: 24, backgroundColor: '#E7F1FF', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  detailPlate: { fontSize: 26, fontWeight: '800', color: '#1E3A5F', letterSpacing: 1 },
+  detailForm: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 16, gap: 6, shadowColor: '#8FB4DE', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  detailLabel: { color: '#8AA0B8', fontSize: 12, fontWeight: '700', marginTop: 8 },
+  detailInput: { backgroundColor: '#F4F8FD', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: '#1E3A5F', fontSize: 16 },
+  photoRow: { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: '#D5E4F5', paddingVertical: 12 },
+  photoRowText: { color: '#4C8DEF', fontWeight: '700' },
+  detailSave: { marginTop: 16, backgroundColor: '#4C8DEF', borderRadius: 26, paddingVertical: 16, alignItems: 'center' },
   content: { padding: 20, paddingBottom: 150, gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
   back: { width: 40, height: 40, borderRadius: 14, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
-  form: { backgroundColor: theme.surface, borderRadius: 18, padding: 14, gap: 6 },
-  label: { color: theme.muted, fontSize: 12, marginTop: 6 },
-  input: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
-  save: { marginTop: 8, backgroundColor: theme.hero, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  form: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, gap: 16, shadowColor: '#8FB4DE', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
+  field: { gap: 8 },
+  label: { color: '#1E3A5F', fontSize: 14, fontWeight: '800' },
+  input: { backgroundColor: '#F4F8FD', borderWidth: 1.5, borderColor: '#B9D0E8', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 16, color: '#1E3A5F', fontSize: 17, fontWeight: '600' },
+  save: { marginTop: 4, backgroundColor: '#4C8DEF', borderRadius: 26, paddingVertical: 16, alignItems: 'center' },
   saveText: { color: '#FFFFFF', fontWeight: '800' },
   add: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.hero, borderRadius: 16, paddingVertical: 14 },
   addText: { color: '#FFFFFF', fontWeight: '800' },

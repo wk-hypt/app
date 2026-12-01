@@ -4,16 +4,17 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { useLiveRefresh } from '../hooks/useLiveRefresh';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DbPicker } from '../component/DbPicker';
+import { BlueScene, SceneBody } from '../component/Scene';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
 import { parkingController } from '../controllers/student/parking';
-import { parkingStayFee } from '../rules/parkingFees';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { ParkingLog } from '../models/parking_logs';
 import { ParkingZone } from '../models/parking_zones';
 import { Vehicles } from '../models/vehicles';
+import { parkingStayFee } from '../rules/parkingFees';
 import { api } from '../services/api';
 import { confirmPaymentBiometric } from '../services/biometric';
 import { studentTheme as theme } from '../theme/palette';
@@ -148,9 +149,11 @@ export default function RegisterParkingScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color={theme.hero} />
-      </View>
+      <BlueScene>
+        <View style={styles.loader}>
+          <ActivityIndicator size="large" color={theme.hero} />
+        </View>
+      </BlueScene>
     );
   }
 
@@ -162,6 +165,8 @@ export default function RegisterParkingScreen() {
   const short = balance < fee;
 
   return (
+    <BlueScene>
+    <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Pressable style={({ pressed }) => [styles.back, pressed ? { opacity: 0.7 } : null]} onPress={goBack} accessibilityLabel="Back to map">
@@ -269,12 +274,14 @@ export default function RegisterParkingScreen() {
         </>
       )}
     </ScrollView>
+    </SceneBody>
+    </BlueScene>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#EEF5FE' },
-  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF5FE' },
+  page: { flex: 1, backgroundColor: 'transparent' },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
   content: { padding: 20, paddingBottom: 150 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   back: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.surface },

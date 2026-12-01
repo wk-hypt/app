@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PurpleScene, SceneBody } from '../component/Scene';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
 import { broadcastController } from '../controllers/staff/broadcast';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { BroadcastAlert } from '../models/broadcast_alerts';
 import { api } from '../services/api';
 import { staffTheme as theme } from '../theme/palette';
@@ -85,6 +86,8 @@ function BroadcastList({ paused }: { paused: boolean }) {
   };
 
   return (
+    <PurpleScene>
+    <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Notifications" subtitle="Modify or delete a broadcast" fallback="/dashboard" />
       <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'compose', id: '' })} accessibilityRole="button">
@@ -148,6 +151,8 @@ function BroadcastList({ paused }: { paused: boolean }) {
         );
       })}
     </ScrollView>
+    </SceneBody>
+    </PurpleScene>
   );
 }
 
@@ -223,6 +228,8 @@ function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () =
   };
 
   return (
+    <PurpleScene>
+    <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <ScreenHeader
         onBack={onClose}
@@ -245,6 +252,8 @@ function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () =
         </View>
       ) : null}
     </ScrollView>
+    </SceneBody>
+    </PurpleScene>
   );
 }
 
@@ -263,7 +272,7 @@ export default function BroadcastsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: theme.page },
+  page: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: 20, paddingBottom: 150, gap: 12 },
   primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
   primaryText: { color: '#FFFFFF', fontWeight: '800' },

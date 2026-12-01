@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PurpleScene, SceneBody } from '../component/Scene';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -74,9 +75,17 @@ export default function ApprovalScreen() {
     ]);
   };
 
-  if (loading) return <View style={styles.loader}><ActivityIndicator color={theme.accent} /></View>;
+  if (loading) {
+    return (
+      <PurpleScene>
+        <View style={styles.loader}><ActivityIndicator color={theme.accent} /></View>
+      </PurpleScene>
+    );
+  }
 
   return (
+    <PurpleScene>
+    <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Review application" subtitle={item?.studentName || 'Not found'} fallback="/approvals" />
       {item ? (
@@ -99,12 +108,14 @@ export default function ApprovalScreen() {
         </View>
       ) : <Text style={styles.meta}>This application is no longer listed.</Text>}
     </ScrollView>
+    </SceneBody>
+    </PurpleScene>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: theme.page },
-  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.page },
+  page: { flex: 1, backgroundColor: 'transparent' },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
   content: { padding: 20, paddingBottom: 150 },
   card: { backgroundColor: theme.surface, borderRadius: 22, padding: 16, gap: 8 },
   name: { fontWeight: '800', color: theme.ink, fontSize: 18 },

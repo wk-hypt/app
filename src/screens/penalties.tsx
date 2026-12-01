@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { penaltyController } from '../controllers/staff/penalty';
 import { Penalties } from '../models/penalties';
 import { api } from '../services/api';
+import { clip, fieldMax, limitError } from '../rules/fields';
 import { staffTheme as theme } from '../theme/palette';
 
 function PenaltyList() {
@@ -66,6 +67,11 @@ function PenaltyDetail() {
 
   const save = async () => {
     if (!id) return;
+    const problem = limitError('plate', plate);
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
     try {
       await penaltyController.updateUnpaid(id, plate, reason);
       showToast('Penalty details updated.');
@@ -103,7 +109,7 @@ function PenaltyDetail() {
       {row ? (
         <View style={styles.card}>
           <Text style={styles.label}>Plate</Text>
-          <TextInput value={plate} onChangeText={setPlate} autoCapitalize="characters" editable={unpaid} style={styles.input} />
+          <TextInput value={plate} onChangeText={(text) => setPlate(clip('plate', text))} maxLength={fieldMax('plate')} autoCapitalize="characters" editable={unpaid} style={styles.input} />
           <Text style={styles.label}>Reason</Text>
           <TextInput value={reason} onChangeText={setReason} editable={unpaid} multiline style={[styles.input, styles.reason]} />
           <Text style={styles.meta}>The amount stays RM {Number(row.amount).toFixed(2)}. A parking pass does not change it.</Text>

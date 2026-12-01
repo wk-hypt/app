@@ -1,4 +1,5 @@
 import { PickedPhoto, uploadZonePhoto } from '../../../lib/storage'
+import { dateError } from '../../rules/fields'
 import { assertZoneStatus } from '../../models/parking_zones'
 import { api } from '../../services/api'
 import { recordAudit, requireStaff } from './access'
@@ -54,6 +55,14 @@ export const zoneController = {
 
   async update(zoneId: string, updates: { zone_name?: string; total_slots?: number; status?: string; photo?: PickedPhoto }, staffId: string) {
     await requireStaff(staffId)
+    if (updates.zone_name != null && !updates.zone_name.trim()) throw new Error('Enter a zone name.')
+    if (updates.total_slots != null) {
+      const slots = Number(updates.total_slots)
+      if (!Number.isInteger(slots) || slots < 1) throw new Error('Slots must be a whole number of at least 1.')
+      const current = await api.parking_zones.getById(zoneId)
+      const occupied = Number(current.occupied_slots || 0)
+      if (slots < occupied) throw new Error(`Capacity cannot be below the ${occupied} occupied slots.`)
+    }
     if (updates.status) assertZoneStatus(updates.status)
     const replacingPhoto = Boolean(updates.photo?.base64) || Boolean(updates.photo?.uri && !updates.photo.uri.startsWith('http'))
     const photoUrl = replacingPhoto && updates.photo ? await uploadZonePhoto(zoneId, updates.photo) : undefined
@@ -79,7 +88,9 @@ export const zoneController = {
     const zone = await api.parking_zones.getById(zoneId)
     const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0))
     const count = Number(quantity)
-    if (!title.trim() || !start.trim() || !end.trim()) throw new Error('Enter the event title, start, and end.')
+    if (!title.trim()) throw new Error('Enter the event title.')
+    if (dateError(start) || dateError(end)) throw new Error('Dates must be YYYY-MM-DD.')
+    if (end.trim() < start.trim()) throw new Error('End date must be on or after the start date.')
     if (!Number.isFinite(count) || count <= 0) throw new Error('Enter how many slots to hold.')
     if (count > available) throw new Error(`Only ${available} slots are available.`)
     await api.parking_zones.update(zoneId, { occupied_slots: Number(zone.occupied_slots || 0) + count })

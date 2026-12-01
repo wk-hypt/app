@@ -11,6 +11,7 @@ import { Penalties } from '../../models/penalties';
 import { penaltyNoticeImage } from '../../rules/penaltyNotice';
 import { VIOLATIONS } from '../../rules/violations';
 import PenaltiesScreen from '../../screens/penalties';
+import { clip, fieldMax, limitError } from '../../rules/fields';
 import { staffTheme as theme } from '../../theme/palette';
 import { useLayout } from '../../theme/useLayout';
 
@@ -31,7 +32,12 @@ export default function StaffPenaltyScreen() {
   if (section === 'list' || section === 'fine') return <PenaltiesScreen />;
 
   const issue = async () => {
-    if (!staffId || !plate.trim() || issuing) return;
+    if (!staffId || issuing) return;
+    const problem = limitError('plate', plate);
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
     try {
       setIssuing(true);
       const penalty = await penaltyController.issue(plate.trim(), staffId, violation, when.toISOString(), remarks);
@@ -68,7 +74,8 @@ export default function StaffPenaltyScreen() {
         <Text style={styles.label}>Vehicle plate</Text>
         <TextInput
           value={plate}
-          onChangeText={setPlate}
+          onChangeText={(text) => setPlate(clip('plate', text))}
+          maxLength={fieldMax('plate')}
           placeholder="Enter plate number"
           placeholderTextColor={theme.muted}
           autoCapitalize="characters"

@@ -10,6 +10,7 @@ import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
 import { zoneController, ZoneOccupancy } from '../controllers/staff/zone';
 import { ZONE_STATUSES } from '../models/parking_zones';
+import { clip, fieldMax, limitError } from '../rules/fields';
 import { staffTheme as theme } from '../theme/palette';
 
 function ZoneDetail() {
@@ -53,6 +54,11 @@ function ZoneDetail() {
 
   const save = async () => {
     if (!zone) return;
+    const problem = limitError('count', slots);
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
     try {
       await zoneController.update(zone.id, {
         zone_name: name,
@@ -79,6 +85,11 @@ function ZoneDetail() {
 
   const hold = async () => {
     if (!zone) return;
+    const problem = limitError('date', eventStart) || limitError('date', eventEnd) || limitError('count', eventQty);
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
     try {
       await zoneController.holdSlots(staffId, zone.id, eventTitle, eventStart, eventEnd, Number(eventQty));
       setEventTitle('');
@@ -133,7 +144,7 @@ function ZoneDetail() {
             <Text style={styles.link}>{photoUri ? 'Change zone photo' : 'Upload zone photo'}</Text>
           </Pressable>
           <TextInput value={name} onChangeText={setName} placeholder="Zone name" placeholderTextColor={theme.muted} style={styles.input} />
-          <TextInput value={slots} onChangeText={setSlots} placeholder="Total capacity" placeholderTextColor={theme.muted} keyboardType="number-pad" inputAccessoryViewID="zone-edit-pad" style={styles.input} />
+          <TextInput value={slots} onChangeText={(text) => setSlots(clip('count', text))} maxLength={fieldMax('count')} placeholder="Total capacity" placeholderTextColor={theme.muted} keyboardType="number-pad" inputAccessoryViewID="zone-edit-pad" style={styles.input} />
           <View style={styles.chips}>
             {ZONE_STATUSES.map((item) => (
               <Pressable key={item} style={({ pressed }) => [[styles.chip, status === item && styles.chipOn], pressed ? { opacity: 0.7 } : null]} onPress={() => setStatus(item)}>
@@ -152,9 +163,9 @@ function ZoneDetail() {
           </View>
           <Text style={styles.section}>Hold slots for an event</Text>
           <TextInput value={eventTitle} onChangeText={setEventTitle} placeholder="Event title" placeholderTextColor={theme.muted} style={styles.input} />
-          <TextInput value={eventStart} onChangeText={setEventStart} placeholder="Start YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-          <TextInput value={eventEnd} onChangeText={setEventEnd} placeholder="End YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
-          <TextInput value={eventQty} onChangeText={setEventQty} placeholder="Number of slots" placeholderTextColor={theme.muted} keyboardType="number-pad" inputAccessoryViewID="zone-edit-pad" style={styles.input} />
+          <TextInput value={eventStart} onChangeText={(text) => setEventStart(clip('date', text))} maxLength={fieldMax('date')} placeholder="Start YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
+          <TextInput value={eventEnd} onChangeText={(text) => setEventEnd(clip('date', text))} maxLength={fieldMax('date')} placeholder="End YYYY-MM-DD" placeholderTextColor={theme.muted} autoCapitalize="none" style={styles.input} />
+          <TextInput value={eventQty} onChangeText={(text) => setEventQty(clip('count', text))} maxLength={fieldMax('count')} placeholder="Number of slots" placeholderTextColor={theme.muted} keyboardType="number-pad" inputAccessoryViewID="zone-edit-pad" style={styles.input} />
           <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={hold}><Text style={styles.primaryText}>Hold slots</Text></Pressable>
           <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.danger}>Delete zone</Text></Pressable>
           {Platform.OS === 'ios' ? (

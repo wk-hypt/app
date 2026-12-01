@@ -3,6 +3,7 @@ import { BlurView } from 'expo-blur'
 import { useState } from 'react'
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native'
 import { AuthController } from '../controllers/AuthController'
+import { clip, fieldMax } from '../rules/fields'
 import { AuthUser, UserRole } from '../models/user'
 
 interface AuthProps {
@@ -100,8 +101,9 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Email</Text>
               <TextInput
-                onChangeText={(text) => setEmail(text)}
+                onChangeText={(text) => setEmail(clip('email', text))}
                 value={email}
+                maxLength={fieldMax('email')}
                 placeholder="e.g. name@student.tarc.edu.my"
                 placeholderTextColor="#94A3B8"
                 autoCapitalize="none"
@@ -117,10 +119,11 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 <Text style={styles.label}>{idLabel}</Text>
                 <TextInput
                   key={`${role}-${isSignUp ? 'up' : 'in'}`}
-                  onChangeText={(text) => setIdentifier(text)}
+                  onChangeText={(text) => setIdentifier(clip(isSignUp ? 'studentId' : 'loginId', text))}
                   value={identifier}
+                  maxLength={fieldMax(isSignUp ? 'studentId' : 'loginId')}
                   placeholder={idPlaceholder}
-                  keyboardType="email-address"
+                  keyboardType={isSignUp ? 'number-pad' : 'email-address'}
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="none"
                   style={styles.input}
@@ -131,8 +134,9 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 <Text style={styles.label}>Password</Text>
                 <View style={styles.passwordContainer}>
                   <TextInput
-                    onChangeText={(text) => setPassword(text)}
+                    onChangeText={(text) => setPassword(clip('password', text))}
                     value={password}
+                    maxLength={fieldMax('password')}
                     secureTextEntry={!showPassword}
                     placeholder="Password"
                     placeholderTextColor="#94A3B8"
@@ -208,17 +212,17 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
             <>
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Email</Text>
-                <TextInput value={resetEmail} onChangeText={setResetEmail} placeholder="Account email" placeholderTextColor="#94A3B8" autoCapitalize="none" keyboardType="email-address" style={styles.input} />
+                <TextInput value={resetEmail} onChangeText={(text) => setResetEmail(clip('email', text))} maxLength={fieldMax('email')} placeholder="Account email" placeholderTextColor="#94A3B8" autoCapitalize="none" keyboardType="email-address" style={styles.input} />
               </View>
               {codeSent ? (
                 <>
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>OTP code</Text>
-                    <TextInput value={resetCode} onChangeText={setResetCode} placeholder="Code from your email" placeholderTextColor="#94A3B8" keyboardType="number-pad" style={styles.input} />
+                    <TextInput value={resetCode} onChangeText={(text) => setResetCode(clip('otp', text))} maxLength={fieldMax('otp')} placeholder="Code from your email" placeholderTextColor="#94A3B8" keyboardType="number-pad" style={styles.input} />
                   </View>
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>New password</Text>
-                    <TextInput value={newPassword} onChangeText={setNewPassword} placeholder="New password" placeholderTextColor="#94A3B8" secureTextEntry style={styles.input} />
+                    <TextInput value={newPassword} onChangeText={(text) => setNewPassword(clip('password', text))} maxLength={fieldMax('password')} placeholder="New password" placeholderTextColor="#94A3B8" secureTextEntry autoCapitalize="none" style={styles.input} />
                   </View>
                 </>
               ) : null}

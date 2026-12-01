@@ -1,14 +1,16 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, InputAccessoryView, Keyboard, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
+import { Alert, InputAccessoryView, Keyboard, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BlueScene, SceneBody } from '../../component/Scene';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { parkingController } from '../../controllers/student/parking';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { Penalties } from '../../models/penalties';
+import { clip, fieldMax, limitError } from '../../rules/fields';
 import PayScreen from '../../screens/pay';
 import TransactionsScreen from '../../screens/transactions';
 import { api } from '../../services/api';
@@ -35,6 +37,8 @@ function MyFines() {
   const shown = rows.filter((item) => item.status === status);
 
   return (
+    <BlueScene>
+    <SceneBody>
     <ScrollView style={styles.page} contentContainerStyle={styles.fineContent}>
       <ScreenHeader onBack={() => router.setParams({ section: '' })} title="My penalties" subtitle="Fines on this account. Scan the notice to pay." fallback="/wallet" tint={theme.hero} />
       <View style={styles.fineFilters}>
@@ -56,6 +60,8 @@ function MyFines() {
         </View>
       ))}
     </ScrollView>
+    </SceneBody>
+    </BlueScene>
   );
 }
 
@@ -72,8 +78,9 @@ function TopUpPage({ onClose }: { onClose: () => void }) {
     if (!studentId || topping) return;
     Keyboard.dismiss();
     const digits = cardNumber.replace(/\s/g, '');
-    if (!/^\d{13,19}$/.test(digits)) {
-      Alert.alert('Card number', 'Enter 13 to 19 digits. Any number is accepted.');
+    const problem = limitError('money', amount) || limitError('card', digits);
+    if (problem) {
+      Alert.alert('Top up', problem);
       return;
     }
     try {
@@ -89,8 +96,9 @@ function TopUpPage({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <View style={styles.page}>
-    <ScrollView contentContainerStyle={styles.fineContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <BlueScene>
+    <SceneBody>
+    <ScrollView style={styles.page} contentContainerStyle={styles.fineContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <ScreenHeader onBack={onClose} title="Top up" subtitle="The card number is checked, then discarded." fallback="/wallet" tint={theme.hero} />
       <View style={styles.topCard}>
         <Text style={styles.topLabel}>Adding</Text>
@@ -103,8 +111,8 @@ function TopUpPage({ onClose }: { onClose: () => void }) {
           </Pressable>
         ))}
       </View>
-      <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Other amount" placeholderTextColor={theme.muted} style={styles.field} />
-      <TextInput value={cardNumber} onChangeText={setCardNumber} keyboardType="number-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Card number, 13 to 19 digits" placeholderTextColor={theme.muted} style={styles.field} />
+      <TextInput value={amount} onChangeText={(text) => setAmount(clip('money', text))} maxLength={fieldMax('money')} keyboardType="decimal-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Other amount" placeholderTextColor={theme.muted} style={styles.field} />
+      <TextInput value={cardNumber} onChangeText={(text) => setCardNumber(clip('card', text))} maxLength={fieldMax('card')} keyboardType="number-pad" inputAccessoryViewID={topUpAccessoryId} placeholder="Card number, 13 to 19 digits" placeholderTextColor={theme.muted} style={styles.field} />
       {Platform.OS === 'ios' ? (
         <InputAccessoryView nativeID={topUpAccessoryId}>
           <View style={styles.accessory}>
@@ -118,7 +126,8 @@ function TopUpPage({ onClose }: { onClose: () => void }) {
         <Text style={styles.topButtonText}>{topping ? 'Adding...' : 'Add to wallet'}</Text>
       </Pressable>
     </ScrollView>
-    </View>
+    </SceneBody>
+    </BlueScene>
   );
 }
 
@@ -163,8 +172,9 @@ export default function WalletScreen() {
   if (section === 'fines') return <MyFines />;
 
   return (
-    <View style={styles.page}>
+    <BlueScene>
       <StatusBar barStyle="dark-content" />
+      <SceneBody>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>My Wallet</Text>
         <LinearGradient colors={[theme.hero, theme.heroDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.balanceCard}>
@@ -205,12 +215,13 @@ export default function WalletScreen() {
           </Pressable>
         </View>
       </ScrollView>
-    </View>
+      </SceneBody>
+    </BlueScene>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: theme.canvas },
+  page: { flex: 1, backgroundColor: 'transparent' },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 150 },
   title: { textAlign: 'center', fontSize: 20, fontWeight: '800', color: theme.ink, marginBottom: 16 },
   balanceCard: { borderRadius: 24, padding: 20 },
@@ -237,13 +248,13 @@ const styles = StyleSheet.create({
   topCard: { backgroundColor: theme.soft, borderRadius: 18, padding: 16 },
   topLabel: { color: theme.muted, fontWeight: '600' },
   topAmount: { color: theme.ink, fontSize: 28, fontWeight: '800', marginTop: 4 },
-  amounts: { flexDirection: 'row', gap: 8 },
+  amounts: { flexDirection: 'row', gap: 8, margin:8 },
   amountChip: { flex: 1, backgroundColor: theme.surface, borderRadius: 12, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
   amountChipOn: { backgroundColor: theme.hero, borderColor: theme.hero },
   amountChipText: { color: theme.ink, fontWeight: '700' },
   amountChipTextOn: { color: '#FFFFFF' },
-  field: { backgroundColor: theme.surface, color: theme.ink, borderRadius: 12, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 12, paddingVertical: 12 },
-  accessory: { backgroundColor: '#F8FAFC', borderTopWidth: 1, borderTopColor: theme.line, alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 10 },
+  field: { backgroundColor: theme.surface, color: theme.ink, borderRadius: 12, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 12, paddingVertical: 12, margin:8 },
+  accessory: { backgroundColor: '#F8FAFC', borderTopWidth: 1, borderTopColor: theme.line, alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 10, margin:8 },
   accessoryText: { color: theme.hero, fontWeight: '800', fontSize: 16 },
   topButton: { backgroundColor: theme.hero, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
   topButtonText: { color: '#FFFFFF', fontWeight: '800' },

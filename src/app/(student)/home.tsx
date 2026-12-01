@@ -3,12 +3,13 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../../../lib/supabase';
+import { BlueScene, SceneBody } from '../../component/Scene';
 import { useAuth } from '../../context/AuthContext';
+import { homeController, HomeDashboardData } from '../../controllers/student/home';
 import { MapController } from '../../controllers/student/map';
 import { parkingController } from '../../controllers/student/parking';
-import { homeController, HomeDashboardData } from '../../controllers/student/home';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { ParkingLog } from '../../models/parking_logs';
 import { CampusParkingLot, markerForZone, zonePhoto } from '../../models/parking_zones';
@@ -96,7 +97,8 @@ export default function StudentHomeScreen() {
   const { student, activePass, cars, announcements } = dashboardData || {};
   if (section === 'notices') {
     return (
-      <View style={styles.page}>
+      <BlueScene>
+        <SceneBody>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.padded}>
             <View style={styles.topRow}>
@@ -119,7 +121,8 @@ export default function StudentHomeScreen() {
             {!announcements?.length ? <Text style={styles.empty}>No notices yet.</Text> : null}
           </View>
         </ScrollView>
-      </View>
+        </SceneBody>
+      </BlueScene>
     );
   }
   const plate = cars?.find((car) => car.id === openLog?.vehicle_id)?.plate_number

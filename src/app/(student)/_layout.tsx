@@ -1,19 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, Tabs } from "expo-router";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
-import { studentTheme } from "../../theme/palette";
 import { useLayout } from "../../theme/useLayout";
 
 export const unstable_settings = {
   anchor: "home",
 };
 
-function TabBarBackground() {
+function TabLabel({ focused, color, children }: { focused: boolean; color: string; children: string }) {
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={styles.bar} />
+    <View style={{ alignItems: "center", minWidth: 48 }}>
+      <Text style={{ color, fontSize: 11, fontWeight: "600" }}>{children}</Text>
+      <View style={{ marginTop: 3, height: 3, width: focused ? 16 : 0, borderRadius: 2, backgroundColor: "#4C8DEF" }} />
     </View>
   );
 }
@@ -48,26 +48,29 @@ export default function StudentLayout() {
               position: "absolute",
               borderTopWidth: 0,
               backgroundColor: "#FFFFFF",
-              height: insets.bottom + layout.tabHeight,
-              paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-              paddingTop: layout.tablet ? 10 : 0,
-              left: side,
-              right: side,
-              borderRadius: layout.tablet ? 24 : 0,
-              marginBottom: layout.tablet ? 10 : 0,
-              overflow: layout.tablet ? "hidden" : "visible",
+              height: 64,
+              paddingBottom: 6,
+              paddingTop: 6,
+              left: side + 16,
+              right: side + 16,
+              bottom: Math.max(insets.bottom, 12),
+              borderRadius: 28,
+              shadowColor: "#7BA4D4",
+              shadowOpacity: 0.22,
+              shadowRadius: 16,
+              shadowOffset: { width: 0, height: 8 },
+              elevation: 8,
             },
-        tabBarBackground: web ? undefined : () => <TabBarBackground />,
-        tabBarActiveTintColor: studentTheme.accentDeep,
-        tabBarInactiveTintColor: studentTheme.tabInactive,
+        tabBarBackground: () => null,
+        tabBarActiveTintColor: "#4C8DEF",
+        tabBarInactiveTintColor: "#9BB0C3",
         tabBarItemStyle: { overflow: "visible" },
-        tabBarLabelStyle: { fontSize: layout.label, fontWeight: "600" },
       }}
     >
       <Tabs.Screen
         name="home"
         options={{
-          tabBarLabel: "Home",
+          tabBarLabel: ({ focused, color }) => <TabLabel focused={focused} color={color as string}>Home</TabLabel>,
           sceneStyle: { marginHorizontal: 0 },
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "home" : "home-outline"} color={color as string} size={layout.icon} />
@@ -78,7 +81,7 @@ export default function StudentLayout() {
       <Tabs.Screen
         name="maps"
         options={{
-          tabBarLabel: "Maps",
+          tabBarLabel: ({ focused, color }) => <TabLabel focused={focused} color={color as string}>Maps</TabLabel>,
           sceneStyle: { marginHorizontal: 0 },
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "map" : "map-outline"} color={color as string} size={layout.icon} />
@@ -89,7 +92,8 @@ export default function StudentLayout() {
     <Tabs.Screen
         name="wallet"
         options={{
-          tabBarLabel: "Wallet",
+          sceneStyle: { marginHorizontal: 0 },
+          tabBarLabel: ({ focused, color }) => <TabLabel focused={focused} color={color as string}>Wallet</TabLabel>,
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "wallet" : "wallet-outline"} color={color as string} size={layout.icon} />
           ),
@@ -99,7 +103,8 @@ export default function StudentLayout() {
       <Tabs.Screen
         name="pass"
         options={{
-          tabBarLabel: "Pass",
+          sceneStyle: { marginHorizontal: 0 },
+          tabBarLabel: ({ focused, color }) => <TabLabel focused={focused} color={color as string}>Pass</TabLabel>,
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "ticket" : "ticket-outline"} color={color as string} size={layout.icon} />
           ),
@@ -109,7 +114,8 @@ export default function StudentLayout() {
       <Tabs.Screen
         name="account"
         options={{
-          tabBarLabel: "Account",
+          sceneStyle: { marginHorizontal: 0 },
+          tabBarLabel: ({ focused, color }) => <TabLabel focused={focused} color={color as string}>Account</TabLabel>,
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "person" : "person-outline"} color={color as string} size={layout.icon} />
           ),
@@ -118,14 +124,3 @@ export default function StudentLayout() {
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  bar: {
-    position: "absolute",
-    flex: 1,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#FFFFFF",
-  },
-});
