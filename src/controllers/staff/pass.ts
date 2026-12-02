@@ -2,7 +2,7 @@ import { ParkingPasses, PassType } from '../../models/parking_passes'
 import { passFeeFor } from '../../rules/parkingFees'
 import { api } from '../../services/api'
 import { parkingController } from '../student/parking'
-import { assertCampusPassRoom } from '../student/pass'
+import { assertCampusPassRoom, rejectPendingWhileHolding, settleExpiredPasses } from '../student/pass'
 import { recordAudit, requireStaff } from './access'
 
 export interface PendingPassView {
@@ -31,7 +31,13 @@ async function vehicleFor(vehicleId: string) {
 export const passController = {
   async pending(): Promise<PendingPassView[]> {
     const rows = await api.parking_passes.getByStatus('Pending')
-    return Promise.all(rows.map((pass) => this.toView(pass)))
+    const hidden = new Set<string>()
+    const studentIds = [...new Set(rows.map((row) => row.student_id))]
+    for (const studentId of studentIds) {
+      const own = await rejectPendingWhileHolding(await settleExpiredPasses(await api.parking_passes.getByUser(studentId)))
+      own.filter((pass) => pass.status === 'Rejected' && rows.some((row) => row.id === pass.id)).forEach((pass) => hidden.add(pass.id))
+    }
+    return Promise.all(rows.filter((pass) => !hidden.has(pass.id)).map((pass) => this.toView(pass)))
   },
 
   async toView(pass: ParkingPasses): Promise<PendingPassView> {
@@ -62,6 +68,14 @@ export const passController = {
       return updated
     }
 
+    const own = await settleExpiredPasses(await api.parking_passes.getByUser(pass.student_id))
+    const alreadyHolding = own.find((row) => row.id !== passId && row.status === 'Approved & Active' && new Date(row.valid_until).getTime() >= Date.now())
+    if (alreadyHolding) {
+      const pending = own.filter((row) => row.status === 'Pending')
+      await Promise.all(pending.map((row) => api.parking_passes.updateStatus(row.id, 'Rejected')))
+      throw new Error('This student already holds a pass. The application was rejected.')
+    }
+
     await assertCampusPassRoom()
     const fee = passFeeFor(pass.pass_type, pass.valid_from, pass.valid_until)
     const wallet = await api.wallets.getByStudent(pass.student_id)
@@ -85,11 +99,23 @@ export const passController = {
       await api.parking_passes.updateStatus(passId, 'Pending')
       throw error
     }
-    await recordAudit(staffId, 'Pass approved', passId, `RM ${fee.toFixed(2)} charged to ${pass.student_id}`)
+    const others = (await api.parking_passes.getByUser(pass.student_id)).filter((row) => row.id !== passId && row.status === 'Pending')
+    await Promise.all(others.map((row) => api.parking_passes.updateStatus(row.id, 'Rejected')))
+    await recordAudit(staffId, 'Pass approved', passId, `RM ${fee.toFixed(2)} charged to ${pass.student_id}${others.length ? `. ${others.length} other application${others.length === 1 ? '' : 's'} rejected` : ''}`)
     return updated
   },
 
   async remove(passId: string) {
+    const pass = await api.parking_passes.getById(passId)
+    if (pass.status === 'Pending') throw new Error('A pending application can only be cancelled.')
+    if (pass.status !== 'Approved & Active' && pass.status !== 'Rejected') {
+      throw new Error('Only an approved or rejected pass can be deleted.')
+    }
+    const wallet = await api.wallets.getByStudent(pass.student_id)
+    if (wallet) {
+      const linked = (await api.transactions.getByWallet(wallet.id)).filter((row) => row.pass_id === passId)
+      await Promise.all(linked.map((row) => api.transactions.update(row.id, { pass_id: null })))
+    }
     return api.parking_passes.remove(passId)
   },
 }

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -111,6 +112,7 @@ export default function StaffApprovalsScreen() {
             </View>
             <View style={styles.badge}><Text style={styles.badgeText}>{tab === 'Approved & Active' ? 'Approved' : tab}</Text></View>
           </View>
+          {item.roadTaxUrl ? <Image source={{ uri: item.roadTaxUrl }} style={styles.photo} contentFit="cover" /> : <Text style={styles.meta}>No road tax photo.</Text>}
         </Pressable>
       ))}
       {tab === 'Pending' && groups.Pending.length > 0 ? (

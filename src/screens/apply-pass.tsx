@@ -54,6 +54,11 @@ export default function ApplyPassScreen() {
     }
     try {
       const data = await passController.getStudentPasses(studentId);
+      if (data.passes.some((pass) => pass.status === 'Approved & Active')) {
+        showToast('You already hold a pass.', 'error');
+        router.setParams({ section: '', id: '' });
+        return;
+      }
       setCars(data.cars);
       setQuota(await passController.campusPassQuota());
       setSelectedPlate((current) => current || data.cars[0]?.plate_number || '');

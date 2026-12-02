@@ -36,6 +36,18 @@ import { hashPassword } from './password'
 
 const zoneColumns = 'id:zone_id,zone_name,total_slots:total_capacity,occupied_slots,latitude,longitude,status,photo_url,updated_at'
 
+function passStatusForDb(status: string) {
+  if (status === 'Cancelled') return 'cancelled'
+  if (status === 'Expired') return 'expired'
+  return status
+}
+
+function passFromDb<T extends { status: string }>(row: T): T {
+  if (row.status === 'cancelled') return { ...row, status: 'Cancelled' }
+  if (row.status === 'expired') return { ...row, status: 'Expired' }
+  return row
+}
+
 async function accountId(table: 'students' | 'staff', code: string) {
   const column = table === 'students' ? 'student_id' : 'staff_id'
   const { data, error } = await supabase.from(table).select(column).eq(column, code).maybeSingle()
@@ -345,28 +357,28 @@ export const api = {
     async getById(passId: string): Promise<ParkingPasses> {
       const { data, error } = await supabase.from('parking_passes').select('*').eq('id', passId).single()
       if (error) throw error
-      return data
+      return passFromDb(data)
     },
     async getByUser(studentId: string): Promise<ParkingPasses[]> {
       const ownerId = await accountId('students', studentId)
       const { data, error } = await supabase.from('parking_passes').select('*').eq('student_id', ownerId).order('created_at', { ascending: false })
       if (error) throw error
-      return data
+      return data.map(passFromDb)
     },
     async getByVehicle(vehicleId: string): Promise<ParkingPasses[]> {
       const { data, error } = await supabase.from('parking_passes').select('*').eq('vehicle_id', vehicleId).order('created_at', { ascending: false })
       if (error) throw error
-      return data
+      return data.map(passFromDb)
     },
     async getByStatus(status: PassStatus): Promise<ParkingPasses[]> {
-      const { data, error } = await supabase.from('parking_passes').select('*').eq('status', status).order('created_at', { ascending: false })
+      const { data, error } = await supabase.from('parking_passes').select('*').eq('status', passStatusForDb(status)).order('created_at', { ascending: false })
       if (error) throw error
-      return data
+      return data.map(passFromDb)
     },
     async getRecent(limit = 5): Promise<ParkingPasses[]> {
       const { data, error } = await supabase.from('parking_passes').select('*').order('created_at', { ascending: false }).limit(limit)
       if (error) throw error
-      return data
+      return data.map(passFromDb)
     },
     async getByPlate(plateNumber: string): Promise<ParkingPasses[]> {
       const car = await api.vehicles.getByPlate(plateNumber)
@@ -375,14 +387,15 @@ export const api = {
     },
     async create(pass: parking_passesRequests): Promise<parking_passesResponce[]> {
       const ownerId = await accountId('students', pass.student_id)
-      const { data, error } = await supabase.from('parking_passes').insert([{ ...pass, student_id: ownerId }]).select()
+      const { data, error } = await supabase.from('parking_passes').insert([{ ...pass, student_id: ownerId, status: passStatusForDb(pass.status) }]).select()
       if (error) throw error
-      return data
+      return data.map(passFromDb)
     },
     async update(passId: string, updates: Partial<parking_passesRequests>): Promise<parking_passesResponce[]> {
-      const { data, error } = await supabase.from('parking_passes').update(updates).eq('id', passId).select()
+      const row = updates.status ? { ...updates, status: passStatusForDb(updates.status) } : updates
+      const { data, error } = await supabase.from('parking_passes').update(row).eq('id', passId).select()
       if (error) throw error
-      return data
+      return data.map(passFromDb)
     },
     async updateStatus(passId: string, status: PassStatus): Promise<parking_passesResponce[]> {
       return this.update(passId, { status })

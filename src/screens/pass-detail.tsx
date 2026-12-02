@@ -36,11 +36,11 @@ export default function PassDetailScreen() {
   }, [load]);
 
   const canRefund = pass ? passController.canRefundPass(pass) : false;
-  const canDelete = pass?.status === 'Approved & Active' || pass?.status === 'Rejected';
+  const canRemove = pass?.status === 'Approved & Active' || pass?.status === 'Rejected';
 
   const remove = () => {
     if (!pass) return;
-    Alert.alert('Delete pass', 'Delete this pass?', [
+    Alert.alert('Delete record', 'Delete this record? Only this record is removed, and the wallet is not changed.', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Delete',
@@ -48,7 +48,7 @@ export default function PassDetailScreen() {
         onPress: async () => {
           try {
             await passController.deleteOwnPass(studentId, pass.id);
-            showToast('Pass deleted.');
+            showToast('Record deleted.');
             router.setParams({ section: '', id: '' });
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not delete the pass.', 'error');
@@ -60,7 +60,8 @@ export default function PassDetailScreen() {
 
   const cancel = () => {
     if (!pass) return;
-    Alert.alert('Cancel pass', canRefund ? 'Cancel and refund this pass?' : 'Cancel this application?', [
+    const holding = pass.status === 'Approved & Active';
+    Alert.alert('Cancel pass', canRefund ? 'Cancel and refund this pass?' : holding ? 'Cancel this pass? Fewer than 15 days are left, so there is no refund.' : 'Cancel this application?', [
       { text: 'Back', style: 'cancel' },
       {
         text: canRefund ? 'Cancel and refund' : 'Cancel pass',
@@ -93,17 +94,17 @@ export default function PassDetailScreen() {
               <Text style={styles.cancelText}>Cancel application</Text>
             </Pressable>
           ) : null}
-          {canRefund ? (
+          {pass.status === 'Approved & Active' ? (
             <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={cancel}>
-              <Text style={styles.cancelText}>Cancel and refund</Text>
+              <Text style={styles.cancelText}>{canRefund ? 'Cancel and refund' : 'Cancel pass'}</Text>
             </Pressable>
           ) : null}
           {pass.status === 'Approved & Active' && !canRefund ? (
-            <Text style={styles.meta}>Refund after 15 days.</Text>
+            <Text style={styles.meta}>Fewer than 15 days left. No refund.</Text>
           ) : null}
-          {canDelete ? (
+          {canRemove ? (
             <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={remove}>
-              <Text style={styles.cancelText}>Delete pass</Text>
+              <Text style={styles.cancelText}>Delete record</Text>
             </Pressable>
           ) : null}
         </View>

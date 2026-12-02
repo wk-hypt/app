@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -96,6 +97,7 @@ function ProfileSection() {
   const [program, setProgram] = useState(student?.programme || '');
   const [email, setEmail] = useState(student?.email || '');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!student?.student_id || saving) return;
@@ -138,7 +140,12 @@ function ProfileSection() {
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>New password</Text>
-          <TextInput value={password} onChangeText={(text) => setPassword(clip('password', text))} maxLength={fieldMax('password')} secureTextEntry autoCapitalize="none" placeholder="Leave blank to keep" placeholderTextColor="#8AA0B8" style={styles.input} />
+          <View style={styles.passwordRow}>
+            <TextInput value={password} onChangeText={(text) => setPassword(clip('password', text))} maxLength={fieldMax('password')} secureTextEntry={!showPassword} autoCapitalize="none" placeholder="Leave blank to keep" placeholderTextColor="#8AA0B8" style={styles.passwordInput} />
+            <Pressable onPress={() => setShowPassword((shown) => !shown)} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} style={({ pressed }) => [styles.eye, pressed ? { opacity: 0.7 } : null]}>
+              <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={22} color="#8AA0B8" />
+            </Pressable>
+          </View>
         </View>
         <Pressable style={({ pressed }) => [styles.save, pressed ? { opacity: 0.7 } : null]} onPress={save} disabled={saving}>
           <Text style={styles.saveText}>{saving ? 'Saving...' : 'Update profile'}</Text>
@@ -437,6 +444,9 @@ const styles = StyleSheet.create({
   field: { gap: 8 },
   label: { color: '#1E3A5F', fontSize: 14, fontWeight: '800' },
   input: { backgroundColor: '#F4F8FD', borderWidth: 1.5, borderColor: '#B9D0E8', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 16, color: '#1E3A5F', fontSize: 17, fontWeight: '600' },
+  passwordRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F4F8FD', borderWidth: 1.5, borderColor: '#B9D0E8', borderRadius: 16 },
+  passwordInput: { flex: 1, paddingHorizontal: 16, paddingVertical: 16, color: '#1E3A5F', fontSize: 17, fontWeight: '600' },
+  eye: { paddingHorizontal: 14, justifyContent: 'center', alignItems: 'center' },
   save: { marginTop: 4, backgroundColor: '#4C8DEF', borderRadius: 26, paddingVertical: 16, alignItems: 'center' },
   saveText: { color: '#FFFFFF', fontWeight: '800' },
   add: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.hero, borderRadius: 16, paddingVertical: 14 },

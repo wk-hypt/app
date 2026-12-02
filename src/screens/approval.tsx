@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PurpleScene, SceneBody } from '../component/Scene';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
@@ -38,7 +39,7 @@ export default function ApprovalScreen() {
       showToast('Enter a reason.', 'error');
       return;
     }
-    Alert.alert(action === 'Approve' ? 'Confirm Approval' : 'Confirm Rejection', `${action} this pass for ${item.studentName}?`, [
+    Alert.alert(action === 'Approve' ? 'Confirm Approval' : 'Confirm Rejection', action === 'Approve' ? `Approve this pass for ${item.studentName}? Their other pending applications will be rejected.` : `Reject this pass for ${item.studentName}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Confirm',
@@ -57,7 +58,7 @@ export default function ApprovalScreen() {
 
   const remove = () => {
     if (!item) return;
-    Alert.alert('Delete application', 'Remove this pass record?', [
+    Alert.alert('Delete application', 'Delete this record? Only this record is removed, and the wallet is not changed.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -94,7 +95,7 @@ export default function ApprovalScreen() {
           <Text style={styles.meta}>{item.plateNumber || item.studentId} · {item.carModel || 'Vehicle'}</Text>
           <Text style={styles.meta}>{item.pass.valid_from?.slice(0, 10)} – {item.pass.valid_until?.slice(0, 10)}</Text>
           <Text style={styles.status}>{item.pass.status}</Text>
-          {item.roadTaxUrl ? <Image source={{ uri: item.roadTaxUrl }} style={styles.photo} /> : null}
+          {item.roadTaxUrl ? <Image source={{ uri: item.roadTaxUrl }} style={styles.photo} contentFit="cover" /> : <Text style={styles.meta}>No road tax photo.</Text>}
           {item.pass.status === 'Pending' ? (
             <>
               <TextInput value={feedback} onChangeText={setFeedback} placeholder="Reason" placeholderTextColor={theme.muted} style={styles.note} />
@@ -104,7 +105,9 @@ export default function ApprovalScreen() {
               </View>
             </>
           ) : null}
-          <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Delete pass record</Text></Pressable>
+          {item.pass.status === 'Approved & Active' || item.pass.status === 'Rejected' ? (
+            <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Delete pass record</Text></Pressable>
+          ) : null}
         </View>
       ) : <Text style={styles.meta}>This application is no longer listed.</Text>}
     </ScrollView>

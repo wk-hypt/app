@@ -15,6 +15,17 @@ function toPassType(passType: string): PassType {
   return 'Monthly';
 }
 
+export async function rejectPendingWhileHolding(passes: ParkingPasses[]): Promise<ParkingPasses[]> {
+  const now = Date.now();
+  const holding = passes.some((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now);
+  if (!holding) return passes;
+  const pending = passes.filter((pass) => pass.status === 'Pending');
+  await Promise.all(pending.map((pass) => api.parking_passes.updateStatus(pass.id, 'Rejected').catch(() => null)));
+  if (!pending.length) return passes;
+  const ids = new Set(pending.map((pass) => pass.id));
+  return passes.map((pass) => (ids.has(pass.id) ? { ...pass, status: 'Rejected' as const } : pass));
+}
+
 export async function settleExpiredPasses(passes: ParkingPasses[]): Promise<ParkingPasses[]> {
   const now = Date.now();
   const due = passes.filter((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() < now);
@@ -71,7 +82,7 @@ export const passController = {
       api.parking_passes.getByUser(studentId),
       api.vehicles.getByUserId(studentId),
     ]);
-    const passes = await settleExpiredPasses(loaded);
+    const passes = await rejectPendingWhileHolding(await settleExpiredPasses(loaded));
     const activePass = passes.find((pass) => pass.status === 'Approved & Active')
       ?? passes.find((pass) => pass.status === 'Pending')
       ?? null;
@@ -97,7 +108,9 @@ export const passController = {
     } else {
       validUntil.setDate(validUntil.getDate() + durationForType(type));
     }
-    const existing = await api.parking_passes.getByUser(studentId);
+    const existing = await settleExpiredPasses(await api.parking_passes.getByUser(studentId));
+    const holding = existing.find((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= Date.now());
+    if (holding) throw new Error('You already hold a pass.');
     const clash = existing.find((pass) => (
       pass.pass_type === type
       && (pass.status === 'Pending' || pass.status === 'Approved & Active')
@@ -159,10 +172,10 @@ export const passController = {
     return api.vehicles.delete(carId);
   },
 
-  canRefundPass(pass: { status: string; valid_from?: string }, now = Date.now()) {
-    if (pass.status !== 'Approved & Active' || !pass.valid_from) return false;
-    const started = new Date(pass.valid_from).getTime();
-    return Number.isFinite(started) && now - started >= 15 * 24 * 60 * 60 * 1000;
+  canRefundPass(pass: { status: string; valid_until?: string }, now = Date.now()) {
+    if (pass.status !== 'Approved & Active' || !pass.valid_until) return false;
+    const ends = new Date(pass.valid_until).getTime();
+    return Number.isFinite(ends) && ends - now >= 15 * 24 * 60 * 60 * 1000;
   },
 
   async cancelPass(studentId: string, passId: string) {
@@ -176,16 +189,17 @@ export const passController = {
     if (pass.status !== 'Approved & Active') {
       throw new Error('This pass can no longer be cancelled.');
     }
-    if (!this.canRefundPass(pass)) {
-      throw new Error('Refund opens after 15 days.');
-    }
     let refunded = 0;
+    if (!this.canRefundPass(pass)) {
+      await api.parking_passes.updateStatus(passId, 'Cancelled');
+      return refunded;
+    }
     const wallet = await api.wallets.getByStudent(studentId);
     if (wallet) {
-      const fees = (await api.transactions.getByWallet(wallet.id)).filter((row) => row.type === 'pass_fee' && row.pass_id === passId);
+      const fees = (await api.transactions.getByWallet(wallet.id)).filter((row) => row.type === 'pass_fee' && row.pass_id === passId && row.status === 'completed');
       for (const row of fees) {
         const latest = await api.wallets.getById(wallet.id);
-        const amount = Number(row.amount);
+        const amount = Math.abs(Number(row.amount));
         await api.wallets.update(wallet.id, { balance: Number(latest.balance) + amount });
         await api.transactions.remove(row.id);
         refunded += amount;
@@ -200,7 +214,7 @@ export const passController = {
     const pass = data.passes.find((item) => item.id === passId);
     if (!pass) throw new Error('This pass is not on your account.');
     if (pass.status !== 'Approved & Active' && pass.status !== 'Rejected') {
-      throw new Error('Only an approved or rejected pass can be deleted.');
+      throw new Error(pass.status === 'Pending' ? 'Cancel the application first.' : 'Only an approved or rejected pass can be deleted.');
     }
     const wallet = await api.wallets.getByStudent(studentId);
     if (wallet) {

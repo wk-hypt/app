@@ -22,6 +22,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
   const [resetEmail, setResetEmail] = useState('')
   const [resetCode, setResetCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false)
   const [codeSent, setCodeSent] = useState(false)
 
   const idKind = role === 'staff' ? 'staffId' : 'studentId'
@@ -162,6 +163,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                       setCodeSent(false)
                       setResetCode('')
                       setNewPassword('')
+                      setShowNewPassword(false)
                       setResetting(true)
                     }}
                   >
@@ -207,7 +209,25 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                   </View>
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>New password</Text>
-                    <TextInput value={newPassword} onChangeText={(text) => setNewPassword(clip('password', text))} maxLength={fieldMax('password')} placeholder="New password" placeholderTextColor="#94A3B8" secureTextEntry autoCapitalize="none" style={styles.input} />
+                    <View style={styles.passwordContainer}>
+                      <TextInput
+                        value={newPassword}
+                        onChangeText={(text) => setNewPassword(clip('password', text))}
+                        maxLength={fieldMax('password')}
+                        placeholder="New password"
+                        placeholderTextColor="#94A3B8"
+                        secureTextEntry={!showNewPassword}
+                        autoCapitalize="none"
+                        style={styles.passwordInput}
+                      />
+                      <Pressable
+                        onPress={() => setShowNewPassword((shown) => !shown)}
+                        accessibilityLabel={showNewPassword ? 'Hide password' : 'Show password'}
+                        style={({ pressed }) => [styles.eyeIconContainer, pressed ? { opacity: 0.7 } : null]}
+                      >
+                        <Ionicons name={showNewPassword ? 'eye-off' : 'eye'} size={22} color="#64748B" />
+                      </Pressable>
+                    </View>
                   </View>
                 </>
               ) : null}
@@ -225,6 +245,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                     setCodeSent(false)
                     setResetCode('')
                     setNewPassword('')
+                    setShowNewPassword(false)
                   }
                 }}
               >
@@ -236,6 +257,7 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                   setCodeSent(false)
                   setResetCode('')
                   setNewPassword('')
+                  setShowNewPassword(false)
                 }}
                 style={({ pressed }) => [styles.switchModeContainer, pressed ? { opacity: 0.7 } : null]}
               >
