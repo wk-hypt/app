@@ -193,20 +193,6 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
             </Pressable>
           )}
 
-          {role === 'student' && resetting && (
-            <Pressable
-              onPress={() => {
-                setResetting(false)
-                setCodeSent(false)
-                setResetCode('')
-                setNewPassword('')
-              }}
-              style={({ pressed }) => [styles.switchModeContainer, pressed ? { opacity: 0.7 } : null]}
-            >
-              <Text style={styles.forgotText}>Back to sign in</Text>
-            </Pressable>
-          )}
-
           {resetting && role === 'student' && (
             <>
               <View style={styles.inputGroup}>
@@ -243,6 +229,17 @@ export default function Auth({ onLoginSuccess }: AuthProps) {
                 }}
               >
                 <Text style={styles.buttonText}>{codeSent ? 'Reset password' : 'Send code'}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setResetting(false)
+                  setCodeSent(false)
+                  setResetCode('')
+                  setNewPassword('')
+                }}
+                style={({ pressed }) => [styles.switchModeContainer, pressed ? { opacity: 0.7 } : null]}
+              >
+                <Text style={styles.forgotText}>Back to sign in</Text>
               </Pressable>
             </>
           )}

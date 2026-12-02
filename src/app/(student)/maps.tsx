@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { DbPicker } from '../../component/DbPicker';
 import { useAuth } from '../../context/AuthContext';
@@ -25,6 +25,7 @@ export default function StudentMapScreen() {
   const [loading, setLoading] = useState(true);
   const [parkedZoneId, setParkedZoneId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [navTarget, setNavTarget] = useState<{ lat: number; lng: number; name: string } | null>(null);
 
   const loadZones = () => {
     return MapController.loadAllZonesWithAvailability()
@@ -88,11 +89,17 @@ export default function StudentMapScreen() {
   };
 
   const handleNavigate = (lat: number, lng: number, name: string) => {
-    Alert.alert('Navigate', `Open directions to ${name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Google Maps', onPress: () => openExternal(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`) },
-      { text: 'Waze', onPress: () => openExternal(`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`) },
-    ]);
+    setNavTarget({ lat, lng, name });
+  };
+
+  const chooseNav = (kind: 'google' | 'waze') => {
+    if (!navTarget) return;
+    const { lat, lng } = navTarget;
+    setNavTarget(null);
+    const url = kind === 'google'
+      ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+      : `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+    openExternal(url);
   };
 
   const leafletHTML = useMemo(() => {
@@ -296,6 +303,27 @@ export default function StudentMapScreen() {
           ) : null}
         </BlurView>
       )}
+
+      <Modal visible={navTarget !== null} transparent animationType="slide" onRequestClose={() => setNavTarget(null)}>
+        <Pressable style={styles.navBackdrop} onPress={() => setNavTarget(null)}>
+          <Pressable style={styles.navSheet} onPress={() => undefined}>
+            <View style={styles.handleBar} />
+            <Text style={styles.navSheetTitle}>Navigate</Text>
+            <Text style={styles.navSheetSub}>Open directions to {navTarget?.name}?</Text>
+            <Pressable style={({ pressed }) => [styles.navOption, pressed ? { opacity: 0.7 } : null]} onPress={() => chooseNav('google')}>
+              <Ionicons name="logo-google" size={18} color="#2E8AD4" />
+              <Text style={styles.navOptionText}>Google Maps</Text>
+            </Pressable>
+            <Pressable style={({ pressed }) => [styles.navOption, pressed ? { opacity: 0.7 } : null]} onPress={() => chooseNav('waze')}>
+              <Ionicons name="navigate" size={18} color="#2E8AD4" />
+              <Text style={styles.navOptionText}>Waze</Text>
+            </Pressable>
+            <Pressable style={({ pressed }) => [styles.navCancel, pressed ? { opacity: 0.7 } : null]} onPress={() => setNavTarget(null)}>
+              <Text style={styles.navCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -391,4 +419,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryButtonText: { color: '#1E293B', fontWeight: '600', fontSize: 14 },
+  navBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
+  navSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 28,
+    gap: 8,
+  },
+  navSheetTitle: { fontSize: 18, fontWeight: '800', color: '#16324F', paddingHorizontal: 4 },
+  navSheetSub: { fontSize: 13, color: '#64748B', paddingHorizontal: 4, marginBottom: 4 },
+  navOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    backgroundColor: '#F4F9FD',
+  },
+  navOptionText: { flex: 1, fontSize: 16, fontWeight: '700', color: '#16324F' },
+  navCancel: { borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  navCancelText: { fontSize: 16, fontWeight: '700', color: '#64748B' },
 });
