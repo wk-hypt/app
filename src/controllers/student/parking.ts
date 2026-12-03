@@ -4,6 +4,7 @@ import { TransactionType } from '../../models/transactions';
 import { Wallet } from '../../models/wallets';
 import { isVipZoneName, PARKING_FEE_PER_HOUR, PARKING_FEE_WITH_PASS, PARKING_FEE_WITHOUT_PASS, parkingStayFee, PENALTY_AMOUNT } from '../../rules/parkingFees';
 import { noticeViolation, PENALTY_NOTICE_QR, penaltyMatchesViolation } from '../../rules/penaltyNotice';
+import { heldOnDay, todayKey } from '../../rules/zoneHolds';
 import { api } from '../../services/api';
 import { assertVipStudentRoom } from './pass';
 
@@ -149,8 +150,12 @@ export const parkingController = {
   async registerParking(studentId: string, vehicleId: string, zoneId: string) {
     const open = await api.parking_logs.getOpenByStudent(studentId);
     if (open) throw new Error('You are already parked.');
-    const zone = await api.parking_zones.getById(zoneId);
-    const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0));
+    const [zone, holds] = await Promise.all([
+      api.parking_zones.getById(zoneId),
+      api.zone_holds.forZone(zoneId),
+    ]);
+    const held = heldOnDay(holds, zoneId, todayKey());
+    const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0) - held);
     if (available <= 0) throw new Error('This zone is full.');
     if (isVipZoneName(zone.zone_name)) await assertVipStudentRoom(studentId);
     return api.parking_logs.register({ student_id: studentId, vehicle_id: vehicleId, zone_id: zoneId });

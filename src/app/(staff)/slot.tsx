@@ -210,7 +210,8 @@ export default function StaffSlotScreen() {
 
       <View style={styles.grid}>
         {shown.map((zone) => {
-          const percent = zone.totalSlots > 0 ? Math.round((zone.occupiedSlots / zone.totalSlots) * 100) : 0;
+          const used = zone.occupiedSlots + zone.heldSlots;
+          const percent = zone.totalSlots > 0 ? Math.round((used / zone.totalSlots) * 100) : 0;
           const closed = zone.status === 'Under Maintenance' || zone.status === 'Closed';
           const color = closed ? '#64748B' : heat(percent);
           return (
@@ -219,8 +220,8 @@ export default function StaffSlotScreen() {
                 <Text style={styles.zoneName} numberOfLines={1}>{zone.name}</Text>
                 <View style={styles.carBubble}><Ionicons name="car-sport" size={16} color={color} /></View>
               </View>
-              <Text style={styles.zoneCount}>{zone.occupiedSlots}/{zone.totalSlots}</Text>
-              <View style={styles.track}><View style={[styles.fill, { width: `${percent}%`, backgroundColor: color }]} /></View>
+              <Text style={styles.zoneCount}>{used}/{zone.totalSlots}</Text>
+              <View style={styles.track}><View style={[styles.fill, { width: `${Math.min(percent, 100)}%`, backgroundColor: color }]} /></View>
               <Text style={[styles.percent, { color }]}>{closed ? zone.status : `${percent}%`}</Text>
             </Pressable>
           );

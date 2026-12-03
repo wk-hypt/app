@@ -15,6 +15,7 @@ import { ParkingLog } from '../models/parking_logs';
 import { ParkingZone } from '../models/parking_zones';
 import { Vehicles } from '../models/vehicles';
 import { parkingStayFee } from '../rules/parkingFees';
+import { heldOnDay, todayKey } from '../rules/zoneHolds';
 import { api } from '../services/api';
 import { confirmPaymentBiometric } from '../services/biometric';
 import { studentTheme as theme } from '../theme/palette';
@@ -40,6 +41,7 @@ export default function RegisterParkingScreen() {
   const [open, setOpen] = useState<ParkingLog | null>(null);
   const [openZoneName, setOpenZoneName] = useState('');
   const [hasPass, setHasPass] = useState(false);
+  const [held, setHeld] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -48,12 +50,13 @@ export default function RegisterParkingScreen() {
       return;
     }
     try {
-      const [vehicleRows, wallet, session, zones, passes] = await Promise.all([
+      const [vehicleRows, wallet, session, zones, passes, holds] = await Promise.all([
         api.vehicles.getByUserId(studentId),
         api.wallets.getByStudent(studentId),
         parkingController.openSession(studentId),
         api.parking_zones.getAll(),
         api.parking_passes.getByUser(studentId),
+        api.zone_holds.list(),
       ]);
       const now = Date.now();
       setHasPass(passes.some((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now));
@@ -64,7 +67,9 @@ export default function RegisterParkingScreen() {
       setOpen(session);
       const chosen = zones.find((item) => item.id === zoneId) ?? null;
       const parked = session ? zones.find((item) => item.id === session.zone_id) : null;
-      setZone(parked ?? chosen);
+      const shown = parked ?? chosen;
+      setZone(shown);
+      setHeld(shown ? heldOnDay(holds, shown.id, todayKey()) : 0);
       setOpenZoneName(parked?.zone_name || '');
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Could not load parking.', 'error');
@@ -164,7 +169,7 @@ export default function RegisterParkingScreen() {
   const plate = cars.find((car) => car.id === open?.vehicle_id)?.plate_number;
   const canCancel = open ? parkingController.canCancelParking(open.parked_at, now) : false;
   const fee = open ? parkingStayFee(hasPass, open.parked_at, now) : 0;
-  const spaces = zone ? Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0)) : 0;
+  const spaces = zone ? Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0) - held) : 0;
   const closed = zone?.status === 'Under Maintenance' || zone?.status === 'Closed';
   const short = balance < fee;
 

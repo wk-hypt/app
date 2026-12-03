@@ -27,6 +27,7 @@ import { BroadcastAlert } from '../models/broadcast_alerts'
 import { ParkingLog } from '../models/parking_logs'
 import { ParkingPasses, PassStatus } from '../models/parking_passes'
 import { ParkingZone } from '../models/parking_zones'
+import { ZoneHold } from '../models/zone_holds'
 import { Penalties, PenaltyStatus } from '../models/penalties'
 import { Transaction, TransactionType } from '../models/transactions'
 import { Staff, Student } from '../models/user'
@@ -322,6 +323,24 @@ export const api = {
       const { error } = await supabase.from('parking_zones').delete().eq('zone_id', zoneId)
       if (error) throw error
       return true
+    },
+  },
+
+  zone_holds: {
+    async list(): Promise<ZoneHold[]> {
+      const { data, error } = await supabase.from('zone_holds').select('*')
+      if (error) throw error
+      return data
+    },
+    async forZone(zoneId: string): Promise<ZoneHold[]> {
+      const { data, error } = await supabase.from('zone_holds').select('*').eq('zone_id', zoneId)
+      if (error) throw error
+      return data
+    },
+    async create(hold: Pick<ZoneHold, 'zone_id' | 'title' | 'start_date' | 'end_date' | 'quantity'>): Promise<ZoneHold> {
+      const { data, error } = await supabase.from('zone_holds').insert([hold]).select().single()
+      if (error) throw error
+      return data
     },
   },
 

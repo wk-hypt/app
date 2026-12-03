@@ -1,6 +1,7 @@
 import { PickedPhoto, uploadZonePhoto } from '../../../lib/storage'
 import { dateError } from '../../rules/fields'
 import { assertZoneStatus } from '../../models/parking_zones'
+import { dayLabel, firstClosedDay, heldOnDay, peakHeld, tightestFree, todayKey } from '../../rules/zoneHolds'
 import { api } from '../../services/api'
 import { recordAudit, requireStaff } from './access'
 
@@ -9,6 +10,7 @@ export interface ZoneOccupancy {
   name: string
   totalSlots: number
   occupiedSlots: number
+  heldSlots: number
   availableSlots: number
   latitude?: number
   longitude?: number
@@ -18,16 +20,22 @@ export interface ZoneOccupancy {
 
 export const zoneController = {
   async overview(): Promise<ZoneOccupancy[]> {
-    const zones = await api.parking_zones.getAll()
+    const [zones, holds] = await Promise.all([
+      api.parking_zones.getAll(),
+      api.zone_holds.list(),
+    ])
+    const day = todayKey()
     return zones.map((zone) => {
       const totalSlots = Number(zone.total_slots) || 0
       const occupiedSlots = Number(zone.occupied_slots) || 0
+      const heldSlots = heldOnDay(holds, zone.id, day)
       return {
         id: zone.id,
         name: zone.zone_name,
         totalSlots,
         occupiedSlots,
-        availableSlots: Math.max(0, totalSlots - occupiedSlots),
+        heldSlots,
+        availableSlots: Math.max(0, totalSlots - occupiedSlots - heldSlots),
         latitude: zone.latitude,
         longitude: zone.longitude,
         status: zone.status,
@@ -59,9 +67,13 @@ export const zoneController = {
     if (updates.total_slots != null) {
       const slots = Number(updates.total_slots)
       if (!Number.isInteger(slots) || slots < 1) throw new Error('Slots must be a whole number of at least 1.')
-      const current = await api.parking_zones.getById(zoneId)
+      const [current, holds] = await Promise.all([
+        api.parking_zones.getById(zoneId),
+        api.zone_holds.forZone(zoneId),
+      ])
       const occupied = Number(current.occupied_slots || 0)
-      if (slots < occupied) throw new Error(`Capacity cannot be below the ${occupied} occupied slots.`)
+      const reserved = Math.max(occupied, peakHeld(holds))
+      if (slots < reserved) throw new Error(`Capacity cannot be below the ${reserved} occupied slots.`)
     }
     if (updates.status) assertZoneStatus(updates.status)
     const replacingPhoto = Boolean(updates.photo?.base64) || Boolean(updates.photo?.uri && !updates.photo.uri.startsWith('http'))
@@ -78,23 +90,40 @@ export const zoneController = {
 
   async adjustOccupancy(zone: ZoneOccupancy, delta: number, staffId: string) {
     await requireStaff(staffId)
-    const next = Math.min(zone.totalSlots, Math.max(0, zone.occupiedSlots + delta))
+    const room = Math.max(0, zone.totalSlots - zone.heldSlots)
+    const next = Math.min(room, Math.max(0, zone.occupiedSlots + delta))
     await api.parking_zones.update(zone.id, { occupied_slots: next })
     await recordAudit(staffId, 'Zone occupancy changed', zone.id, `${zone.name}: ${zone.occupiedSlots} -> ${next}`)
+  },
+
+  async holds(zoneId: string) {
+    return api.zone_holds.forZone(zoneId)
   },
 
   async holdSlots(staffId: string, zoneId: string, title: string, start: string, end: string, quantity: number) {
     await requireStaff(staffId)
     const zone = await api.parking_zones.getById(zoneId)
-    const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0))
     const count = Number(quantity)
+    const from = start.trim()
+    const until = end.trim()
     if (!title.trim()) throw new Error('Enter the event title.')
-    if (dateError(start) || dateError(end)) throw new Error('Dates must be YYYY-MM-DD.')
-    if (end.trim() < start.trim()) throw new Error('End date must be on or after the start date.')
+    if (dateError(from) || dateError(until)) throw new Error('Dates must be YYYY-MM-DD.')
+    if (until < from) throw new Error('End date must be on or after the start date.')
     if (!Number.isFinite(count) || count <= 0) throw new Error('Enter how many slots to hold.')
-    if (count > available) throw new Error(`Only ${available} slots are available.`)
-    await api.parking_zones.update(zoneId, { occupied_slots: Number(zone.occupied_slots || 0) + count })
-    await recordAudit(staffId, 'Event slot hold', zoneId, `${title.trim()} | ${start.trim()} | ${end.trim()} | ${count} | ${zoneId}`)
+    const capacity = Number(zone.total_slots || 0)
+    const holds = await api.zone_holds.forZone(zoneId)
+    const blocked = firstClosedDay(holds, zoneId, capacity, from, until)
+    if (blocked) throw new Error(`${dayLabel(blocked)} is closed.`)
+    const free = tightestFree(holds, capacity, from, until)
+    if (count > free) throw new Error(`Only ${Math.max(0, free)} slots are available.`)
+    await api.zone_holds.create({
+      zone_id: zoneId,
+      title: title.trim(),
+      start_date: from,
+      end_date: until,
+      quantity: count,
+    })
+    await recordAudit(staffId, 'Event slot hold', zoneId, `${title.trim()} | ${from} | ${until} | ${count} | ${zoneId}`)
   },
 
   async remove(zoneId: string, staffId: string) {

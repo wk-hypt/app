@@ -1,15 +1,22 @@
+import { heldOnDay, todayKey } from '../../rules/zoneHolds'
 import { api } from '../../services/api'
 import { settleExpiredPasses } from '../student/pass'
 
 export const dashboardController = {
   async load() {
-    const [zones, pending, recentPasses, notices, approvedPasses] = await Promise.all([
+    const [storedZones, holds, pending, recentPasses, notices, approvedPasses] = await Promise.all([
       api.parking_zones.getAll(),
+      api.zone_holds.list(),
       api.parking_passes.getByStatus('Pending'),
       api.parking_passes.getRecent(5),
       api.broadcastAlerts.getAll(),
       api.parking_passes.getByStatus('Approved & Active'),
     ])
+    const day = todayKey()
+    const zones = storedZones.map((zone) => ({
+      ...zone,
+      occupied_slots: (Number(zone.occupied_slots) || 0) + heldOnDay(holds, zone.id, day),
+    }))
     const settledPasses = await settleExpiredPasses(approvedPasses)
     const totalCapacity = zones.reduce((sum, zone) => sum + (Number(zone.total_slots) || 0), 0)
     const occupiedSlots = zones.reduce((sum, zone) => sum + (Number(zone.occupied_slots) || 0), 0)

@@ -11,15 +11,11 @@ import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
 import { zoneController, ZoneOccupancy } from '../controllers/staff/zone';
 import { ZONE_STATUSES } from '../models/parking_zones';
+import { ZoneHold } from '../models/zone_holds';
 import { clip, fieldMax, limitError } from '../rules/fields';
+import { dateKey, dayIsClosed, dayLabel, heldOnDay, todayKey } from '../rules/zoneHolds';
 import { staffTheme as theme } from '../theme/palette';
 import { useLayout } from '../theme/useLayout';
-
-function dateKey(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -43,6 +39,8 @@ function ZoneDetail() {
   const [eventStart, setEventStart] = useState('');
   const [eventEnd, setEventEnd] = useState('');
   const [eventQty, setEventQty] = useState('1');
+  const [holds, setHolds] = useState<ZoneHold[]>([]);
+  const [month, setMonth] = useState(() => startOfDay(new Date()));
   const [picking, setPicking] = useState<'start' | 'end' | null>(null);
   const [draft, setDraft] = useState<Date | null>(null);
   const layout = useLayout();
@@ -52,9 +50,13 @@ function ZoneDetail() {
   const seeded = useRef(false);
 
   const load = useCallback(async () => {
-    const overview = await zoneController.overview();
+    const [overview, zoneHolds] = await Promise.all([
+      zoneController.overview(),
+      id ? zoneController.holds(id) : Promise.resolve([]),
+    ]);
     const found = overview.find((item) => item.id === id) || null;
     setZone(found);
+    setHolds(zoneHolds);
     if (found && !seeded.current) {
       setName(found.name);
       setSlots(String(found.totalSlots));
@@ -104,6 +106,42 @@ function ZoneDetail() {
     }
   };
 
+  const chooseDay = (key: string) => {
+    if (!zone) return;
+    if (key < todayKey()) {
+      showToast('Choose today or a later date.', 'error');
+      return;
+    }
+    if (dayIsClosed(heldOnDay(holds, zone.id, key), zone.totalSlots)) {
+      showToast(`${dayLabel(key)} is closed.`, 'error');
+      return;
+    }
+    if (!eventStart || key < eventStart) {
+      setEventStart(key);
+      if (!eventEnd || eventEnd < key) setEventEnd(key);
+      return;
+    }
+    setEventEnd(key);
+  };
+
+  const commitDraft = () => {
+    if (!draft || !zone) {
+      setPicking(null);
+      return;
+    }
+    const key = dateKey(draft);
+    if (dayIsClosed(heldOnDay(holds, zone.id, key), zone.totalSlots)) {
+      showToast(`${dayLabel(key)} is closed.`, 'error');
+      return;
+    }
+    if (picking === 'end') setEventEnd(key);
+    else {
+      setEventStart(key);
+      if (eventEnd && eventEnd < key) setEventEnd(key);
+    }
+    setPicking(null);
+  };
+
   const hold = async () => {
     if (!zone) return;
     const problem = limitError('date', eventStart) || limitError('date', eventEnd) || limitError('count', eventQty);
@@ -147,10 +185,11 @@ function ZoneDetail() {
       {zone ? (
         <>
           <View style={styles.summaryRow}>
-            <View style={styles.summary}><Text style={styles.value}>{zone.availableSlots}</Text><Text style={styles.caption}>Available</Text></View>
-            <View style={styles.summary}><Text style={styles.value}>{zone.occupiedSlots}</Text><Text style={styles.caption}>Occupied</Text></View>
+            <View style={styles.summary}><Text style={[styles.value, dayIsClosed(zone.heldSlots, zone.totalSlots) && styles.closedValue]} numberOfLines={1}>{dayIsClosed(zone.heldSlots, zone.totalSlots) ? 'Closed' : zone.availableSlots}</Text><Text style={styles.caption}>{dayIsClosed(zone.heldSlots, zone.totalSlots) ? 'Today' : 'Available'}</Text></View>
+            <View style={styles.summary}><Text style={styles.value}>{zone.occupiedSlots + zone.heldSlots}</Text><Text style={styles.caption}>Occupied</Text></View>
             <View style={styles.summary}><Text style={styles.value}>{zone.totalSlots}</Text><Text style={styles.caption}>Capacity</Text></View>
           </View>
+          {zone.heldSlots > 0 ? <Text style={styles.caption}>{zone.heldSlots} slots are held for an event today.</Text> : null}
           <Text style={styles.section}>Update this zone</Text>
           {photoUri ? <Image source={{ uri: photoUri }} style={styles.photo} contentFit="cover" /> : null}
           <Pressable onPress={async () => {
@@ -183,6 +222,7 @@ function ZoneDetail() {
             </View>
           </View>
           <Text style={styles.section}>Hold slots for an event</Text>
+          <HoldCalendar month={month} capacity={zone.totalSlots} zoneId={zone.id} holds={holds} start={eventStart} end={eventEnd} onShift={(delta) => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1))} onPick={chooseDay} />
           <TextInput value={eventTitle} onChangeText={setEventTitle} placeholder="Event title" placeholderTextColor={theme.muted} style={styles.input} />
           <Pressable style={({ pressed }) => [styles.dateField, pressed ? { opacity: 0.7 } : null]} onPress={() => { setDraft(parseDateKey(eventStart)); setPicking('start'); }}>
             <Ionicons name="calendar-outline" size={18} color={theme.accent} />
@@ -216,25 +256,74 @@ function ZoneDetail() {
                 mode="date"
                 value={draft}
                 minimumDate={picking === 'end' && eventStart ? parseDateKey(eventStart) : startOfDay(new Date())}
-                onChange={(date) => {
-                  const day = startOfDay(date);
-                  setDraft(day);
-                  const key = dateKey(day);
-                  if (picking === 'end') setEventEnd(key);
-                  else {
-                    setEventStart(key);
-                    if (eventEnd && eventEnd < key) setEventEnd(key);
-                  }
-                }}
+                onChange={(date) => setDraft(startOfDay(date))}
               />
             ) : null}
-            <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={() => setPicking(null)}>
+            <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={commitDraft}>
               <Text style={styles.primaryText}>Done</Text>
             </Pressable>
           </View>
         </View>
       </Modal>
     </ScrollView>
+  );
+}
+
+function monthCells(anchor: Date) {
+  const year = anchor.getFullYear();
+  const monthIndex = anchor.getMonth();
+  const pad = new Date(year, monthIndex, 1).getDay();
+  const count = new Date(year, monthIndex + 1, 0).getDate();
+  const cells: (string | null)[] = [];
+  for (let index = 0; index < pad; index += 1) cells.push(null);
+  for (let day = 1; day <= count; day += 1) cells.push(dateKey(new Date(year, monthIndex, day)));
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+function HoldCalendar({ month, capacity, zoneId, holds, start, end, onShift, onPick }: {
+  month: Date;
+  capacity: number;
+  zoneId: string;
+  holds: ZoneHold[];
+  start: string;
+  end: string;
+  onShift: (delta: number) => void;
+  onPick: (day: string) => void;
+}) {
+  const today = todayKey();
+  const weeks: (string | null)[][] = [];
+  const cells = monthCells(month);
+  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
+  return (
+    <View style={styles.calendar}>
+      <View style={styles.monthRow}>
+        <Pressable style={({ pressed }) => [styles.counterBtn, pressed ? { opacity: 0.7 } : null]} onPress={() => onShift(-1)}><Ionicons name="chevron-back" size={16} color={theme.ink} /></Pressable>
+        <Text style={styles.rowTitle}>{month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</Text>
+        <Pressable style={({ pressed }) => [styles.counterBtn, pressed ? { opacity: 0.7 } : null]} onPress={() => onShift(1)}><Ionicons name="chevron-forward" size={16} color={theme.ink} /></Pressable>
+      </View>
+      <View style={styles.weekRow}>
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((label) => <Text key={label} style={styles.weekday}>{label}</Text>)}
+      </View>
+      {weeks.map((week, weekIndex) => (
+        <View key={weekIndex} style={styles.weekRow}>
+          {week.map((day, dayIndex) => {
+            if (!day) return <View key={`${weekIndex}-${dayIndex}`} style={styles.dayCell} />;
+            const held = heldOnDay(holds, zoneId, day);
+            const closed = dayIsClosed(held, capacity);
+            const chosen = Boolean(start && end && start <= day && day <= end);
+            const past = day < today;
+            return (
+              <Pressable key={day} style={({ pressed }) => [styles.dayCell, chosen && styles.dayChosen, closed && styles.dayClosed, pressed ? { opacity: 0.7 } : null]} onPress={() => onPick(day)}>
+                <Text style={[styles.dayNum, past && styles.dayPast, chosen && styles.dayChosenText]}>{Number(day.slice(8))}</Text>
+                <Text style={[styles.dayMeta, closed && styles.dayClosedText, past && styles.dayPast]} numberOfLines={1}>{closed ? 'Closed' : capacity - held}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+      <Text style={styles.legend}>Numbers are slots still open. Closed days cannot be booked.</Text>
+    </View>
   );
 }
 
@@ -248,6 +337,7 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   summary: { flex: 1, backgroundColor: theme.surface, borderRadius: 16, padding: 12, alignItems: 'center' },
   value: { fontSize: 22, fontWeight: '800', color: theme.ink },
+  closedValue: { fontSize: 16, color: '#DC2626' },
   caption: { color: theme.muted, fontSize: 12, marginBottom: 8 },
   section: { fontSize: 17, fontWeight: '800', color: theme.ink, marginTop: 8, marginBottom: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: theme.surface, borderRadius: 16, padding: 12, marginBottom: 8 },
@@ -271,6 +361,19 @@ const styles = StyleSheet.create({
   counterRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   counter: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   counterBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
+  calendar: { backgroundColor: theme.surface, borderRadius: 16, padding: 12, marginBottom: 12 },
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  weekRow: { flexDirection: 'row' },
+  weekday: { flex: 1, textAlign: 'center', color: theme.muted, fontSize: 11, fontWeight: '700', marginBottom: 4 },
+  dayCell: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, margin: 1 },
+  dayChosen: { backgroundColor: theme.soft },
+  dayClosed: { backgroundColor: '#FEF2F2' },
+  dayNum: { color: theme.ink, fontSize: 13, fontWeight: '800' },
+  dayChosenText: { color: theme.accentDeep },
+  dayMeta: { color: theme.muted, fontSize: 9, fontWeight: '700' },
+  dayClosedText: { color: '#DC2626' },
+  dayPast: { opacity: 0.45 },
+  legend: { color: theme.muted, fontSize: 12, marginTop: 8, marginBottom: 0 },
   danger: { color: '#DC2626', fontWeight: '700', textAlign: 'center', marginBottom: 20 },
   accessory: { backgroundColor: '#F8FAFC', borderTopWidth: 1, borderTopColor: theme.line, alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 10 },
   accessoryText: { color: theme.accent, fontWeight: '800', fontSize: 16 },
