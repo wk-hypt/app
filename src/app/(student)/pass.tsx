@@ -12,6 +12,7 @@ import { ParkingPasses } from '../../models/parking_passes';
 import { Vehicles } from '../../models/vehicles';
 import ApplyPassScreen from '../../screens/apply-pass';
 import PassDetailScreen from '../../screens/pass-detail';
+import { formatPassDate } from '../../rules/parkingFees';
 import { studentTheme as theme } from '../../theme/palette';
 
 function PassGroup({ title, empty, items, cars }: { title: string; empty?: string; items: ParkingPasses[]; cars: Vehicles[] }) {
@@ -30,7 +31,7 @@ function PassGroup({ title, empty, items, cars }: { title: string; empty?: strin
             </View>
             <View style={styles.passBody}>
               <Text style={styles.passTitle}>{item.pass_type}</Text>
-              <Text style={styles.hint}>{cars.find((car) => car.id === item.vehicle_id)?.plate_number || '—'} · {item.valid_from?.slice(0, 10)} – {item.valid_until?.slice(0, 10)}</Text>
+              <Text style={styles.hint}>{cars.find((car) => car.id === item.vehicle_id)?.plate_number || '—'} · {formatPassDate(item.valid_from)} – {formatPassDate(item.valid_until)}</Text>
             </View>
             <Text style={[styles.status, active && styles.holding, pending && styles.pending]}>{active ? 'Holding' : pending ? 'Pending' : item.status}</Text>
           </Pressable>

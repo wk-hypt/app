@@ -8,6 +8,7 @@ import { showToast } from '../component/Toast';
 import { useAuth } from '../context/AuthContext';
 import { passController, PendingPassView } from '../controllers/staff/pass';
 import { api } from '../services/api';
+import { formatPassDate } from '../rules/parkingFees';
 import { staffTheme as theme } from '../theme/palette';
 
 export default function ApprovalScreen() {
@@ -93,7 +94,7 @@ export default function ApprovalScreen() {
         <View style={styles.card}>
           <Text style={styles.name}>{item.pass.pass_type}</Text>
           <Text style={styles.meta}>{item.plateNumber || item.studentId} · {item.carModel || 'Vehicle'}</Text>
-          <Text style={styles.meta}>{item.pass.valid_from?.slice(0, 10)} – {item.pass.valid_until?.slice(0, 10)}</Text>
+          <Text style={styles.meta}>{formatPassDate(item.pass.valid_from)} – {formatPassDate(item.pass.valid_until)}</Text>
           <Text style={styles.status}>{item.pass.status}</Text>
           {item.roadTaxUrl ? <Image source={{ uri: item.roadTaxUrl }} style={styles.photo} contentFit="cover" /> : <Text style={styles.meta}>No road tax photo.</Text>}
           {item.pass.status === 'Pending' ? (

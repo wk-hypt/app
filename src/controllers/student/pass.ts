@@ -172,12 +172,12 @@ export const passController = {
     return api.vehicles.delete(carId);
   },
 
-  refundForPass(pass: { status: string; valid_until?: string }, now = Date.now()) {
-    if (pass.status !== 'Approved & Active') return { days: 0, amount: 0 };
-    return passCancelRefund(pass.valid_until, now);
+  refundForPass(pass: { status: string; pass_type?: string; valid_until?: string }, now = Date.now()) {
+    if (pass.status !== 'Approved & Active') return { days: 0, months: 0, amount: 0 };
+    return passCancelRefund(pass.valid_until, pass.pass_type, now);
   },
 
-  canRefundPass(pass: { status: string; valid_until?: string }, now = Date.now()) {
+  canRefundPass(pass: { status: string; pass_type?: string; valid_until?: string }, now = Date.now()) {
     return this.refundForPass(pass, now).amount > 0;
   },
 

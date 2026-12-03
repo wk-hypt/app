@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { passController } from '../controllers/student/pass';
 import { ParkingPasses } from '../models/parking_passes';
 import { Vehicles } from '../models/vehicles';
+import { formatPassDate } from '../rules/parkingFees';
 import { studentTheme as theme } from '../theme/palette';
 
 export default function PassDetailScreen() {
@@ -35,7 +36,7 @@ export default function PassDetailScreen() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const refund = pass ? passController.refundForPass(pass) : { days: 0, amount: 0 };
+  const refund = pass ? passController.refundForPass(pass) : { days: 0, months: 0, amount: 0 };
   const canRefund = refund.amount > 0;
   const canRemove = pass?.status === 'Cancelled' || pass?.status === 'Rejected';
 
@@ -62,10 +63,15 @@ export default function PassDetailScreen() {
   const cancel = () => {
     if (!pass) return;
     const holding = pass.status === 'Approved & Active';
+    const yearly = pass.pass_type === 'Yearly';
     const refundNote = canRefund
-      ? `Cancel this pass? ${refund.days} days are left, so the refund is RM ${refund.amount.toFixed(2)}.`
+      ? yearly
+        ? `Cancel this pass? ${refund.months} months are left, so the refund is RM ${refund.amount.toFixed(2)}.`
+        : `Cancel this pass? ${refund.days} days are left, so the refund is RM ${refund.amount.toFixed(2)}.`
       : holding
-        ? 'Cancel this pass? Fewer than 15 days are left, so there is no refund.'
+        ? yearly
+          ? 'Cancel this pass? 1 month or less is left, so there is no refund.'
+          : 'Cancel this pass? Fewer than 15 days are left, so there is no refund.'
         : 'Cancel this application?';
     Alert.alert('Cancel pass', refundNote, [
       { text: 'Back', style: 'cancel' },
@@ -94,7 +100,7 @@ export default function PassDetailScreen() {
         <View style={styles.card}>
           <Text style={styles.status}>{pass.status}</Text>
           <Text style={styles.line}>{plate}</Text>
-          <Text style={styles.meta}>{pass.valid_from?.slice(0, 10)} – {pass.valid_until?.slice(0, 10)}</Text>
+          <Text style={styles.meta}>{formatPassDate(pass.valid_from)} – {formatPassDate(pass.valid_until)}</Text>
           {pass.status === 'Pending' ? (
             <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={cancel}>
               <Text style={styles.cancelText}>Cancel application</Text>
@@ -107,13 +113,17 @@ export default function PassDetailScreen() {
           ) : null}
           {pass.status === 'Approved & Active' ? (
             <Text style={styles.meta}>
-              {refund.amount === 20
-                ? `${refund.days} days left. Refund RM 20.00.`
-                : refund.amount === 10
-                  ? '15 days left. Refund RM 10.00.'
-                  : refund.amount === 15
-                    ? `${refund.days} days left. Refund RM 15.00.`
-                    : 'Fewer than 15 days left. No refund.'}
+              {pass.pass_type === 'Yearly'
+                ? refund.amount > 0
+                  ? `${refund.months} months left. Refund RM ${refund.amount.toFixed(2)}.`
+                  : '1 month or less left. No refund.'
+                : refund.amount === 20
+                  ? `${refund.days} days left. Refund RM 20.00.`
+                  : refund.amount === 10
+                    ? '15 days left. Refund RM 10.00.'
+                    : refund.amount === 15
+                      ? `${refund.days} days left. Refund RM 15.00.`
+                      : 'Fewer than 15 days left. No refund.'}
             </Text>
           ) : null}
           {canRemove ? (

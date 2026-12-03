@@ -9,6 +9,7 @@ import { passController, PendingPassView } from '../../controllers/staff/pass';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import ApprovalScreen from '../../screens/approval';
 import { api } from '../../services/api';
+import { formatPassDate } from '../../rules/parkingFees';
 import { staffTheme as theme } from '../../theme/palette';
 
 const TABS = ['Pending', 'Approved & Active', 'Rejected'] as const;
@@ -107,7 +108,7 @@ export default function StaffApprovalsScreen() {
               <Text style={styles.name}>{item.studentName}</Text>
               <Text style={styles.meta}>{item.carModel || item.pass.pass_type}</Text>
               <Text style={styles.meta}>{item.plateNumber || item.studentId} · {item.pass.pass_type}</Text>
-              <Text style={styles.meta}>{item.pass.valid_from?.slice(0, 10)} – {item.pass.valid_until?.slice(0, 10)}</Text>
+              <Text style={styles.meta}>{formatPassDate(item.pass.valid_from)} – {formatPassDate(item.pass.valid_until)}</Text>
               <Text style={styles.meta}>{when(item.pass.created_at)}</Text>
             </View>
             <View style={styles.badge}><Text style={styles.badgeText}>{tab === 'Approved & Active' ? 'Approved' : tab}</Text></View>

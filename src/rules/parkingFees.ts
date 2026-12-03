@@ -40,18 +40,41 @@ export function passFeeFor(passType: string, from?: string, until?: string) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export function formatPassDate(value?: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value.slice(0, 10);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export function calendarDaysLeft(validUntil: string, now = Date.now()) {
-  const [year, month, day] = validUntil.slice(0, 10).split('-').map(Number);
-  if (!year || !month || !day) return 0;
-  const endDay = Date.UTC(year, month - 1, day);
+  const end = new Date(validUntil);
+  if (!Number.isFinite(end.getTime())) return 0;
   const today = new Date(now);
+  const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
   const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((endDay - todayDay) / DAY_MS);
 }
 
-export function passCancelRefund(validUntil: string | undefined, now = Date.now()) {
-  if (!validUntil) return { days: 0, amount: 0 };
+export function calendarMonthsLeft(validUntil: string, now = Date.now()) {
+  const end = new Date(validUntil);
+  const today = new Date(now);
+  if (!Number.isFinite(end.getTime())) return 0;
+  let months = (end.getFullYear() - today.getFullYear()) * 12 + (end.getMonth() - today.getMonth());
+  if (end.getDate() < today.getDate()) months -= 1;
+  return Math.max(0, months);
+}
+
+export function passCancelRefund(validUntil: string | undefined, passType = '', now = Date.now()) {
+  if (!validUntil) return { days: 0, months: 0, amount: 0 };
   const days = calendarDaysLeft(validUntil, now);
+  if (passType === 'Yearly' || passType.startsWith('Yearly')) {
+    const months = Math.min(12, calendarMonthsLeft(validUntil, now));
+    const amount = months <= 1 ? 0 : 65 - (12 - months) * 6;
+    return { days, months, amount };
+  }
   const amount = days >= 30 ? 20 : days === 15 ? 10 : days > 15 ? 15 : 0;
-  return { days, amount };
+  return { days, months: 0, amount };
 }
