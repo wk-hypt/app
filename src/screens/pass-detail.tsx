@@ -64,10 +64,14 @@ export default function PassDetailScreen() {
     if (!pass) return;
     const holding = pass.status === 'Approved & Active';
     const yearly = pass.pass_type === 'Yearly';
+    const semester = pass.pass_type === 'Semester';
+    const extraDays = refund.days % 30;
     const refundNote = canRefund
       ? yearly
         ? `Cancel this pass? ${refund.months} months are left, so the refund is RM ${refund.amount.toFixed(2)}.`
-        : `Cancel this pass? ${refund.days} days are left, so the refund is RM ${refund.amount.toFixed(2)}.`
+        : semester && refund.months > 0
+          ? `Cancel this pass? ${refund.months} ${refund.months === 1 ? 'month' : 'months'}${extraDays > 0 ? ` and ${extraDays} days` : ''} are left, so the refund is RM ${refund.amount.toFixed(2)}.`
+          : `Cancel this pass? ${refund.days} days are left, so the refund is RM ${refund.amount.toFixed(2)}.`
       : holding
         ? yearly
           ? 'Cancel this pass? 1 month or less is left, so there is no refund.'
@@ -117,13 +121,15 @@ export default function PassDetailScreen() {
                 ? refund.amount > 0
                   ? `${refund.months} months left. Refund RM ${refund.amount.toFixed(2)}.`
                   : '1 month or less left. No refund.'
-                : refund.amount === 20
-                  ? `${refund.days} days left. Refund RM 20.00.`
-                  : refund.amount === 10
-                    ? '15 days left. Refund RM 10.00.'
-                    : refund.amount === 15
-                      ? `${refund.days} days left. Refund RM 15.00.`
-                      : 'Fewer than 15 days left. No refund.'}
+                : pass.pass_type === 'Semester' && refund.months > 0
+                  ? `${refund.months} ${refund.months === 1 ? 'month' : 'months'}${refund.days % 30 > 0 ? ` and ${refund.days % 30} days` : ''} left. Refund RM ${refund.amount.toFixed(2)}.`
+                  : refund.amount === 20
+                    ? `${refund.days} days left. Refund RM 20.00.`
+                    : refund.amount === 10
+                      ? '15 days left. Refund RM 10.00.'
+                      : refund.amount === 15
+                        ? `${refund.days} days left. Refund RM 15.00.`
+                        : 'Fewer than 15 days left. No refund.'}
             </Text>
           ) : null}
           {canRemove ? (

@@ -67,6 +67,13 @@ export function calendarMonthsLeft(validUntil: string, now = Date.now()) {
   return Math.max(0, months);
 }
 
+function monthlyDayRefund(days: number) {
+  if (days >= 30) return 20;
+  if (days === 15) return 10;
+  if (days > 15) return 15;
+  return 0;
+}
+
 export function passCancelRefund(validUntil: string | undefined, passType = '', now = Date.now()) {
   if (!validUntil) return { days: 0, months: 0, amount: 0 };
   const days = calendarDaysLeft(validUntil, now);
@@ -75,6 +82,11 @@ export function passCancelRefund(validUntil: string | undefined, passType = '', 
     const amount = months <= 1 ? 0 : 65 - (12 - months) * 6;
     return { days, months, amount };
   }
-  const amount = days >= 30 ? 20 : days === 15 ? 10 : days > 15 ? 15 : 0;
-  return { days, months: 0, amount };
+  if (passType === 'Semester' || passType.startsWith('Semester')) {
+    const months = Math.floor(days / 30);
+    const remainder = days % 30;
+    const monthSum = months * 20;
+    return { days, months, amount: monthSum + monthlyDayRefund(months > 0 ? remainder : days) };
+  }
+  return { days, months: 0, amount: monthlyDayRefund(days) };
 }
