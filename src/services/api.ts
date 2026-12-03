@@ -130,19 +130,19 @@ async function deleteStudentRecords(studentId: string) {
   const penaltyIds = penalties.map((penalty) => penalty.id)
   const logIds = logs.map((log) => log.id)
   if (wallet) {
-    const { error } = await supabase.from('transactions').delete().eq('wallet_id', wallet.id)
+    const { error } = await supabase.from('transactions').update({ pass_id: null, penalty_id: null, parking_log_id: null }).eq('wallet_id', wallet.id)
     if (error) throw error
   }
   if (passIds.length) {
-    const { error } = await supabase.from('transactions').delete().in('pass_id', passIds)
+    const { error } = await supabase.from('transactions').update({ pass_id: null }).in('pass_id', passIds)
     if (error) throw error
   }
   if (penaltyIds.length) {
-    const { error } = await supabase.from('transactions').delete().in('penalty_id', penaltyIds)
+    const { error } = await supabase.from('transactions').update({ penalty_id: null }).in('penalty_id', penaltyIds)
     if (error) throw error
   }
   if (logIds.length) {
-    const { error } = await supabase.from('transactions').delete().in('parking_log_id', logIds)
+    const { error } = await supabase.from('transactions').update({ parking_log_id: null }).in('parking_log_id', logIds)
     if (error) throw error
   }
   if (logIds.length) {
@@ -164,10 +164,6 @@ async function deleteStudentRecords(studentId: string) {
 
   if (vehicles.length) {
     const { error } = await supabase.from('vehicles').delete().eq('student_id', studentId)
-    if (error) throw error
-  }
-  if (wallet) {
-    const { error } = await supabase.from('wallets').delete().eq('id', wallet.id)
     if (error) throw error
   }
 }

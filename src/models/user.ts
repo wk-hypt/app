@@ -17,6 +17,7 @@ export interface Staff {
   department?: string;
   email?: string;
   password?: string;
+  on_duty?: boolean;
   created_at?: string;
 }
 

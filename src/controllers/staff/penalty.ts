@@ -4,8 +4,9 @@ import { api } from '../../services/api'
 import { recordAudit, requireStaff } from './access'
 
 export const penaltyController = {
-  async issue(plateNumber: string, staffId: string, violation: ViolationType, issuedAt: string, remarks?: string): Promise<Penalties> {
+  async issue(plateNumber: string, staffId: string, violation: ViolationType, issuedAt: string, remarks?: string, onDuty = true): Promise<Penalties> {
     await requireStaff(staffId)
+    if (!onDuty) throw new Error('Go on duty before issuing a penalty.')
     const plate = plateNumber.trim().toUpperCase()
     const car = await api.vehicles.getByPlate(plate)
     const reason = remarks?.trim() ? `${violation.label}. ${remarks.trim()}` : violation.label

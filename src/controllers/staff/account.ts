@@ -31,6 +31,10 @@ export const accountController = {
     }
   },
 
+  setDuty(staff: Staff, onDuty: boolean): Staff {
+    return { ...staff, on_duty: onDuty, user_type: 'staff' }
+  },
+
   async removeStudent(studentId: string, staffId: string) {
     await requireStaff(staffId)
     const student = await api.students.checkExists(studentId.trim())

@@ -15,7 +15,7 @@ export default function StaffProfileScreen() {
   const { section } = useLocalSearchParams<{ section?: string }>();
   const { signOut, currentUser, updateCurrentUser } = useAuth();
   const staff = currentUser?.user_type === 'staff' ? currentUser : null;
-  const [isOnDuty, setIsOnDuty] = useState(true);
+  const [isOnDuty, setIsOnDuty] = useState(staff?.on_duty !== false);
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState(staff?.full_name || '');
   const [email, setEmail] = useState(staff?.email || '');
@@ -38,7 +38,11 @@ export default function StaffProfileScreen() {
     }).catch(() => undefined);
   }, [staff?.staff_id]);
 
-  const toggleShiftStatus = () => setIsOnDuty((prev) => !prev);
+  const toggleShiftStatus = (onDuty: boolean) => {
+    if (!staff) return;
+    setIsOnDuty(onDuty);
+    updateCurrentUser(accountController.setDuty(staff, onDuty));
+  };
 
   const handleSignOut = () => {
     Alert.alert('Sign out', 'Sign out?', [

@@ -19,6 +19,7 @@ export default function StaffPenaltyScreen() {
   const { section } = useLocalSearchParams<{ section?: string }>();
   const { currentUser } = useAuth();
   const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
+  const onDuty = currentUser?.user_type === 'staff' && currentUser.on_duty !== false;
   const [plate, setPlate] = useState('');
   const [violationId, setViolationId] = useState(VIOLATIONS[0].id);
   const [when, setWhen] = useState(new Date());
@@ -31,8 +32,17 @@ export default function StaffPenaltyScreen() {
   const violation = VIOLATIONS.find((item) => item.id === violationId) || VIOLATIONS[0];
   if (section === 'list' || section === 'fine') return <PenaltiesScreen />;
 
+  const issuedAt = () => {
+    const now = new Date();
+    return new Date(when.getFullYear(), when.getMonth(), when.getDate(), now.getHours(), now.getMinutes(), now.getSeconds());
+  };
+
   const issue = async () => {
     if (!staffId || issuing) return;
+    if (!onDuty) {
+      showToast('Go on duty before issuing a penalty.', 'error');
+      return;
+    }
     const problem = limitError('plate', plate);
     if (problem) {
       showToast(problem, 'error');
@@ -40,7 +50,7 @@ export default function StaffPenaltyScreen() {
     }
     try {
       setIssuing(true);
-      const penalty = await penaltyController.issue(plate.trim(), staffId, violation, when.toISOString(), remarks);
+      const penalty = await penaltyController.issue(plate.trim(), staffId, violation, issuedAt().toISOString(), remarks, onDuty);
       setIssued(penalty);
       setRemarks('');
       showToast(`Issued RM ${Number(penalty.amount).toFixed(2)}.`);
@@ -90,11 +100,11 @@ export default function StaffPenaltyScreen() {
           onChange={setViolationId}
         />
 
-        <Text style={styles.label}>Violation date and time</Text>
+        <Text style={styles.label}>Violation date</Text>
         <Pressable style={({ pressed }) => [styles.field, pressed ? { opacity: 0.7 } : null]} onPress={() => setPicking(true)}>
           <Ionicons name="calendar-outline" size={18} color={theme.accent} />
           <Text style={styles.fieldText}>
-            {when.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' })} · {when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {when.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' })} · {issuedAt().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </Text>
         </Pressable>
 
@@ -114,7 +124,8 @@ export default function StaffPenaltyScreen() {
         />
       </View>
 
-      <Pressable style={({ pressed }) => [styles.issue, pressed ? { opacity: 0.7 } : null]} onPress={issue} disabled={issuing || !plate}>
+      {onDuty ? null : <Text style={styles.meta}>Go on duty before issuing a penalty.</Text>}
+      <Pressable style={({ pressed }) => [styles.issue, pressed ? { opacity: 0.7 } : null]} onPress={issue} disabled={issuing || !plate || !onDuty}>
         <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
         <Text style={styles.issueText}>{issuing ? 'Issuing...' : 'Issue Penalty'}</Text>
       </Pressable>
@@ -135,9 +146,9 @@ export default function StaffPenaltyScreen() {
         <View style={[styles.backdrop, (layout.tablet || layout.landscape) && styles.backdropCenter]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicking(false)} />
           <View style={[styles.sheet, (layout.tablet || layout.landscape) && styles.sheetWide]}>
-            <Text style={styles.section}>Violation date and time</Text>
+            <Text style={styles.section}>Violation date</Text>
             <View style={styles.calendar}>
-              <ThemedDatePicker mode="datetime" value={when} onChange={setWhen} />
+              <ThemedDatePicker mode="date" value={when} onChange={(day) => setWhen(new Date(day.getFullYear(), day.getMonth(), day.getDate(), new Date().getHours(), new Date().getMinutes(), new Date().getSeconds()))} />
             </View>
             <Pressable style={({ pressed }) => [styles.issue, pressed ? { opacity: 0.7 } : null]} onPress={() => setPicking(false)}>
               <Text style={styles.issueText}>Done</Text>
