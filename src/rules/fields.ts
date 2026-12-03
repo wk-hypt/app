@@ -8,7 +8,7 @@ type Rule = {
 const rules = {
   name: { min: 2, max: 40, drop: /[^A-Za-z ]/g, label: 'Name' },
   email: { min: 6, max: 80, drop: /[^A-Za-z0-9@._+-]/g, label: 'Email' },
-  password: { min: 4, max: 32, drop: /\s/g, label: 'Password' },
+  password: { min: 8, max: 32, drop: /\s/g, label: 'Password' },
   plate: { min: 2, max: 10, drop: /[^A-Za-z0-9 ]/g, label: 'Plate' },
   studentId: { min: 7, max: 7, drop: /[^0-9]/g, label: 'Student ID' },
   staffId: { min: 10, max: 10, drop: /[^ADMIN0-9]/g, label: 'Staff ID' },
@@ -100,13 +100,19 @@ export function emailError(value: string) {
   return null
 }
 
+const PASSWORD_RULE = 'Use 8 to 32 characters, with an uppercase letter, a lowercase letter, a digit, and a special character.'
+
 export function passwordError(value: string, optional = false) {
   const password = value.trim()
-  if (!password) return optional ? null : 'Password must be 4 to 32 characters.'
-  if (password.length < 4 || password.length > 32 || /\s/.test(password)) {
-    return 'Password must be 4 to 32 characters. Spaces are not allowed.'
-  }
-  return null
+  if (!password) return optional ? null : PASSWORD_RULE
+  const valid = password.length >= 8
+    && password.length <= 32
+    && !/\s/.test(password)
+    && /[A-Z]/.test(password)
+    && /[a-z]/.test(password)
+    && /\d/.test(password)
+    && /[^A-Za-z0-9]/.test(password)
+  return valid ? null : PASSWORD_RULE
 }
 
 export function dateError(value: string) {

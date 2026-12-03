@@ -1,6 +1,6 @@
 import { PickedPhoto, uploadRoadTax as storeRoadTax } from '../../../lib/storage';
 import { ParkingPasses, PassType } from '../../models/parking_passes';
-import { CAMPUS_PASS_LIMIT, isVipZoneName, semesterPassFee, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
+import { CAMPUS_PASS_LIMIT, isVipZoneName, passCancelRefund, semesterPassFee, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
 import { api } from '../../services/api';
 
 function durationForType(passType: string) {
@@ -172,10 +172,13 @@ export const passController = {
     return api.vehicles.delete(carId);
   },
 
+  refundForPass(pass: { status: string; valid_until?: string }, now = Date.now()) {
+    if (pass.status !== 'Approved & Active') return { days: 0, amount: 0 };
+    return passCancelRefund(pass.valid_until, now);
+  },
+
   canRefundPass(pass: { status: string; valid_until?: string }, now = Date.now()) {
-    if (pass.status !== 'Approved & Active' || !pass.valid_until) return false;
-    const ends = new Date(pass.valid_until).getTime();
-    return Number.isFinite(ends) && ends - now >= 15 * 24 * 60 * 60 * 1000;
+    return this.refundForPass(pass, now).amount > 0;
   },
 
   async cancelPass(studentId: string, passId: string) {
@@ -189,32 +192,37 @@ export const passController = {
     if (pass.status !== 'Approved & Active') {
       throw new Error('This pass can no longer be cancelled.');
     }
-    let refunded = 0;
-    if (!this.canRefundPass(pass)) {
+    const { amount } = this.refundForPass(pass);
+    if (amount <= 0) {
       await api.parking_passes.updateStatus(passId, 'Cancelled');
-      return refunded;
+      return 0;
     }
     const wallet = await api.wallets.getByStudent(studentId);
     if (wallet) {
-      const fees = (await api.transactions.getByWallet(wallet.id)).filter((row) => row.type === 'pass_fee' && row.pass_id === passId && row.status === 'completed');
-      for (const row of fees) {
-        const latest = await api.wallets.getById(wallet.id);
-        const amount = Math.abs(Number(row.amount));
-        await api.wallets.update(wallet.id, { balance: Number(latest.balance) + amount });
-        await api.transactions.remove(row.id);
-        refunded += amount;
-      }
+      const latest = await api.wallets.getById(wallet.id);
+      await api.wallets.update(wallet.id, { balance: Number(latest.balance) + amount });
+      await api.transactions.create({
+        wallet_id: wallet.id,
+        amount,
+        type: 'topup',
+        status: 'completed',
+        reference_id: 'pass-refund',
+        pass_id: passId,
+        penalty_id: null,
+        parking_log_id: null,
+      });
     }
     await api.parking_passes.updateStatus(passId, 'Cancelled');
-    return refunded;
+    return wallet ? amount : 0;
   },
 
   async deleteOwnPass(studentId: string, passId: string) {
     const data = await this.getStudentPasses(studentId);
     const pass = data.passes.find((item) => item.id === passId);
     if (!pass) throw new Error('This pass is not on your account.');
-    if (pass.status !== 'Approved & Active' && pass.status !== 'Rejected') {
-      throw new Error(pass.status === 'Pending' ? 'Cancel the application first.' : 'Only an approved or rejected pass can be deleted.');
+    if (pass.status === 'Approved & Active') throw new Error('A pass you are holding cannot be deleted.');
+    if (pass.status !== 'Cancelled' && pass.status !== 'Rejected') {
+      throw new Error(pass.status === 'Pending' ? 'Cancel the application first.' : 'Only a cancelled or rejected pass can be deleted.');
     }
     const wallet = await api.wallets.getByStudent(studentId);
     if (wallet) {

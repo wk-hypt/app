@@ -132,8 +132,9 @@ export const AuthController = {
   },
 
   async confirmPasswordReset(email: string, code: string, nextPassword: string) {
-    if (passwordError(nextPassword)) {
-      showToast('Enter a new password.', 'error')
+    const nextPasswordProblem = passwordError(nextPassword)
+    if (nextPasswordProblem) {
+      showToast(nextPasswordProblem, 'error')
       return false
     }
     if (!/^\d{6}$/.test(code.trim())) {
@@ -174,7 +175,7 @@ export const AuthController = {
       return
     }
     if (passwordError(pass)) {
-      showToast(passwordError(pass) ?? 'Password must be 4 to 32 characters.', 'error')
+      showToast(passwordError(pass) ?? 'Use 8 to 32 characters, with an uppercase letter, a lowercase letter, a digit, and a special character.', 'error')
       return
     }
     if (emailError(email)) {

@@ -35,8 +35,9 @@ export default function PassDetailScreen() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const canRefund = pass ? passController.canRefundPass(pass) : false;
-  const canRemove = pass?.status === 'Approved & Active' || pass?.status === 'Rejected';
+  const refund = pass ? passController.refundForPass(pass) : { days: 0, amount: 0 };
+  const canRefund = refund.amount > 0;
+  const canRemove = pass?.status === 'Cancelled' || pass?.status === 'Rejected';
 
   const remove = () => {
     if (!pass) return;
@@ -61,7 +62,12 @@ export default function PassDetailScreen() {
   const cancel = () => {
     if (!pass) return;
     const holding = pass.status === 'Approved & Active';
-    Alert.alert('Cancel pass', canRefund ? 'Cancel and refund this pass?' : holding ? 'Cancel this pass? Fewer than 15 days are left, so there is no refund.' : 'Cancel this application?', [
+    const refundNote = canRefund
+      ? `Cancel this pass? ${refund.days} days are left, so the refund is RM ${refund.amount.toFixed(2)}.`
+      : holding
+        ? 'Cancel this pass? Fewer than 15 days are left, so there is no refund.'
+        : 'Cancel this application?';
+    Alert.alert('Cancel pass', refundNote, [
       { text: 'Back', style: 'cancel' },
       {
         text: canRefund ? 'Cancel and refund' : 'Cancel pass',
@@ -99,8 +105,16 @@ export default function PassDetailScreen() {
               <Text style={styles.cancelText}>{canRefund ? 'Cancel and refund' : 'Cancel pass'}</Text>
             </Pressable>
           ) : null}
-          {pass.status === 'Approved & Active' && !canRefund ? (
-            <Text style={styles.meta}>Fewer than 15 days left. No refund.</Text>
+          {pass.status === 'Approved & Active' ? (
+            <Text style={styles.meta}>
+              {refund.amount === 20
+                ? `${refund.days} days left. Refund RM 20.00.`
+                : refund.amount === 10
+                  ? '15 days left. Refund RM 10.00.'
+                  : refund.amount === 15
+                    ? `${refund.days} days left. Refund RM 15.00.`
+                    : 'Fewer than 15 days left. No refund.'}
+            </Text>
           ) : null}
           {canRemove ? (
             <Pressable style={({ pressed }) => [styles.cancel, pressed ? { opacity: 0.7 } : null]} onPress={remove}>

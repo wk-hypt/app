@@ -37,3 +37,21 @@ export function passFeeFor(passType: string, from?: string, until?: string) {
   if (passType === 'Yearly' || passType.startsWith('Yearly')) return YEARLY_PASS_FEE;
   return MONTHLY_PASS_FEE;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function calendarDaysLeft(validUntil: string, now = Date.now()) {
+  const [year, month, day] = validUntil.slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return 0;
+  const endDay = Date.UTC(year, month - 1, day);
+  const today = new Date(now);
+  const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((endDay - todayDay) / DAY_MS);
+}
+
+export function passCancelRefund(validUntil: string | undefined, now = Date.now()) {
+  if (!validUntil) return { days: 0, amount: 0 };
+  const days = calendarDaysLeft(validUntil, now);
+  const amount = days >= 30 ? 20 : days === 15 ? 10 : days > 15 ? 15 : 0;
+  return { days, amount };
+}

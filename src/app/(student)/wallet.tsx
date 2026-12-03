@@ -172,18 +172,26 @@ export default function WalletScreen() {
     setBalance(Number(wallet?.balance ?? 0));
   }, [studentId]);
 
-  const activate = async () => {
+  const activate = () => {
     if (!studentId || activating) return;
-    try {
-      setActivating(true);
-      await parkingController.activateWallet(studentId);
-      showToast('Wallet ready.');
-      await load();
-    } catch (error: unknown) {
-      Alert.alert('Could not activate the wallet', error instanceof Error ? error.message : 'Please try again.');
-    } finally {
-      setActivating(false);
-    }
+    Alert.alert('Activate wallet', 'Create a wallet with RM 0.00?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Activate',
+        onPress: async () => {
+          try {
+            setActivating(true);
+            await parkingController.activateWallet(studentId);
+            showToast('Wallet ready.');
+            await load();
+          } catch (error: unknown) {
+            Alert.alert('Could not activate the wallet', error instanceof Error ? error.message : 'Please try again.');
+          } finally {
+            setActivating(false);
+          }
+        },
+      },
+    ]);
   };
 
   useFocusEffect(useCallback(() => {

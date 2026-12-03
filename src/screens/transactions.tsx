@@ -61,6 +61,7 @@ export default function TransactionsScreen() {
       <ScreenHeader onBack={() => router.setParams({ section: '', id: '' })} title="Transactions" subtitle={balance == null ? undefined : `Wallet RM ${balance.toFixed(2)}`} fallback="/wallet" tint={theme.hero} />
       {rows.length === 0 ? <Text style={styles.empty}>No transactions yet.</Text> : null}
       {rows.map((item) => {
+        const refund = item.reference_id === 'pass-refund';
         const incoming = item.type === 'topup';
         return (
           <View key={item.id} style={styles.tx}>
@@ -68,7 +69,7 @@ export default function TransactionsScreen() {
               <MaterialIcons name={incoming ? 'south-west' : 'north-east'} color={incoming ? theme.success : theme.danger} size={18} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>{TX_LABEL[item.type] || item.type}</Text>
+              <Text style={styles.title}>{refund ? 'Pass refund' : TX_LABEL[item.type] || item.type}</Text>
               <Text style={styles.date}>{item.id} · {new Date(item.created_at).toLocaleString()}</Text>
             </View>
             <Text style={[styles.amount, { color: incoming ? theme.success : theme.danger }]}>
