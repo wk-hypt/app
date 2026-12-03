@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Image } from 'expo-image';
+import { Image, type ImageStyle } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BluePill, BlueScene, CampusArt, SceneBody } from '../../component/Scene';
 import { showToast } from '../../component/Toast';
@@ -30,6 +30,20 @@ function initialOf(value?: string | null) {
 
 function show(section: Section, id = '', from = '') {
   router.setParams({ section: section === 'menu' ? '' : section, id, from });
+}
+
+function RoadTaxPhoto({ uri, style, fallback }: { uri?: string | null; style: StyleProp<ImageStyle>; fallback: ReactNode }) {
+  const url = typeof uri === 'string' ? uri.trim() : '';
+  if (!url) return fallback;
+  return (
+    <Image
+      key={url}
+      source={{ uri: url }}
+      style={style}
+      contentFit="cover"
+      cachePolicy="none"
+    />
+  );
 }
 
 export default function StudentAccountScreen() {
@@ -188,9 +202,13 @@ function VehicleList() {
         <View style={styles.vehicleList}>
           {cars.map((car) => (
             <Pressable key={car.id} style={({ pressed }) => [styles.vehicleCard, pressed ? { opacity: 0.7 } : null]} onPress={() => show('vehicle', car.id, 'vehicles')}>
-              {car.road_tax_url ? <Image source={{ uri: car.road_tax_url }} style={styles.thumb} /> : (
-                <View style={styles.vehicleIcon}><MaterialIcons name="directions-car" color="#4C8DEF" size={22} /></View>
-              )}
+              <View collapsable={false}>
+                <RoadTaxPhoto
+                  uri={car.road_tax_url}
+                  style={styles.thumb}
+                  fallback={<View style={styles.vehicleIcon}><MaterialIcons name="directions-car" color="#4C8DEF" size={22} /></View>}
+                />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.vehiclePlate}>{car.plate_number}</Text>
                 <Text style={styles.vehicleMeta}>{car.car_model}{car.color ? ` · ${car.color}` : ''}</Text>
@@ -296,9 +314,11 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
           </View>
         </View>
         <View style={styles.detailHero}>
-          {roadTaxUri ? <Image source={{ uri: roadTaxUri }} style={styles.detailPhoto} contentFit="cover" /> : (
-            <View style={styles.detailIcon}><MaterialIcons name="directions-car" color="#4C8DEF" size={36} /></View>
-          )}
+          <RoadTaxPhoto
+            uri={roadTaxUri}
+            style={styles.detailPhoto}
+            fallback={<View style={styles.detailIcon}><MaterialIcons name="directions-car" color="#4C8DEF" size={36} /></View>}
+          />
           <Text style={styles.detailPlate}>{plateNumber.trim() || 'PLATE'}</Text>
           <Text style={styles.vehicleMeta}>{carModel.trim() || 'Model'}{carColor.trim() ? ` · ${carColor.trim()}` : ''}</Text>
         </View>
@@ -427,7 +447,7 @@ const styles = StyleSheet.create({
   vehiclePlate: { fontWeight: '800', color: '#1E3A5F', fontSize: 16 },
   vehicleMeta: { color: '#8AA0B8', marginTop: 2, fontSize: 13 },
   detailHero: { alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 28, paddingVertical: 22, paddingHorizontal: 16, marginBottom: 14, shadowColor: '#8FB4DE', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
-  detailPhoto: { width: '100%', height: 150, borderRadius: 18, marginBottom: 14, backgroundColor: '#E7F1FF' },
+  detailPhoto: { width: '100%', height: 150, borderRadius: 18, marginBottom: 14, backgroundColor: '#E7F1FF', alignSelf: 'stretch' },
   detailIcon: { width: 72, height: 72, borderRadius: 24, backgroundColor: '#E7F1FF', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   detailPlate: { fontSize: 26, fontWeight: '800', color: '#1E3A5F', letterSpacing: 1 },
   detailForm: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 16, gap: 6, shadowColor: '#8FB4DE', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
@@ -453,7 +473,7 @@ const styles = StyleSheet.create({
   addText: { color: '#FFFFFF', fontWeight: '800' },
   empty: { color: theme.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.surface, borderRadius: 18, padding: 14 },
-  thumb: { width: 48, height: 48, borderRadius: 12 },
+  thumb: { width: 48, height: 48, borderRadius: 12, flexShrink: 0, backgroundColor: '#E7F1FF' },
   icon: { width: 48, height: 48, borderRadius: 12, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
   plate: { fontWeight: '800', color: theme.ink, fontSize: 16 },
   meta: { color: theme.muted, marginTop: 2, fontSize: 12 },

@@ -115,7 +115,10 @@ export default function RegisterParkingScreen() {
 
   const exitAndPay = async () => {
     if (!studentId || busy) return;
-    if (open && parkingController.canCancelParking(open.parked_at)) return;
+    if (open && parkingController.canCancelParking(open.parked_at, now)) {
+      showToast('Wait 15 minutes, or cancel now.', 'error');
+      return;
+    }
     try {
       setBusy(true);
       try {
@@ -140,8 +143,9 @@ export default function RegisterParkingScreen() {
       await confirmPaymentBiometric(studentId);
       await parkingController.cancelParking(studentId);
       await load();
-    } catch {
-      // The biometric prompt is the confirmation. Do not add another dialog.
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : '';
+      if (message && message !== 'Payment cancelled.') showToast(message, 'error');
     } finally {
       setBusy(false);
     }
@@ -262,7 +266,7 @@ export default function RegisterParkingScreen() {
                   <Text style={styles.secondaryText}>Cancel</Text>
                 </Pressable>
               ) : null}
-              <Pressable style={({ pressed }) => [[styles.primary, styles.action, (busy || canCancel) && styles.primaryOff], pressed ? { opacity: 0.7 } : null]} disabled={busy || canCancel} onPress={exitAndPay}>
+              <Pressable style={({ pressed }) => [[styles.primary, styles.action, (busy || canCancel) && styles.primaryOff], pressed ? { opacity: 0.7 } : null]} disabled={busy} onPress={exitAndPay}>
                 <Text style={styles.primaryText}>{busy ? 'Please wait' : `Exit and pay RM ${fee.toFixed(0)}`}</Text>
               </Pressable>
             </View>

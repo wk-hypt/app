@@ -75,29 +75,63 @@ function AddZonePage({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const pickPhoto = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset?.uri && asset.base64) {
+      setPhotoUri(asset.uri);
+      setPhotoBase64(asset.base64);
+      setPhotoMime(asset.mimeType ?? null);
+    }
+  };
+
   return (
     <PurpleScene>
     <SceneBody>
     <ScrollView style={styles.clear} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <ScreenHeader onBack={onClose} title="Add a zone" fallback="/slot" />
-      <TextInput placeholder="Zone ID" placeholderTextColor={theme.muted} value={zoneId} onChangeText={(text) => setZoneId(clip('zoneId', text))} maxLength={fieldMax('zoneId')} autoCapitalize="characters" style={styles.sheetInput} />
-      <TextInput placeholder="Zone name" placeholderTextColor={theme.muted} value={name} onChangeText={setName} style={styles.sheetInput} />
-      <TextInput placeholder="Total slots" placeholderTextColor={theme.muted} value={slots} onChangeText={(text) => setSlots(clip('count', text))} maxLength={fieldMax('count')} keyboardType="number-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
-      <TextInput placeholder="Latitude" placeholderTextColor={theme.muted} value={latitude} onChangeText={(text) => setLatitude(clip('coord', text))} maxLength={fieldMax('coord')} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
-      <TextInput placeholder="Longitude" placeholderTextColor={theme.muted} value={longitude} onChangeText={(text) => setLongitude(clip('coord', text))} maxLength={fieldMax('coord')} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.sheetInput} />
-      {photoUri ? <Image source={{ uri: photoUri }} style={styles.sheetPhoto} contentFit="cover" /> : null}
-      <Pressable onPress={async () => {
-        const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, quality: 0.7, base64: true });
-        const asset = result.canceled ? null : result.assets[0];
-        if (asset?.uri && asset.base64) {
-          setPhotoUri(asset.uri);
-          setPhotoBase64(asset.base64);
-          setPhotoMime(asset.mimeType ?? null);
-        }
-      }} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
-        <Text style={styles.sheetLink}>{photoUri ? 'Change zone photo' : 'Upload zone photo'}</Text>
-      </Pressable>
+      <View style={styles.formCard}>
+        <View style={styles.fieldBlock}>
+          <Text style={styles.fieldLabel}>Zone ID</Text>
+          <TextInput placeholder="WESTK" placeholderTextColor="#C4B8D4" value={zoneId} onChangeText={(text) => setZoneId(clip('zoneId', text))} maxLength={fieldMax('zoneId')} autoCapitalize="characters" autoCorrect={false} style={styles.fieldInput} />
+        </View>
+        <View style={styles.fieldBlock}>
+          <Text style={styles.fieldLabel}>Zone name</Text>
+          <TextInput placeholder="Block K Parking" placeholderTextColor="#C4B8D4" value={name} onChangeText={setName} style={styles.fieldInput} />
+        </View>
+        <View style={styles.fieldBlock}>
+          <Text style={styles.fieldLabel}>Total slots</Text>
+          <TextInput placeholder="40" placeholderTextColor="#C4B8D4" value={slots} onChangeText={(text) => setSlots(clip('count', text))} maxLength={fieldMax('count')} keyboardType="number-pad" inputAccessoryViewID={zonePadId} style={styles.fieldInput} />
+        </View>
+        <View style={styles.pair}>
+          <View style={[styles.fieldBlock, styles.pairItem]}>
+            <Text style={styles.fieldLabel}>Latitude</Text>
+            <TextInput placeholder="3.217146" placeholderTextColor="#C4B8D4" value={latitude} onChangeText={(text) => setLatitude(clip('coord', text))} maxLength={fieldMax('coord')} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.fieldInput} />
+          </View>
+          <View style={[styles.fieldBlock, styles.pairItem]}>
+            <Text style={styles.fieldLabel}>Longitude</Text>
+            <TextInput placeholder="101.725182" placeholderTextColor="#C4B8D4" value={longitude} onChangeText={(text) => setLongitude(clip('coord', text))} maxLength={fieldMax('coord')} keyboardType="decimal-pad" inputAccessoryViewID={zonePadId} style={styles.fieldInput} />
+          </View>
+        </View>
+        <Pressable onPress={pickPhoto} style={({ pressed }) => [styles.photoTile, pressed ? { opacity: 0.85 } : null]}>
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={styles.sheetPhoto} contentFit="cover" />
+          ) : (
+            <View style={styles.photoEmpty}>
+              <View style={styles.photoIcon}><Ionicons name="image-outline" size={22} color={theme.accent} /></View>
+              <Text style={styles.photoTitle}>Upload zone photo</Text>
+              <Text style={styles.photoHint}>Optional</Text>
+            </View>
+          )}
+        </Pressable>
+        {photoUri ? (
+          <Pressable onPress={pickPhoto} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}>
+            <Text style={styles.sheetLink}>Change zone photo</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <Pressable style={({ pressed }) => [styles.sheetButton, pressed ? { opacity: 0.7 } : null]} onPress={create}>
+        <Ionicons name="add-circle" size={18} color="#FFFFFF" />
         <Text style={styles.sheetButtonText}>Create zone</Text>
       </Pressable>
       {Platform.OS === 'ios' ? (
@@ -244,11 +278,21 @@ const styles = StyleSheet.create({
   counterBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: theme.page, alignItems: 'center', justifyContent: 'center' },
   counterText: { fontWeight: '800', color: theme.ink, minWidth: 24, textAlign: 'center' },
   danger: { color: '#DC2626', fontWeight: '700', textAlign: 'center' },
-  sheetInput: { backgroundColor: theme.surface,margin:4, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
-  sheetButton: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  sheetButtonText: { color: '#FFFFFF', fontWeight: '800' },
-  sheetPhoto: { width: '100%', height: 140, borderRadius: 12, backgroundColor: theme.page },
-  sheetLink: { color: theme.accent, marginVertical:4, fontWeight: '700', textAlign: 'center' },
+  formCard: { backgroundColor: theme.surface, borderRadius: 22, padding: 16, gap: 14 },
+  fieldBlock: { gap: 6 },
+  fieldLabel: { color: theme.ink, fontSize: 13, fontWeight: '700' },
+  fieldInput: { backgroundColor: theme.page, borderRadius: 14, paddingHorizontal: 14, minHeight: 52, color: theme.ink, fontSize: 16 },
+  pair: { flexDirection: 'row', gap: 10 },
+  pairItem: { flex: 1 },
+  photoTile: { borderRadius: 16, overflow: 'hidden', backgroundColor: theme.soft, minHeight: 148 },
+  photoEmpty: { alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 28 },
+  photoIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  photoTitle: { color: theme.accent, fontWeight: '800' },
+  photoHint: { color: theme.muted, fontSize: 12 },
+  sheetButton: { marginTop: 16, backgroundColor: theme.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  sheetButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+  sheetPhoto: { width: '100%', height: 168, backgroundColor: theme.page },
+  sheetLink: { color: theme.accent, fontWeight: '700', textAlign: 'center' },
   accessory: { backgroundColor: '#F8FAFC', borderTopWidth: 1, borderTopColor: theme.line, alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 10 },
   accessoryText: { color: theme.accent, fontWeight: '800', fontSize: 16 },
 });

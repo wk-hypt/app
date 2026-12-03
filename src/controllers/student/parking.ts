@@ -51,12 +51,6 @@ async function chargeWallet(
   return updated[0];
 }
 
-async function shiftOccupied(zoneId: string, delta: number) {
-  const zone = await api.parking_zones.getById(zoneId);
-  const next = Math.max(0, Number(zone.occupied_slots || 0) + delta);
-  await api.parking_zones.update(zoneId, { occupied_slots: next });
-}
-
 export const parkingController = {
   fees: {
     perHour: PARKING_FEE_PER_HOUR,
@@ -159,9 +153,7 @@ export const parkingController = {
     const available = Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0));
     if (available <= 0) throw new Error('This zone is full.');
     if (isVipZoneName(zone.zone_name)) await assertVipStudentRoom(studentId);
-    const log = await api.parking_logs.register({ student_id: studentId, vehicle_id: vehicleId, zone_id: zoneId });
-    await shiftOccupied(zoneId, 1);
-    return log;
+    return api.parking_logs.register({ student_id: studentId, vehicle_id: vehicleId, zone_id: zoneId });
   },
 
   async exitParking(studentId: string) {
@@ -175,7 +167,6 @@ export const parkingController = {
     const fee = parkingFeeFor(passes, open.parked_at);
     await chargeWallet(studentId, fee, 'parking', open.id, { parking_log_id: open.id });
     await api.parking_logs.exit(open.id, fee);
-    await shiftOccupied(open.zone_id, -1);
     return { fee, discounted };
   },
 
@@ -193,7 +184,6 @@ export const parkingController = {
       throw new Error('Too late to cancel. Exit and pay.');
     }
     await api.parking_logs.remove(open.id);
-    await shiftOccupied(open.zone_id, -1);
   },
 
   async removeExitedSession(studentId: string, logId: string) {

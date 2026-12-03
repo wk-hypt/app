@@ -70,18 +70,6 @@ async function deleteVehicleRecords(carId: string) {
     throw new Error('This vehicle has a pass or an open session.')
   }
 
-  const parked = new Map<string, number>()
-  for (const log of logs ?? []) {
-    if (String(log.status).toLowerCase() !== 'parked') continue
-    parked.set(log.zone_id, (parked.get(log.zone_id) ?? 0) + 1)
-  }
-  for (const [zoneId, count] of parked) {
-    const zone = await api.parking_zones.getById(zoneId).catch(() => null)
-    if (!zone) continue
-    const next = Math.max(0, Number(zone.occupied_slots || 0) - count)
-    await api.parking_zones.update(zoneId, { occupied_slots: next })
-  }
-
   const passIds = passes.map((pass) => pass.id)
   const logIds = (logs ?? []).map((log) => log.id)
   if (passIds.length) {
@@ -113,18 +101,6 @@ async function deleteStudentRecords(studentId: string) {
     api.penalties.getByStudent(studentId),
     api.wallets.getByStudent(studentId),
   ])
-
-  const parked = new Map<string, number>()
-  for (const log of logs) {
-    if (String(log.status).toLowerCase() !== 'parked') continue
-    parked.set(log.zone_id, (parked.get(log.zone_id) ?? 0) + 1)
-  }
-  for (const [zoneId, count] of parked) {
-    const zone = await api.parking_zones.getById(zoneId).catch(() => null)
-    if (!zone) continue
-    const next = Math.max(0, Number(zone.occupied_slots || 0) - count)
-    await api.parking_zones.update(zoneId, { occupied_slots: next })
-  }
 
   const passIds = passes.map((pass) => pass.id)
   const penaltyIds = penalties.map((penalty) => penalty.id)
