@@ -9,6 +9,22 @@ export function parkingStayFee(hasPass: boolean, parkedAt: string, now = Date.no
   const cap = hasPass ? PARKING_FEE_WITH_PASS : PARKING_FEE_WITHOUT_PASS;
   return Math.min(hours * PARKING_FEE_PER_HOUR, cap);
 }
+
+export function vehicleHeldPass(
+  passes: { vehicle_id: string; status: string; valid_from?: string; valid_until?: string }[],
+  vehicleId: string,
+  parkedAt = Date.now(),
+  now = Date.now(),
+) {
+  if (!vehicleId) return false;
+  return passes.some((pass) => {
+    if (pass.vehicle_id !== vehicleId) return false;
+    if (pass.status !== 'Approved & Active') return false;
+    const from = new Date(pass.valid_from || '').getTime();
+    const until = new Date(pass.valid_until || '').getTime();
+    return Number.isFinite(from) && Number.isFinite(until) && from <= parkedAt && until >= now;
+  });
+}
 export const MONTHLY_PASS_FEE = 30;
 export const YEARLY_PASS_FEE = 70;
 export const PASS_FEE_PER_30_DAYS = 20;
@@ -17,7 +33,7 @@ export const CAMPUS_PASS_LIMIT = 500;
 export const VIP_STUDENT_LIMIT = 20;
 
 export function isVipZoneName(name: string) {
-  return name.trim().toUpperCase().startsWith('VIP');
+  return /\bVIP\b/i.test(name.trim());
 }
 
 export function semesterPassFee(from: string, until: string) {

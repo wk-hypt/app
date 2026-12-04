@@ -58,12 +58,16 @@ export async function assertCampusPassRoom() {
   }
 }
 
-export async function assertVipStudentRoom(studentId: string) {
+export async function assertVipStudentRoom(studentId: string, vehicleId?: string) {
   const own = await settleExpiredPasses(await api.parking_passes.getByUser(studentId));
   const now = Date.now();
-  const hasPass = own.some((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now);
+  const hasPass = own.some((pass) => {
+    if (vehicleId && pass.vehicle_id !== vehicleId) return false;
+    if (pass.status !== 'Approved & Active') return false;
+    return new Date(pass.valid_until).getTime() >= now;
+  });
   if (!hasPass) {
-    throw new Error('VIP zones need an active pass.');
+    throw new Error('VIP zones need an active pass on this vehicle.');
   }
   const zones = await api.parking_zones.getAll();
   const vipIds = zones.filter((zone) => isVipZoneName(zone.zone_name)).map((zone) => zone.id);

@@ -15,7 +15,7 @@ import { ParkingLog } from '../models/parking_logs';
 import { ParkingPasses } from '../models/parking_passes';
 import { ParkingZone } from '../models/parking_zones';
 import { Vehicles } from '../models/vehicles';
-import { parkingStayFee } from '../rules/parkingFees';
+import { parkingStayFee, vehicleHeldPass } from '../rules/parkingFees';
 import { heldOnDay, todayKey } from '../rules/zoneHolds';
 import { api } from '../services/api';
 import { confirmPaymentBiometric } from '../services/biometric';
@@ -166,7 +166,8 @@ export default function RegisterParkingScreen() {
   const plate = cars.find((car) => car.id === open?.vehicle_id)?.plate_number;
   const canCancel = open ? parkingController.canCancelParking(open.parked_at, now) : false;
   const carId = open?.vehicle_id || selectedCarId;
-  const hasPass = passes.some((pass) => pass.vehicle_id === carId && pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now);
+  const passAt = open ? new Date(open.parked_at).getTime() : now;
+  const hasPass = vehicleHeldPass(passes, carId, passAt, now);
   const fee = open ? parkingStayFee(hasPass, open.parked_at, now) : 0;
   const spaces = zone ? Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0) - held) : 0;
   const closed = zone?.status === 'Under Maintenance' || zone?.status === 'Closed';
