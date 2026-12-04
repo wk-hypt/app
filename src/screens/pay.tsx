@@ -47,8 +47,8 @@ export default function PayScreen() {
   const pay = async () => {
     if (!studentId || !qrText.trim() || paying || dueAmount == null) return;
     try {
-      setPaying(true);
       await confirmPaymentBiometric(studentId);
+      setPaying(true);
       const paid = await parkingController.payPenaltyByQr(studentId, qrText);
       showToast(`Paid RM ${Number(paid.amount).toFixed(2)}.`);
       router.setParams({ section: '', id: '' });

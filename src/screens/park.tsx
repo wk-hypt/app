@@ -125,17 +125,14 @@ export default function RegisterParkingScreen() {
       return;
     }
     try {
+      await confirmPaymentBiometric(studentId);
       setBusy(true);
-      try {
-        await confirmPaymentBiometric(studentId);
-      } catch {
-        return;
-      }
       const result = await parkingController.exitParking(studentId);
       showToast(`Charged RM ${result.fee.toFixed(2)}.`);
       await load();
     } catch (error: unknown) {
-      showToast(error instanceof Error ? error.message : 'Could not exit.', 'error');
+      const message = error instanceof Error ? error.message : '';
+      if (message && message !== 'Payment cancelled.') showToast(message, 'error');
     } finally {
       setBusy(false);
     }
@@ -144,8 +141,8 @@ export default function RegisterParkingScreen() {
   const removeSession = async () => {
     if (!studentId || busy || !open || !parkingController.canCancelParking(open.parked_at)) return;
     try {
-      setBusy(true);
       await confirmPaymentBiometric(studentId);
+      setBusy(true);
       await parkingController.cancelParking(studentId);
       await load();
     } catch (error: unknown) {

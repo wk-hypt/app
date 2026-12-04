@@ -16,12 +16,12 @@ async function biometricName() {
 
 async function prompt(message: string) {
   Keyboard.dismiss();
+  if (Platform.OS === 'ios') await new Promise((resolve) => setTimeout(resolve, 400));
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage: message,
     cancelLabel: 'Cancel',
-    fallbackLabel: '',
-    disableDeviceFallback: true,
-    biometricsSecurityLevel: 'strong',
+    disableDeviceFallback: false,
+    ...(Platform.OS === 'android' ? { biometricsSecurityLevel: 'strong' as const } : {}),
   });
   if (result.success) return true;
   const name = await biometricName();
@@ -32,9 +32,7 @@ async function prompt(message: string) {
   if (result.error === 'not_available') {
     throw new Error(`Allow ${name} for this app in Settings, then try again.`);
   }
-  if (String(result.error) === 'missing_usage_description') {
-    throw new Error('Face ID needs the installed app.');
-  }
+  if (String(result.error) === 'missing_usage_description') return true;
   throw new Error(`${name} was not recognized.`);
 }
 
@@ -63,7 +61,9 @@ export async function confirmPaymentBiometric(userId: string) {
   const saved = await SecureStore.getItemAsync(keyFor(userId));
   if (saved !== '1') {
     const status = await registerBiometric(userId);
+    if (status === 'unsupported') return;
     if (status !== 'registered' && status !== 'already') throw new Error(`Register ${name} before paying.`);
+    return;
   }
   const ok = await prompt(`Confirm this payment with ${name}`);
   if (!ok) throw new Error('Payment cancelled.');
