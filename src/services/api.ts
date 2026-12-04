@@ -65,6 +65,10 @@ async function deleteVehicleRecords(carId: string) {
   ])
   if (logError) throw logError
 
+  if (await api.penalties.hasUnpaidForPlate(car.plate_number)) {
+    throw new Error('This vehicle has an unpaid penalty.')
+  }
+
   const openPass = passes.some((pass) => pass.status === 'Pending' || pass.status === 'Approved & Active')
   const parkedNow = (logs ?? []).some((log) => String(log.status).toLowerCase() === 'parked')
   if (openPass || parkedNow) {
@@ -551,6 +555,13 @@ export const api = {
       const { data, error } = await supabase.from('penalties').select('*').eq('plate_number', plateNumber.trim().toUpperCase()).order('issued_at', { ascending: false })
       if (error) throw error
       return data
+    },
+    async hasUnpaidForPlate(plateNumber: string): Promise<boolean> {
+      const key = plateNumber.toUpperCase().replace(/[^A-Z0-9]/g, '')
+      if (!key) return false
+      const { data, error } = await supabase.from('penalties').select('plate_number, status')
+      if (error) throw error
+      return (data ?? []).some((row) => String(row.status).toLowerCase() === 'unpaid' && row.plate_number.toUpperCase().replace(/[^A-Z0-9]/g, '') === key)
     },
     async getByQr(qrCodeHash: string): Promise<Penalties | null> {
       const { data, error } = await supabase.from('penalties').select('*').eq('qr_code_hash', qrCodeHash).maybeSingle()

@@ -276,8 +276,18 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
       setSaving(false);
     }
   };
-  const remove = () => {
+  const remove = async () => {
     if (!id) return;
+    try {
+      const car = await api.vehicles.getById(id);
+      if (await api.penalties.hasUnpaidForPlate(car.plate_number)) {
+        showToast('This vehicle has an unpaid penalty.', 'error');
+        return;
+      }
+    } catch (error: unknown) {
+      showToast(error instanceof Error ? error.message : 'Could not delete the vehicle.', 'error');
+      return;
+    }
     Alert.alert('Delete vehicle', `Remove ${plateNumber}?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {

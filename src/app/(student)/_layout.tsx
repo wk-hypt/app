@@ -1,8 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, Tabs } from "expo-router";
+import { useEffect, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
+import { api } from "../../services/api";
 import { useLayout } from "../../theme/useLayout";
 
 export const unstable_settings = {
@@ -18,12 +20,44 @@ function TabLabel({ focused, color, children }: { focused: boolean; color: strin
   );
 }
 
+function WalletIcon({ color, focused, size, dot }: { color: string; focused: boolean; size: number; dot: boolean }) {
+  return (
+    <View>
+      <Ionicons name={focused ? "wallet" : "wallet-outline"} color={color} size={size} />
+      {dot ? <View style={{ position: "absolute", top: -1, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: "#DC2626" }} /> : null}
+    </View>
+  );
+}
+
 export default function StudentLayout() {
-  const { currentUserRole } = useAuth();
+  const { currentUser, currentUserRole } = useAuth();
+  const studentId = currentUser?.user_type === "student" ? currentUser.student_id : "";
+  const [unpaidFine, setUnpaidFine] = useState(false);
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const side = Math.max(layout.gutter, insets.left, insets.right);
   const web = Platform.OS === "web";
+
+  useEffect(() => {
+    if (!studentId) {
+      setUnpaidFine(false);
+      return;
+    }
+    let stopped = false;
+    const load = () => {
+      api.penalties.getByStudent(studentId).then((rows) => {
+        if (!stopped) setUnpaidFine(rows.some((row) => row.status !== "paid"));
+      }).catch(() => {
+        if (!stopped) setUnpaidFine(false);
+      });
+    };
+    load();
+    const timer = setInterval(load, 2000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [studentId]);
 
   if (currentUserRole === "staff") {
     return <Redirect href="/(staff)/dashboard" />;
@@ -95,7 +129,7 @@ export default function StudentLayout() {
           sceneStyle: { marginHorizontal: 0 },
           tabBarLabel: ({ focused, color }) => <TabLabel focused={focused} color={color as string}>Wallet</TabLabel>,
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "wallet" : "wallet-outline"} color={color as string} size={layout.icon} />
+            <WalletIcon color={color as string} focused={focused} size={layout.icon} dot={unpaidFine} />
           ),
         }}
       />
