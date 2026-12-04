@@ -164,12 +164,20 @@ export default function WalletScreen() {
   const [balance, setBalance] = useState(0);
   const [activated, setActivated] = useState<boolean | null>(null);
   const [activating, setActivating] = useState(false);
+  const [unpaidFine, setUnpaidFine] = useState(false);
 
   const load = useCallback(async () => {
-    if (!studentId) return;
-    const wallet = await api.wallets.getByStudent(studentId);
+    if (!studentId) {
+      setUnpaidFine(false);
+      return;
+    }
+    const [wallet, fines] = await Promise.all([
+      api.wallets.getByStudent(studentId),
+      api.penalties.getByStudent(studentId).catch(() => []),
+    ]);
     setActivated(Boolean(wallet));
     setBalance(Number(wallet?.balance ?? 0));
+    setUnpaidFine(fines.some((row) => row.status !== 'paid'));
   }, [studentId]);
 
   const activate = () => {
@@ -249,7 +257,10 @@ export default function WalletScreen() {
             <Text style={styles.shortcutLabel}>History</Text>
           </Pressable>
           <Pressable style={({ pressed }) => [styles.shortcut, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'fines' })}>
-            <View style={styles.shortcutIcon}><MaterialIcons name="warning" color={theme.hero} size={20} /></View>
+            <View style={styles.shortcutIcon}>
+              <MaterialIcons name="warning" color={theme.hero} size={20} />
+              {unpaidFine ? <View style={styles.penaltyDot} /> : null}
+            </View>
             <Text style={styles.shortcutLabel}>Penalties</Text>
           </Pressable>
         </View>
@@ -283,6 +294,7 @@ const styles = StyleSheet.create({
   fineMeta: { color: theme.muted, fontSize: 12, marginTop: 2 },
   fineAmount: { color: theme.hero, fontWeight: '800' },
   shortcutIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  penaltyDot: { position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: '#DC2626' },
   shortcutLabel: { fontSize: 12, color: theme.ink, fontWeight: '600', textAlign: 'center' },
   topCard: { backgroundColor: theme.soft, borderRadius: 18, padding: 16 },
   topLabel: { color: theme.muted, fontWeight: '600' },
