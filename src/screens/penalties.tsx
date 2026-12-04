@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, Pressable, View } from 'react-native';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { showToast } from '../component/Toast';
-import { useAuth } from '../context/AuthContext';
 import { penaltyController } from '../controllers/staff/penalty';
 import { Penalties } from '../models/penalties';
 import { api } from '../services/api';
@@ -14,14 +13,11 @@ import { penaltyReasonParts } from '../rules/penaltyNotice';
 import { staffTheme as theme } from '../theme/palette';
 
 function PenaltyList() {
-  const { currentUser } = useAuth();
-  const staffId = currentUser?.user_type === 'staff' ? currentUser.staff_id : '';
   const [rows, setRows] = useState<Penalties[]>([]);
 
   const load = useCallback(() => {
-    if (!staffId) return;
-    api.penalties.getByStaff(staffId).then(setRows).catch(() => setRows([]));
-  }, [staffId]);
+    api.penalties.getAll().then(setRows).catch(() => setRows([]));
+  }, []);
 
   useFocusEffect(useCallback(() => {
     load();

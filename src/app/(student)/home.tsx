@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 import { BlueScene, SceneBody } from '../../component/Scene';
+import { ScreenHeader } from '../../component/ScreenHeader';
 import { useAuth } from '../../context/AuthContext';
 import { homeController, HomeDashboardData } from '../../controllers/student/home';
 import { MapController } from '../../controllers/student/map';
@@ -96,30 +97,30 @@ export default function StudentHomeScreen() {
 
   const { student, activePass, cars, announcements } = dashboardData || {};
   if (section === 'notices') {
+    const notices = announcements || [];
     return (
       <BlueScene>
         <SceneBody>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.padded}>
-            <View style={styles.topRow}>
-              <Pressable style={({ pressed }) => [styles.avatar, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: '' })}>
-                <MaterialIcons name="chevron-left" color="#FFFFFF" size={22} />
-              </Pressable>
-              <Text style={styles.brandText}>Broadcasts</Text>
+        <ScrollView contentContainerStyle={styles.broadcastPage} showsVerticalScrollIndicator={false}>
+          <ScreenHeader onBack={() => router.setParams({ section: '' })} title="Broadcasts" subtitle="Campus notices" fallback="/home" tint={theme.hero} />
+          {notices.length === 0 ? (
+            <View style={styles.broadcastEmpty}>
+              <View style={styles.broadcastIcon}><MaterialIcons name="campaign" color={theme.hero} size={22} /></View>
+              <Text style={styles.broadcastEmptyTitle}>No notices yet.</Text>
+              <Text style={styles.broadcastEmptyBody}>Messages from campus staff will show here, with the full text and the time they were sent.</Text>
             </View>
-            {(announcements || []).map((notice) => (
-              <View key={notice.id} style={styles.notice}>
-                <View style={styles.noticeIcon}>
-                  <MaterialIcons name="notifications" color={theme.hero} size={16} />
-                </View>
-                <View style={styles.zoneBody}>
-                  <Text style={styles.zoneName}>{notice.title}</Text>
-                  <Text style={styles.zoneMeta}>{notice.body}</Text>
+          ) : notices.map((notice) => (
+            <View key={notice.id} style={styles.broadcastCard}>
+              <View style={styles.broadcastHead}>
+                <View style={styles.broadcastIcon}><MaterialIcons name="campaign" color={theme.hero} size={20} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.broadcastTitle}>{notice.title}</Text>
+                  <Text style={styles.broadcastTime}>{notice.sentAt ? new Date(notice.sentAt).toLocaleString() : 'Campus notice'}</Text>
                 </View>
               </View>
-            ))}
-            {!announcements?.length ? <Text style={styles.empty}>No notices yet.</Text> : null}
-          </View>
+              <Text style={styles.broadcastBody}>{notice.body}</Text>
+            </View>
+          ))}
         </ScrollView>
         </SceneBody>
       </BlueScene>
@@ -346,6 +347,16 @@ const styles = StyleSheet.create({
   zoneBody: { flex: 1 },
   zoneName: { fontSize: 15, fontWeight: '700', color: theme.ink },
   zoneMeta: { marginTop: 2, color: theme.muted, fontSize: 12 },
+  broadcastPage: { padding: 20, paddingBottom: 150 },
+  broadcastCard: { backgroundColor: theme.surface, borderRadius: 22, padding: 16, marginBottom: 12 },
+  broadcastHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  broadcastIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
+  broadcastTitle: { fontSize: 17, fontWeight: '800', color: theme.ink },
+  broadcastTime: { marginTop: 2, color: theme.muted, fontSize: 12, fontWeight: '600' },
+  broadcastBody: { marginTop: 14, color: theme.ink, fontSize: 15, lineHeight: 23 },
+  broadcastEmpty: { backgroundColor: theme.surface, borderRadius: 22, padding: 22, alignItems: 'flex-start', gap: 8 },
+  broadcastEmptyTitle: { fontSize: 17, fontWeight: '800', color: theme.ink },
+  broadcastEmptyBody: { color: theme.muted, fontSize: 14, lineHeight: 21 },
   notice: { flexDirection: 'row', gap: 12, backgroundColor: theme.surface, borderRadius: 18, padding: 12, marginBottom: 10 },
   noticeIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center' },
   empty: { color: theme.muted, marginBottom: 12 },

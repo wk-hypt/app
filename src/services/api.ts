@@ -546,6 +546,11 @@ export const api = {
       if (error) throw error
       return data
     },
+    async getAll(): Promise<Penalties[]> {
+      const { data, error } = await supabase.from('penalties').select('*').order('issued_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
     async getByStatus(status: PenaltyStatus): Promise<Penalties[]> {
       const { data, error } = await supabase.from('penalties').select('*').eq('status', status).order('issued_at', { ascending: false })
       if (error) throw error
@@ -600,8 +605,9 @@ export const api = {
     async remove(penaltyId: string): Promise<boolean> {
       const { error: clearError } = await supabase.from('transactions').update({ penalty_id: null }).eq('penalty_id', penaltyId)
       if (clearError) throw clearError
-      const { error } = await supabase.from('penalties').delete().eq('id', penaltyId)
+      const { data, error } = await supabase.from('penalties').delete().eq('id', penaltyId).select('id')
       if (error) throw error
+      if (!data?.length) throw new Error('This penalty was not removed.')
       return true
     },
   },

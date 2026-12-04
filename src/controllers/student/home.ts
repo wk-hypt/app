@@ -8,6 +8,7 @@ export interface HomeNotice {
   id: string;
   title: string;
   body: string;
+  sentAt?: string;
 }
 
 export interface HomeDashboardData {
@@ -38,6 +39,7 @@ export const homeController = {
       id: alert.id,
       title: alert.title,
       body: alert.message,
+      sentAt: alert.created_at,
     }));
 
     return {
