@@ -1,4 +1,5 @@
 import { Penalties } from '../../models/penalties'
+import { joinPenaltyReason, penaltyReasonParts } from '../../rules/penaltyNotice'
 import { ViolationType } from '../../rules/violations'
 import { api } from '../../services/api'
 import { recordAudit, requireStaff } from './access'
@@ -9,7 +10,7 @@ export const penaltyController = {
     if (!onDuty) throw new Error('Go on duty before issuing a penalty.')
     const plate = plateNumber.trim().toUpperCase()
     const car = await api.vehicles.getByPlate(plate)
-    const reason = remarks?.trim() ? `${violation.label}. ${remarks.trim()}` : violation.label
+    const reason = joinPenaltyReason(violation.label, remarks ?? '')
     const issued = await api.penalties.create({
       student_id: car?.student_id ?? null,
       issued_by_staff_id: staffId,
@@ -24,13 +25,13 @@ export const penaltyController = {
     return issued
   },
 
-  async updateUnpaid(penaltyId: string, plateNumber: string, reason: string) {
+  async updateUnpaid(penaltyId: string, plateNumber: string, remarks: string) {
     const row = await api.penalties.getById(penaltyId)
     if (row.status === 'paid') throw new Error('A paid penalty cannot be changed.')
     const plate = plateNumber.trim().toUpperCase()
-    const text = reason.trim()
-    if (!plate || !text) throw new Error('Enter a plate and a reason.')
-    const rows = await api.penalties.update(penaltyId, { plate_number: plate, reason: text })
+    if (!plate) throw new Error('Enter a plate.')
+    const { violation } = penaltyReasonParts(row.reason)
+    const rows = await api.penalties.update(penaltyId, { plate_number: plate, reason: joinPenaltyReason(violation, remarks) })
     return rows[0]
   },
 

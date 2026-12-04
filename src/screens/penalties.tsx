@@ -10,6 +10,7 @@ import { penaltyController } from '../controllers/staff/penalty';
 import { Penalties } from '../models/penalties';
 import { api } from '../services/api';
 import { clip, fieldMax, limitError } from '../rules/fields';
+import { penaltyReasonParts } from '../rules/penaltyNotice';
 import { staffTheme as theme } from '../theme/palette';
 
 function PenaltyList() {
@@ -50,14 +51,17 @@ function PenaltyDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [row, setRow] = useState<Penalties | null>(null);
   const [plate, setPlate] = useState('');
-  const [reason, setReason] = useState('');
+  const [violation, setViolation] = useState('');
+  const [remarks, setRemarks] = useState('');
 
   const load = useCallback(async () => {
     if (!id) return;
     const penalty = await api.penalties.getById(id);
+    const parts = penaltyReasonParts(penalty.reason);
     setRow(penalty);
     setPlate(penalty.plate_number);
-    setReason(penalty.reason);
+    setViolation(parts.violation);
+    setRemarks(parts.remarks);
   }, [id]);
 
   useEffect(() => {
@@ -73,7 +77,7 @@ function PenaltyDetail() {
       return;
     }
     try {
-      await penaltyController.updateUnpaid(id, plate, reason);
+      await penaltyController.updateUnpaid(id, plate, remarks);
       showToast('Saved.');
       await load();
     } catch (error: unknown) {
@@ -111,7 +115,9 @@ function PenaltyDetail() {
           <Text style={styles.label}>Plate</Text>
           <TextInput value={plate} onChangeText={(text) => setPlate(clip('plate', text))} maxLength={fieldMax('plate')} autoCapitalize="characters" editable={unpaid} style={styles.input} />
           <Text style={styles.label}>Reason</Text>
-          <TextInput value={reason} onChangeText={setReason} editable={unpaid} multiline style={[styles.input, styles.reason]} />
+          <TextInput value={violation} editable={false} multiline style={[styles.input, styles.reason, styles.locked]} />
+          <Text style={styles.label}>Remarks</Text>
+          <TextInput value={remarks} onChangeText={setRemarks} editable={unpaid} multiline placeholder="Add remarks..." placeholderTextColor={theme.muted} style={[styles.input, styles.reason]} />
           {unpaid ? (
             <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}><Text style={styles.primaryText}>Save</Text></Pressable>
           ) : <Text style={styles.meta}>Paid. Details are locked.</Text>}
@@ -140,6 +146,7 @@ const styles = StyleSheet.create({
   label: { fontWeight: '700', color: theme.ink },
   input: { backgroundColor: theme.page, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
   reason: { minHeight: 80, textAlignVertical: 'top' },
+  locked: { color: theme.muted },
   primary: { backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 6 },
   primaryText: { color: '#FFFFFF', fontWeight: '800' },
   danger: { color: '#DC2626', fontWeight: '700', textAlign: 'center', paddingVertical: 8 },
