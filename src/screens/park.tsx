@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { parkingController } from '../controllers/student/parking';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { ParkingLog } from '../models/parking_logs';
+import { ParkingPasses } from '../models/parking_passes';
 import { ParkingZone } from '../models/parking_zones';
 import { Vehicles } from '../models/vehicles';
 import { parkingStayFee } from '../rules/parkingFees';
@@ -40,7 +41,7 @@ export default function RegisterParkingScreen() {
   const [walletOn, setWalletOn] = useState(false);
   const [open, setOpen] = useState<ParkingLog | null>(null);
   const [openZoneName, setOpenZoneName] = useState('');
-  const [hasPass, setHasPass] = useState(false);
+  const [passes, setPasses] = useState<ParkingPasses[]>([]);
   const [held, setHeld] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -58,8 +59,7 @@ export default function RegisterParkingScreen() {
         api.parking_passes.getByUser(studentId),
         api.zone_holds.list(),
       ]);
-      const now = Date.now();
-      setHasPass(passes.some((pass) => pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now));
+      setPasses(passes);
       setCars(vehicleRows);
       setSelectedCarId((current) => current || vehicleRows[0]?.id || '');
       setWalletOn(Boolean(wallet));
@@ -165,6 +165,8 @@ export default function RegisterParkingScreen() {
 
   const plate = cars.find((car) => car.id === open?.vehicle_id)?.plate_number;
   const canCancel = open ? parkingController.canCancelParking(open.parked_at, now) : false;
+  const carId = open?.vehicle_id || selectedCarId;
+  const hasPass = passes.some((pass) => pass.vehicle_id === carId && pass.status === 'Approved & Active' && new Date(pass.valid_until).getTime() >= now);
   const fee = open ? parkingStayFee(hasPass, open.parked_at, now) : 0;
   const spaces = zone ? Math.max(0, Number(zone.total_slots || 0) - Number(zone.occupied_slots || 0) - held) : 0;
   const closed = zone?.status === 'Under Maintenance' || zone?.status === 'Closed';

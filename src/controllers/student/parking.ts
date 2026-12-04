@@ -8,16 +8,16 @@ import { heldOnDay, todayKey } from '../../rules/zoneHolds';
 import { api } from '../../services/api';
 import { assertVipStudentRoom } from './pass';
 
-function hasActivePass(passes: ParkingPasses[]) {
-  const now = Date.now();
+function hasActivePass(passes: ParkingPasses[], vehicleId?: string, now = Date.now()) {
   return passes.some((pass) => {
+    if (vehicleId && pass.vehicle_id !== vehicleId) return false;
     if (pass.status !== 'Approved & Active') return false;
     return new Date(pass.valid_until).getTime() >= now;
   });
 }
 
-export function parkingFeeFor(passes: ParkingPasses[], parkedAt: string, now = Date.now()) {
-  return parkingStayFee(hasActivePass(passes), parkedAt, now);
+export function parkingFeeFor(passes: ParkingPasses[], parkedAt: string, now = Date.now(), vehicleId?: string) {
+  return parkingStayFee(hasActivePass(passes, vehicleId, now), parkedAt, now);
 }
 
 async function requireWallet(studentId: string): Promise<Wallet> {
@@ -168,8 +168,8 @@ export const parkingController = {
       throw new Error('Wait 15 minutes, or cancel now.');
     }
     const passes = await api.parking_passes.getByUser(studentId);
-    const discounted = hasActivePass(passes);
-    const fee = parkingFeeFor(passes, open.parked_at);
+    const discounted = hasActivePass(passes, open.vehicle_id);
+    const fee = parkingFeeFor(passes, open.parked_at, Date.now(), open.vehicle_id);
     await chargeWallet(studentId, fee, 'parking', open.id, { parking_log_id: open.id });
     await api.parking_logs.exit(open.id, fee);
     return { fee, discounted };
