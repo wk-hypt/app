@@ -104,7 +104,9 @@ function BroadcastList({ paused }: { paused: boolean }) {
             <View style={{ flex: 1, gap: 8 }}>
               {editing ? (
                 <>
+                  <Text style={styles.label}>Title</Text>
                   <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={theme.muted} style={styles.input} />
+                  <Text style={styles.label}>Message</Text>
                   <TextInput value={message} onChangeText={setMessage} placeholder="Message" placeholderTextColor={theme.muted} multiline style={[styles.input, styles.message]} />
                 </>
               ) : (
@@ -236,7 +238,9 @@ function BroadcastForm({ noticeId, onClose }: { noticeId?: string; onClose: () =
         title={noticeId ? 'Update broadcast' : 'Send a broadcast'}
         fallback="/dashboard"
       />
+      <Text style={styles.label}>Title</Text>
       <TextInput placeholder="Title" placeholderTextColor={theme.muted} value={title} onChangeText={setTitle} style={styles.input} />
+      <Text style={styles.label}>Message</Text>
       <TextInput placeholder="Message" placeholderTextColor={theme.muted} value={message} onChangeText={setMessage} multiline style={[styles.input, styles.message]} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable style={({ pressed }) => [styles.primary, pressed ? { opacity: 0.7 } : null]} onPress={save}>
@@ -281,7 +285,8 @@ const styles = StyleSheet.create({
   title: { fontWeight: '800', color: theme.ink, fontSize: 16 },
   body: { color: theme.ink, marginTop: 4, lineHeight: 20 },
   time: { color: theme.muted, marginTop: 8, fontSize: 12 },
-  input: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink },
+  label: { color: theme.accentDeep, fontSize: 12, fontWeight: '800' },
+  input: { backgroundColor: theme.soft, borderWidth: 1.5, borderColor: theme.accent, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, color: theme.ink, fontSize: 16 },
   message: { minHeight: 120, textAlignVertical: 'top' },
   delete: { color: '#DC2626', fontWeight: '700', textAlign: 'center', paddingVertical: 8 },
   cancel: { color: theme.muted, fontWeight: '700', textAlign: 'center', paddingVertical: 8 },
