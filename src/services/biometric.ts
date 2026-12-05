@@ -5,18 +5,11 @@ import { Keyboard, Platform } from 'react-native';
 const keyFor = (userId: string) => `biometric-payment-${userId}`;
 
 async function biometricName() {
-  const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
-  const face = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
-  const finger = types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
-  if (Platform.OS === 'ios' && face) return 'Face ID';
-  if (Platform.OS === 'ios' && finger) return 'Touch ID';
-  if (face && !finger) return 'face recognition';
   return 'fingerprint';
 }
 
 async function prompt(message: string) {
   Keyboard.dismiss();
-  if (Platform.OS === 'ios') await new Promise((resolve) => setTimeout(resolve, 400));
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage: message,
     cancelLabel: 'Cancel',
@@ -37,7 +30,7 @@ async function prompt(message: string) {
 }
 
 export async function registerBiometric(userId: string) {
-  if (Platform.OS === 'web') return 'skipped' as const;
+  if (Platform.OS === 'web' || Platform.OS === 'ios') return 'skipped' as const;
   const hardware = await LocalAuthentication.hasHardwareAsync();
   if (!hardware) return 'unsupported' as const;
   const enrolled = await LocalAuthentication.isEnrolledAsync();
@@ -52,7 +45,7 @@ export async function registerBiometric(userId: string) {
 }
 
 export async function confirmPaymentBiometric(userId: string) {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web' || Platform.OS === 'ios') return;
   const hardware = await LocalAuthentication.hasHardwareAsync();
   const name = await biometricName();
   if (!hardware) throw new Error('This phone cannot confirm payment.');

@@ -11,8 +11,7 @@
       "icon": "./assets/images/logo_park.png",
       "bundleIdentifier": "com.anonymous.test",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "NSFaceIDUsageDescription": "Allow the app to confirm payments with Face ID."
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -62,12 +61,7 @@
           "cameraPermission": "Allow the camera to scan a parking penalty QR."
         }
       ],
-      [
-        "expo-local-authentication",
-        {
-          "faceIDPermission": "Allow the app to confirm payments with Face ID."
-        }
-      ],
+      "expo-local-authentication",
       "expo-font",
       "expo-image",
       "expo-status-bar",
