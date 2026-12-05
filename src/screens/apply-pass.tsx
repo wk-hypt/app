@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DbPicker } from '../component/DbPicker';
 import { ScreenHeader } from '../component/ScreenHeader';
 import { ThemedDatePicker } from '../component/ThemedDatePicker';
@@ -40,7 +40,7 @@ export default function ApplyPassScreen() {
   const [cars, setCars] = useState<Vehicles[]>([]);
   const [selectedType, setSelectedType] = useState<PassType>('Monthly');
   const [selectedPlate, setSelectedPlate] = useState('');
-  const [semesterFrom, setSemesterFrom] = useState('');
+  const [semesterFrom, setSemesterFrom] = useState(() => dateKey(startOfDay(new Date())));
   const [semesterUntil, setSemesterUntil] = useState('');
   const [picking, setPicking] = useState<'from' | 'until' | null>(null);
   const [draft, setDraft] = useState<Date | null>(null);
@@ -106,7 +106,7 @@ export default function ApplyPassScreen() {
       try {
         return `RM ${semesterPassFee(semesterFrom.trim(), semesterUntil.trim()).toFixed(2)}`;
       } catch {
-        return 'Choose both dates.';
+        return 'Total: 0.00';
       }
     })()
     : selectedType === 'Yearly'
@@ -129,18 +129,28 @@ export default function ApplyPassScreen() {
       </View>
       <Text style={styles.label}>Vehicle plate</Text>
       <View style={styles.card}>
-        <DbPicker
-          label="Registered vehicles"
-          tint={theme.hero}
-          ink={theme.ink}
-          muted={theme.muted}
-          field={theme.canvas}
-          surface={theme.surface}
-          value={selectedPlate}
-          options={cars.map((car) => ({ value: car.plate_number, label: `${car.plate_number} · ${car.car_model}` }))}
-          onChange={setSelectedPlate}
-        />
-        {cars.length === 0 ? <Text style={styles.hint}>Add a vehicle first.</Text> : null}
+        {cars.length === 0 ? (
+          <Pressable style={({ pressed }) => [styles.dateField, pressed ? { opacity: 0.7 } : null]} onPress={() => {
+            Alert.alert('No vehicle', 'Add a vehicle?', [
+              { text: 'No', style: 'cancel' },
+              { text: 'Yes', onPress: () => router.navigate({ pathname: '/account', params: { section: 'vehicle' } }) },
+            ]);
+          }}>
+            <Text style={styles.dateText}>No vehicle</Text>
+          </Pressable>
+        ) : (
+          <DbPicker
+            label="Registered vehicles"
+            tint={theme.hero}
+            ink={theme.ink}
+            muted={theme.muted}
+            field={theme.canvas}
+            surface={theme.surface}
+            value={selectedPlate}
+            options={cars.map((car) => ({ value: car.plate_number, label: `${car.plate_number} · ${car.car_model}` }))}
+            onChange={setSelectedPlate}
+          />
+        )}
       </View>
       {selectedType === 'Semester' ? (
         <View style={styles.card}>

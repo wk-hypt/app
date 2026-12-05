@@ -81,13 +81,6 @@ export default function StaffProfileScreen() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <View style={{ width: 36 }} />
-        <Pressable style={({ pressed }) => [styles.gear, pressed ? { opacity: 0.7 } : null]} onPress={() => setEditing((open) => !open)}>
-          <Ionicons name="settings-outline" size={20} color={theme.accent} />
-        </Pressable>
-      </View>
-
       <View style={styles.hero}>
         <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
         <Text style={styles.name}>{staff?.full_name || 'Staff'}</Text>
@@ -163,9 +156,7 @@ export default function StaffProfileScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.page },
   content: { padding: 20, paddingBottom: 150 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  gear: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
-  hero: { alignItems: 'center', marginBottom: 18 },
+  hero: { alignItems: 'center', marginBottom: 18, marginTop: 8 },
   avatar: { width: 92, height: 92, borderRadius: 46, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   avatarText: { color: '#FFFFFF', fontSize: 34, fontWeight: '800' },
   name: { fontSize: 22, fontWeight: '800', color: theme.ink },

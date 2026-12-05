@@ -10,4 +10,6 @@ export interface ParkingPasses {
   valid_from: string;
   valid_until: string;
   created_at?: string;
+  hidden_from_staff?: boolean;
+  hidden_from_student?: boolean;
 }

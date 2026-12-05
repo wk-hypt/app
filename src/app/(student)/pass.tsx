@@ -57,7 +57,7 @@ export default function StudentPassScreen() {
     }
     try {
       const data = await passController.getStudentPasses(studentId);
-      setPasses(data.passes);
+      setPasses(data.passes.filter((pass) => !pass.hidden_from_student));
       setCars(data.cars);
     } catch {
       setPasses([]);

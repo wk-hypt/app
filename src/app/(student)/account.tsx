@@ -17,7 +17,7 @@ import { ParkingLog } from '../../models/parking_logs';
 import { Vehicles } from '../../models/vehicles';
 import { DbPicker } from '../../component/DbPicker';
 import { CAR_COLORS, TARUMT_PROGRAMMES, choiceOptions } from '../../rules/choices';
-import { clip, emailError, fieldMax, limitError, passwordError } from '../../rules/fields';
+import { clip, emailError, fieldMax, limitError, passwordError, plateFormatError } from '../../rules/fields';
 import { api } from '../../services/api';
 import { studentTheme as theme } from '../../theme/palette';
 
@@ -68,7 +68,7 @@ function AccountMenu() {
         <Text style={styles.email}>{student?.email || student?.student_id}</Text>
       </View>
       <View style={styles.idCard}>
-        <View>
+        <View style={styles.idBody}>
           <Text style={styles.idLabel}>Student ID</Text>
           <Text style={styles.idValue}>{student?.student_id || '—'}</Text>
           <Text style={styles.idSchool}>{student?.programme || 'TAR UMT'}</Text>
@@ -251,7 +251,7 @@ function VehicleSection({ id, from }: { id?: string; from?: string }) {
   const back = () => show(from === 'vehicles' ? 'vehicles' : 'menu');
   const save = async () => {
     if (!studentId || saving) return;
-    const plateProblem = limitError('plate', plateNumber);
+    const plateProblem = limitError('plate', plateNumber) || (!id ? plateFormatError(plateNumber) : null);
     if (plateProblem || !carModel.trim() || !carColor.trim()) {
       Alert.alert('Check the vehicle', plateProblem || 'Enter the model and colour.');
       return;
@@ -496,11 +496,12 @@ const styles = StyleSheet.create({
   avatarText: { color: '#FFFFFF', fontSize: 32, fontWeight: '800' },
   name: { fontSize: 22, fontWeight: '800', color: theme.ink },
   email: { color: theme.muted, marginTop: 4, fontSize: 16 },
-  idCard: { backgroundColor: theme.surface, borderRadius: 20, padding: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
+  idCard: { backgroundColor: theme.surface, borderRadius: 20, padding: 22, flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 18 },
+  idBody: { flex: 1, minWidth: 0 },
   idLabel: { color: theme.muted, fontSize: 14 },
   idValue: { fontSize: 24, fontWeight: '800', color: theme.ink, marginTop: 4 },
   idSchool: { color: theme.muted, marginTop: 6, fontSize: 15 },
-  activePill: { backgroundColor: '#E8F8EF', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  activePill: { flexShrink: 0, backgroundColor: '#E8F8EF', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
   activeText: { color: theme.success, fontWeight: '800', fontSize: 12 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.surface, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 18, marginBottom: 12 },
   menuText: { flex: 1, fontWeight: '700', color: theme.ink, fontSize: 16, lineHeight: 22 },

@@ -24,7 +24,7 @@ export default function PassDetailScreen() {
       return;
     }
     const data = await passController.getStudentPasses(studentId);
-    const found = data.passes.find((item) => item.id === id) || null;
+    const found = data.passes.find((item) => item.id === id && !item.hidden_from_student) || null;
     const car = data.cars.find((item: Vehicles) => item.id === found?.vehicle_id);
     setPass(found);
     setPlate(car?.plate_number || '—');
@@ -42,7 +42,7 @@ export default function PassDetailScreen() {
 
   const remove = () => {
     if (!pass) return;
-    Alert.alert('Delete record', 'Delete this record? Only this record is removed, and the wallet is not changed.', [
+    Alert.alert('Delete record', 'Remove this record from your list? Staff can still see it.', [
       { text: 'Back', style: 'cancel' },
       {
         text: 'Delete',
@@ -50,7 +50,7 @@ export default function PassDetailScreen() {
         onPress: async () => {
           try {
             await passController.deleteOwnPass(studentId, pass.id);
-            showToast('Record deleted.');
+            showToast('Removed from your list.');
             router.setParams({ section: '', id: '' });
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not delete the pass.', 'error');

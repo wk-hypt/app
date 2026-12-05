@@ -8,10 +8,9 @@ import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { accountController } from '../../controllers/staff/account';
-import { dashboardController } from '../../controllers/staff/dashboard';
+import { dashboardController, DashboardActivity } from '../../controllers/staff/dashboard';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { BroadcastAlert } from '../../models/broadcast_alerts';
-import { ParkingPasses } from '../../models/parking_passes';
 import { ParkingZone } from '../../models/parking_zones';
 import { Student } from '../../models/user';
 import AuditScreen from '../../screens/audit';
@@ -146,7 +145,7 @@ export default function StaffDashboardScreen() {
     occupancyRate: 0,
     activePasses: 0,
   });
-  const [recentPasses, setRecentPasses] = useState<ParkingPasses[]>([]);
+  const [recentPasses, setRecentPasses] = useState<DashboardActivity[]>([]);
   const [zones, setZones] = useState<ParkingZone[]>([]);
   const [notices, setNotices] = useState<BroadcastAlert[]>([]);
 
@@ -235,7 +234,6 @@ export default function StaffDashboardScreen() {
 
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <Pressable onPress={() => router.navigate('/slot')} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.link}>See All</Text></Pressable>
       </View>
       <View style={styles.actions}>
         {[
@@ -279,17 +277,19 @@ export default function StaffDashboardScreen() {
       </View>
       {recentPasses.length === 0 ? <Text style={styles.muted}>No recent pass activity yet.</Text> : null}
       {recentPasses.map((pass) => {
-        const approved = pass.status === 'Approved & Active';
+        const approved = pass.label === 'Approved';
+        const rejected = pass.label === 'Rejected';
+        const cancelled = pass.label === 'Cancelled';
         return (
           <View key={pass.id} style={styles.activity}>
-            <View style={[styles.activityIcon, { backgroundColor: approved ? '#DCFCE7' : '#FEF3C7' }]}>
-              <Ionicons name={approved ? 'checkmark-circle' : 'alert-circle'} size={18} color={approved ? '#16A34A' : '#D97706'} />
+            <View style={[styles.activityIcon, { backgroundColor: approved ? '#DCFCE7' : rejected ? '#FEE2E2' : cancelled ? '#F3F4F6' : '#FEF3C7' }]}>
+              <Ionicons name={approved ? 'checkmark-circle' : rejected ? 'close-circle' : cancelled ? 'remove-circle' : 'alert-circle'} size={18} color={approved ? '#16A34A' : rejected ? '#DC2626' : cancelled ? '#6B7280' : '#D97706'} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.activityTitle}>{approved ? 'Pass Approved' : pass.status}</Text>
-              <Text style={styles.muted}>{pass.pass_type}</Text>
+              <Text style={styles.activityTitle}>{pass.label}</Text>
+              <Text style={styles.muted}>{pass.detail}</Text>
             </View>
-            <Text style={styles.time}>{when(pass.created_at)}</Text>
+            <Text style={styles.time}>{pass.at ? new Date(pass.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</Text>
           </View>
         );
       })}

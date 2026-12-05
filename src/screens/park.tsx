@@ -240,11 +240,16 @@ export default function RegisterParkingScreen() {
             <View style={styles.card}>
               <Text style={styles.section}>Vehicle</Text>
               {cars.length === 0 ? (
-                <Pressable style={({ pressed }) => [styles.addCar, pressed ? { opacity: 0.7 } : null]} onPress={() => router.navigate({ pathname: '/account', params: { section: 'vehicle' } })}>
+                <Pressable style={({ pressed }) => [styles.addCar, pressed ? { opacity: 0.7 } : null]} onPress={() => {
+                  Alert.alert('No vehicle', 'Add a vehicle?', [
+                    { text: 'No', style: 'cancel' },
+                    { text: 'Yes', onPress: () => router.navigate({ pathname: '/account', params: { section: 'vehicle' } }) },
+                  ]);
+                }}>
                   <MaterialIcons name="directions-car" color={theme.hero} size={22} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.addTitle}>Add a vehicle</Text>
-                    <Text style={styles.meta}>Add a vehicle first.</Text>
+                    <Text style={styles.addTitle}>No vehicle</Text>
+                    <Text style={styles.meta}>Tap to add one.</Text>
                   </View>
                   <MaterialIcons name="chevron-right" color={theme.hero} size={20} />
                 </Pressable>

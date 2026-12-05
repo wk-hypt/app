@@ -400,6 +400,18 @@ export const api = {
       if (error) throw error
       return true
     },
+    async hideFromStaff(passId: string): Promise<boolean> {
+      const { data, error } = await supabase.from('parking_passes').update({ hidden_from_staff: true }).eq('id', passId).select('id')
+      if (error) throw error
+      if (!data?.length) throw new Error('This pass was not removed.')
+      return true
+    },
+    async hideFromStudent(passId: string): Promise<boolean> {
+      const { data, error } = await supabase.from('parking_passes').update({ hidden_from_student: true }).eq('id', passId).select('id')
+      if (error) throw error
+      if (!data?.length) throw new Error('This pass was not removed.')
+      return true
+    },
   },
 
   parking_logs: {

@@ -125,7 +125,7 @@ export default function StaffPenaltyScreen() {
       </View>
 
       {onDuty ? null : <Text style={styles.meta}>Go on duty before issuing a penalty.</Text>}
-      <Pressable style={({ pressed }) => [styles.issue, pressed ? { opacity: 0.7 } : null]} onPress={issue} disabled={issuing || !plate || !onDuty}>
+      <Pressable style={({ pressed }) => [styles.issue, !onDuty && styles.issueOff, pressed && onDuty ? { opacity: 0.7 } : null]} onPress={issue} disabled={issuing || !plate || !onDuty}>
         <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
         <Text style={styles.issueText}>{issuing ? 'Issuing...' : 'Issue Penalty'}</Text>
       </Pressable>
@@ -136,7 +136,7 @@ export default function StaffPenaltyScreen() {
           <Text style={styles.meta}>{issued.reason}</Text>
         </View>
       ) : null}
-      <Pressable style={({ pressed }) => [styles.row, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'list' })}>
+      <Pressable style={({ pressed }) => [styles.row, styles.viewPenalties, pressed ? { opacity: 0.7 } : null]} onPress={() => router.setParams({ section: 'list' })}>
         <View style={styles.rowIcon}><Ionicons name="list" size={16} color={theme.accent} /></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.plate}>View penalties</Text>
@@ -206,12 +206,14 @@ const styles = StyleSheet.create({
   amount: { color: theme.accentDeep, fontWeight: '800', fontSize: 20 },
   remarks: { backgroundColor: theme.page, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 12, minHeight: 72, color: theme.ink, textAlignVertical: 'top' },
   issue: { marginTop: 16, backgroundColor: theme.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  issueOff: { backgroundColor: '#C4B8D4' },
   issueText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
   qrCard: { alignItems: 'center', marginTop: 16, backgroundColor: theme.surface, borderRadius: 18, padding: 16 },
   noticeSheet: { width: '100%', maxWidth: 420, alignSelf: 'center', borderRadius: 24 },
   qrListContent: { alignItems: 'center', paddingBottom: 4 },
   qrItem: { alignItems: 'center', width: '100%', paddingVertical: 14, borderTopWidth: 1, borderTopColor: '#E7E0F4' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 16, padding: 14, marginBottom: 8 },
+  viewPenalties: { marginTop: 20 },
   rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center' },
   plate: { fontWeight: '800', color: theme.ink },
   meta: { color: theme.muted, fontSize: 12, marginTop: 2 },

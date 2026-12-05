@@ -25,6 +25,11 @@ export default function ApprovalScreen() {
       return;
     }
     const pass = await api.parking_passes.getById(id);
+    if (pass.hidden_from_staff) {
+      setItem(null);
+      setLoading(false);
+      return;
+    }
     setItem(await passController.toView(pass));
     setLoading(false);
   }, [id]);
@@ -59,7 +64,7 @@ export default function ApprovalScreen() {
 
   const remove = () => {
     if (!item) return;
-    Alert.alert('Delete application', 'Delete this record? Only this record is removed, and the wallet is not changed.', [
+    Alert.alert('Remove from list', 'Remove this pass from the staff list? The student still has it.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -67,7 +72,7 @@ export default function ApprovalScreen() {
         onPress: async () => {
           try {
             await passController.remove(item.pass.id);
-            showToast('Pass record removed.');
+            showToast('Removed from the staff list.');
             router.setParams({ section: '', id: '' });
           } catch (error: unknown) {
             showToast(error instanceof Error ? error.message : 'Could not delete the application.', 'error');
@@ -106,8 +111,8 @@ export default function ApprovalScreen() {
               </View>
             </>
           ) : null}
-          {item.pass.status === 'Approved & Active' || item.pass.status === 'Rejected' ? (
-            <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Delete pass record</Text></Pressable>
+          {item.pass.status === 'Approved & Active' || item.pass.status === 'Rejected' || item.pass.status === 'Cancelled' ? (
+            <Pressable onPress={remove} style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}><Text style={styles.delete}>Remove from staff list</Text></Pressable>
           ) : null}
         </View>
       ) : <Text style={styles.meta}>This application is no longer listed.</Text>}

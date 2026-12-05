@@ -1,26 +1,54 @@
 import { heldOnDay, todayKey } from '../../rules/zoneHolds'
 import { api } from '../../services/api'
 import { settleExpiredPasses } from '../student/pass'
+import { passController, PendingPassView } from './pass'
+
+export type DashboardActivity = {
+  id: string
+  label: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'
+  detail: string
+  at?: string
+}
+
+function activityFrom(item: PendingPassView): DashboardActivity {
+  const label = item.pass.status === 'Approved & Active' ? 'Approved' : item.pass.status === 'Rejected' ? 'Rejected' : item.pass.status === 'Cancelled' ? 'Cancelled' : 'Pending'
+  return {
+    id: item.pass.id,
+    label,
+    detail: [item.studentName, item.plateNumber, item.pass.pass_type].filter(Boolean).join(' · '),
+    at: item.pass.created_at,
+  }
+}
 
 export const dashboardController = {
   async load() {
-    const [storedZones, holds, pending, recentPasses, notices, approvedPasses] = await Promise.all([
+    const [storedZones, holds, pending, approvedRows, rejectedRows, cancelledRows, notices] = await Promise.all([
       api.parking_zones.getAll(),
       api.zone_holds.list(),
-      api.parking_passes.getByStatus('Pending'),
-      api.parking_passes.getRecent(5),
-      api.broadcastAlerts.getAll(),
+      passController.pending(),
       api.parking_passes.getByStatus('Approved & Active'),
+      api.parking_passes.getByStatus('Rejected'),
+      api.parking_passes.getByStatus('Cancelled'),
+      api.broadcastAlerts.getAll(),
     ])
     const day = todayKey()
     const zones = storedZones.map((zone) => ({
       ...zone,
       occupied_slots: (Number(zone.occupied_slots) || 0) + heldOnDay(holds, zone.id, day),
     }))
-    const settledPasses = await settleExpiredPasses(approvedPasses)
+    const settledPasses = await settleExpiredPasses(approvedRows)
     const totalCapacity = zones.reduce((sum, zone) => sum + (Number(zone.total_slots) || 0), 0)
     const occupiedSlots = zones.reduce((sum, zone) => sum + (Number(zone.occupied_slots) || 0), 0)
     const activePasses = settledPasses.filter((pass) => pass.status === 'Approved & Active')
+    const [approved, rejected, cancelled] = await Promise.all([
+      Promise.all(approvedRows.filter((pass) => !pass.hidden_from_staff).map((pass) => passController.toView(pass))),
+      Promise.all(rejectedRows.filter((pass) => !pass.hidden_from_staff).map((pass) => passController.toView(pass))),
+      Promise.all(cancelledRows.filter((pass) => !pass.hidden_from_staff).map((pass) => passController.toView(pass))),
+    ])
+    const recentPasses = [...pending, ...approved, ...rejected, ...cancelled]
+      .sort((a, b) => new Date(b.pass.created_at || 0).getTime() - new Date(a.pass.created_at || 0).getTime())
+      .slice(0, 5)
+      .map(activityFrom)
     return {
       totalCapacity,
       occupiedSlots,

@@ -108,14 +108,9 @@ export const passController = {
   async remove(passId: string) {
     const pass = await api.parking_passes.getById(passId)
     if (pass.status === 'Pending') throw new Error('A pending application can only be cancelled.')
-    if (pass.status !== 'Approved & Active' && pass.status !== 'Rejected') {
-      throw new Error('Only an approved or rejected pass can be deleted.')
+    if (pass.status !== 'Approved & Active' && pass.status !== 'Rejected' && pass.status !== 'Cancelled') {
+      throw new Error('Only an approved, rejected, or cancelled pass can be removed from the staff list.')
     }
-    const wallet = await api.wallets.getByStudent(pass.student_id)
-    if (wallet) {
-      const linked = (await api.transactions.getByWallet(wallet.id)).filter((row) => row.pass_id === passId)
-      await Promise.all(linked.map((row) => api.transactions.update(row.id, { pass_id: null })))
-    }
-    return api.parking_passes.remove(passId)
+    return api.parking_passes.hideFromStaff(passId)
   },
 }

@@ -1,7 +1,15 @@
 import { PickedPhoto, uploadRoadTax as storeRoadTax } from '../../../lib/storage';
 import { ParkingPasses, PassType } from '../../models/parking_passes';
-import { CAMPUS_PASS_LIMIT, isVipZoneName, passCancelRefund, semesterPassFee, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
+import { CAMPUS_PASS_LIMIT, isVipZoneName, passCancelRefund, passFeeFor, semesterPassFee, VIP_STUDENT_LIMIT } from '../../rules/parkingFees';
+import { limitError, plateFormatError } from '../../rules/fields';
 import { api } from '../../services/api';
+
+function vehiclePlate(plateNumber: string) {
+  const plate = plateNumber.trim().toUpperCase();
+  const problem = limitError('plate', plate) || plateFormatError(plate);
+  if (problem) throw new Error(problem);
+  return plate;
+}
 
 function durationForType(passType: string) {
   if (passType.startsWith('Semester')) return 120;
@@ -102,11 +110,12 @@ export const passController = {
     let validFrom = now.toISOString();
     let validUntil = new Date(now);
     if (type === 'Semester') {
-      if (!semester?.from || !semester.until) throw new Error('Enter the semester start and end dates.');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(semester.from) || !/^\d{4}-\d{2}-\d{2}$/.test(semester.until)) {
-        throw new Error('Semester dates must be YYYY-MM-DD.');
+      if (!semester?.until?.trim()) throw new Error('Enter the end date.');
+      try {
+        semesterPassFee(semester.from, semester.until);
+      } catch {
+        throw new Error('Enter the end date.');
       }
-      semesterPassFee(semester.from, semester.until);
       validFrom = new Date(`${semester.from}T00:00:00`).toISOString();
       validUntil = new Date(`${semester.until}T00:00:00`);
     } else {
@@ -123,6 +132,10 @@ export const passController = {
     if (clash) {
       throw new Error('You already have this pass.');
     }
+    const fee = passFeeFor(type, validFrom, validUntil.toISOString());
+    const wallet = await api.wallets.getByStudent(studentId);
+    if (!wallet) throw new Error('Activate your wallet first.');
+    if (Number(wallet.balance) < fee) throw new Error(`Not enough balance. Pass costs RM ${fee.toFixed(2)}.`);
     const created = await api.parking_passes.create({
       student_id: studentId,
       vehicle_id: car.id,
@@ -141,7 +154,7 @@ export const passController = {
   async registerVehicle(studentId: string, plateNumber: string, carModel: string, color: string, roadTaxUrl: string) {
     const taxUrl = roadTaxUrl.trim();
     if (!taxUrl) throw new Error('Add a road tax photo.');
-    const plate = plateNumber.trim().toUpperCase();
+    const plate = vehiclePlate(plateNumber);
     const created = await api.vehicles.register({
       student_id: studentId,
       plate_number: plate,
@@ -228,12 +241,7 @@ export const passController = {
     if (pass.status !== 'Cancelled' && pass.status !== 'Rejected') {
       throw new Error(pass.status === 'Pending' ? 'Cancel the application first.' : 'Only a cancelled or rejected pass can be deleted.');
     }
-    const wallet = await api.wallets.getByStudent(studentId);
-    if (wallet) {
-      const linked = (await api.transactions.getByWallet(wallet.id)).filter((row) => row.pass_id === passId);
-      await Promise.all(linked.map((row) => api.transactions.update(row.id, { pass_id: null })));
-    }
-    await api.parking_passes.remove(passId);
+    await api.parking_passes.hideFromStudent(passId);
   },
 
   campusPassQuota,

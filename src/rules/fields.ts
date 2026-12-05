@@ -90,6 +90,12 @@ export function limitError(kind: FieldKind, value: string, optional = false) {
   return null
 }
 
+export function plateFormatError(value: string) {
+  const plate = value.trim().toUpperCase()
+  if (!/^[A-Z]+ \d+$/.test(plate)) return 'Enter a space between the letters and the numbers.'
+  return null
+}
+
 export function emailError(value: string) {
   const email = value.trim()
   if (email.length < 6 || email.length > 80) return 'Email must be 6 to 80 characters.'

@@ -36,9 +36,9 @@ function ZoneDetail() {
   const [slots, setSlots] = useState('');
   const [status, setStatus] = useState('Open');
   const [eventTitle, setEventTitle] = useState('');
-  const [eventStart, setEventStart] = useState('');
-  const [eventEnd, setEventEnd] = useState('');
-  const [eventQty, setEventQty] = useState('1');
+  const [eventStart, setEventStart] = useState(() => todayKey());
+  const [eventEnd, setEventEnd] = useState(() => todayKey());
+  const [eventQty, setEventQty] = useState('');
   const [holds, setHolds] = useState<ZoneHold[]>([]);
   const [month, setMonth] = useState(() => startOfDay(new Date()));
   const [picking, setPicking] = useState<'start' | 'end' | null>(null);
@@ -223,6 +223,7 @@ function ZoneDetail() {
           </View>
           <Text style={styles.section}>Hold slots for an event</Text>
           <HoldCalendar month={month} capacity={zone.totalSlots} zoneId={zone.id} holds={holds} start={eventStart} end={eventEnd} onShift={(delta) => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1))} onPick={chooseDay} />
+          <Text style={styles.eventLabel}>Event information</Text>
           <TextInput value={eventTitle} onChangeText={setEventTitle} placeholder="Event title" placeholderTextColor={theme.muted} style={styles.input} />
           <Pressable style={({ pressed }) => [styles.dateField, pressed ? { opacity: 0.7 } : null]} onPress={() => { setDraft(parseDateKey(eventStart)); setPicking('start'); }}>
             <Ionicons name="calendar-outline" size={18} color={theme.accent} />
@@ -344,6 +345,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontWeight: '800', color: theme.ink },
   photo: { width: '100%', height: 160, borderRadius: 16, marginBottom: 8, backgroundColor: theme.surface },
   link: { color: theme.accent, fontWeight: '700', marginBottom: 12 },
+  eventLabel: { color: theme.ink, fontWeight: '700', marginBottom: 8 },
   input: { backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, marginBottom: 8, color: theme.ink },
   dateField: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, marginBottom: 8 },
   dateText: { flex: 1, color: theme.ink, fontWeight: '700' },
