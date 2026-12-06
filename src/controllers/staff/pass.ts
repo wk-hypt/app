@@ -29,7 +29,7 @@ async function vehicleFor(vehicleId: string) {
 }
 
 export const passController = {
-  async pending(): Promise<PendingPassView[]> {
+  async pendingApplications() {
     const rows = await api.parking_passes.getByStatus('Pending')
     const hidden = new Set<string>()
     const studentIds = [...new Set(rows.map((row) => row.student_id))]
@@ -37,7 +37,17 @@ export const passController = {
       const own = await rejectPendingWhileHolding(await settleExpiredPasses(await api.parking_passes.getByUser(studentId)))
       own.filter((pass) => pass.status === 'Rejected' && rows.some((row) => row.id === pass.id)).forEach((pass) => hidden.add(pass.id))
     }
-    return Promise.all(rows.filter((pass) => !hidden.has(pass.id)).map((pass) => this.toView(pass)))
+    return rows.filter((pass) => !hidden.has(pass.id))
+  },
+
+  async pending(): Promise<PendingPassView[]> {
+    const rows = await this.pendingApplications()
+    return Promise.all(rows.map((pass) => this.toView(pass)))
+  },
+
+  async pendingCount() {
+    const rows = await this.pendingApplications()
+    return rows.length
   },
 
   async toView(pass: ParkingPasses): Promise<PendingPassView> {

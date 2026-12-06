@@ -107,6 +107,10 @@ async function deleteStudentRecords(studentId: string) {
     api.wallets.getByStudent(studentId),
   ])
 
+  if (penalties.some((penalty) => String(penalty.status).toLowerCase() === 'unpaid')) {
+    throw new Error('This student has an unpaid penalty.')
+  }
+
   const passIds = passes.map((pass) => pass.id)
   const penaltyIds = penalties.map((penalty) => penalty.id)
   const logIds = logs.map((log) => log.id)

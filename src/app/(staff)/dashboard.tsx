@@ -17,6 +17,7 @@ import { Student } from '../../models/user';
 import AuditScreen from '../../screens/audit';
 import BroadcastsScreen from '../../screens/broadcasts';
 import { api } from '../../services/api';
+import { PARKING_FEE_WITHOUT_PASS } from '../../rules/parkingFees';
 import { staffTheme as theme } from '../../theme/palette';
 
 function RemoveStudent() {
@@ -112,6 +113,7 @@ function ParkingLogList() {
     <SceneBody>
     <ScrollView style={styles.clear} contentContainerStyle={styles.content}>
       <ScreenHeader onBack={() => router.setParams({ section: '' })} title="Parking logs" subtitle="Vehicles parked now" fallback="/dashboard" tint={theme.accent} />
+      <Text style={styles.feeRule}>Max RM {PARKING_FEE_WITHOUT_PASS} per day</Text>
       <View style={styles.zoneFilter}>
         <DbPicker
           compact
@@ -378,6 +380,7 @@ const styles = StyleSheet.create({
   activityTitle: { color: theme.ink, fontWeight: '800' },
   muted: { color: theme.muted, fontSize: 12, marginTop: 2 },
   zoneFilter: { marginTop: 4, marginBottom: 12 },
+  feeRule: { color: theme.ink, fontSize: 14, fontWeight: '700', marginBottom: 12 },
   time: { color: theme.muted, fontSize: 12 },
   banner: { marginTop: 12, backgroundColor: '#EDE9FE', borderRadius: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
   bannerTitle: { color: theme.ink, fontWeight: '800', fontSize: 16, lineHeight: 22 },

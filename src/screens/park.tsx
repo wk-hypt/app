@@ -218,12 +218,12 @@ export default function RegisterParkingScreen() {
             <View style={[styles.fee, hasPass && styles.feeOn]}>
               <Text style={[styles.feeLabel, hasPass && styles.feeLabelOn]}>With pass</Text>
               <Text style={[styles.feeAmount, hasPass && styles.feeAmountOn]}>RM {parkingController.fees.perHour}/hr</Text>
-              <Text style={styles.feeTag}>Max RM {parkingController.fees.withPass}</Text>
+              <Text style={styles.feeTag}>Max RM {parkingController.fees.withPass} per day</Text>
             </View>
             <View style={[styles.fee, !hasPass && styles.feeOn]}>
               <Text style={[styles.feeLabel, !hasPass && styles.feeLabelOn]}>No pass</Text>
               <Text style={[styles.feeAmount, !hasPass && styles.feeAmountOn]}>RM {parkingController.fees.perHour}/hr</Text>
-              <Text style={styles.feeTag}>Max RM {parkingController.fees.withoutPass}</Text>
+              <Text style={styles.feeTag}>Max RM {parkingController.fees.withoutPass} per day</Text>
             </View>
           </View>
 

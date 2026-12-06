@@ -1,21 +1,60 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
+import { passController } from '../../controllers/staff/pass';
 import { staffTheme } from '../../theme/palette';
 import { useLayout } from '../../theme/useLayout';
+
+function ApprovalsIcon({ color, focused, size, count }: { color: string; focused: boolean; size: number; count: number }) {
+  const label = count > 99 ? '99+' : String(count);
+  return (
+    <View>
+      <Ionicons name={focused ? 'checkmark-circle' : 'checkmark-circle-outline'} size={size} color={color} />
+      {count > 0 ? (
+        <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{label}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export const unstable_settings = {
   anchor: 'dashboard',
 };
 
 export default function StaffLayout() {
-  const { currentUserRole } = useAuth();
+  const { currentUser, currentUserRole } = useAuth();
+  const staff = currentUser?.user_type === 'staff';
+  const [pendingCount, setPendingCount] = useState(0);
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const side = Math.max(layout.gutter, insets.left, insets.right);
   const web = Platform.OS === 'web';
+
+  useEffect(() => {
+    if (!staff) {
+      setPendingCount(0);
+      return;
+    }
+    let stopped = false;
+    const load = () => {
+      passController.pendingCount().then((count) => {
+        if (!stopped) setPendingCount(count);
+      }).catch(() => {
+        if (!stopped) setPendingCount(0);
+      });
+    };
+    load();
+    const timer = setInterval(load, 2000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [staff]);
 
   if (currentUserRole === 'student') {
     return <Redirect href="/(student)/home" />;
@@ -52,6 +91,7 @@ export default function StaffLayout() {
         tabBarActiveTintColor: staffTheme.accent,
         tabBarInactiveTintColor: staffTheme.tabInactive,
         tabBarLabelStyle: { fontSize: layout.label, fontWeight: '600' },
+        tabBarItemStyle: { overflow: 'visible' },
       }}
     >
       <Tabs.Screen
@@ -79,7 +119,7 @@ export default function StaffLayout() {
         options={{
           title: 'Approvals',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'checkmark-circle' : 'checkmark-circle-outline'} size={layout.icon} color={color as string} />
+            <ApprovalsIcon color={color as string} focused={focused} size={layout.icon} count={pendingCount} />
           ),
         }}
       />
