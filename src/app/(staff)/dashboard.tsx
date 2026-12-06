@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DbPicker } from '../../component/DbPicker';
 import { PurpleScene, SceneBody } from '../../component/Scene';
 import { ScreenHeader } from '../../component/ScreenHeader';
 import { showToast } from '../../component/Toast';
@@ -88,25 +89,46 @@ function RemoveStudent() {
 
 function ParkingLogList() {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof dashboardController.currentSessions>>>([]);
+  const [zones, setZones] = useState<ParkingZone[]>([]);
+  const [zoneId, setZoneId] = useState('');
   const [note, setNote] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      dashboardController.currentSessions()
-        .then(setRows)
+      Promise.all([dashboardController.currentSessions(), api.parking_zones.getAll()])
+        .then(([logs, zoneRows]) => {
+          setRows(logs);
+          setZones([...zoneRows].sort((a, b) => a.zone_name.localeCompare(b.zone_name)));
+        })
         .catch((error: unknown) => setNote(error instanceof Error ? error.message : 'Could not load parking logs.'));
     }, 0);
     return () => clearTimeout(timer);
   }, []);
+
+  const visible = zoneId ? rows.filter((row) => row.zoneId === zoneId) : rows;
 
   return (
     <PurpleScene>
     <SceneBody>
     <ScrollView style={styles.clear} contentContainerStyle={styles.content}>
       <ScreenHeader onBack={() => router.setParams({ section: '' })} title="Parking logs" subtitle="Vehicles parked now" fallback="/dashboard" tint={theme.accent} />
+      <View style={styles.zoneFilter}>
+        <DbPicker
+          compact
+          label="Filter by parking zone"
+          value={zoneId}
+          options={[{ label: 'All zones', value: '' }, ...zones.map((zone) => ({ label: zone.zone_name, value: zone.id }))]}
+          onChange={setZoneId}
+          tint={theme.accent}
+          ink={theme.ink}
+          muted={theme.muted}
+          field={theme.surface}
+          surface={theme.surface}
+        />
+      </View>
       {note ? <Text style={styles.muted}>{note}</Text> : null}
-      {rows.length === 0 && !note ? <Text style={styles.muted}>No one is parked.</Text> : null}
-      {rows.map((row) => (
+      {visible.length === 0 && !note ? <Text style={styles.muted}>{zoneId ? 'No one is parked in this zone.' : 'No one is parked.'}</Text> : null}
+      {visible.map((row) => (
         <View key={row.id} style={styles.activity}>
           <View style={{ flex: 1 }}>
             <Text style={styles.activityTitle}>{row.plate}</Text>
@@ -355,6 +377,7 @@ const styles = StyleSheet.create({
   activityIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   activityTitle: { color: theme.ink, fontWeight: '800' },
   muted: { color: theme.muted, fontSize: 12, marginTop: 2 },
+  zoneFilter: { marginTop: 4, marginBottom: 12 },
   time: { color: theme.muted, fontSize: 12 },
   banner: { marginTop: 12, backgroundColor: '#EDE9FE', borderRadius: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
   bannerTitle: { color: theme.ink, fontWeight: '800', fontSize: 16, lineHeight: 22 },

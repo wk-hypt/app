@@ -73,6 +73,7 @@ export const dashboardController = {
         id: log.id,
         plate: car?.plate_number || 'Unknown plate',
         zone: zone?.zone_name || log.zone_id,
+        zoneId: log.zone_id,
         parkedAt: log.parked_at,
       }
     }))

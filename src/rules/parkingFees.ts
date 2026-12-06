@@ -1,12 +1,22 @@
 export const PARKING_FEE_PER_HOUR = 1;
 export const PARKING_FEE_WITH_PASS = 2;
 export const PARKING_FEE_WITHOUT_PASS = 5;
+export const PARKING_FEE_AFTER_24_HOURS = 10;
+export const PARKING_FEE_AFTER_48_HOURS = 15;
+
+const HOUR_MS = 60 * 60 * 1000;
 
 export function parkingStayFee(hasPass: boolean, parkedAt: string, now = Date.now()) {
   const started = new Date(parkedAt).getTime();
   const elapsed = Number.isFinite(started) ? Math.max(0, now - started) : 0;
-  const hours = Math.max(1, Math.ceil(elapsed / (60 * 60 * 1000)));
-  const cap = hasPass ? PARKING_FEE_WITH_PASS : PARKING_FEE_WITHOUT_PASS;
+  const hours = Math.max(1, Math.ceil(elapsed / HOUR_MS));
+  const cap = elapsed > 48 * HOUR_MS
+    ? PARKING_FEE_AFTER_48_HOURS
+    : elapsed > 24 * HOUR_MS
+      ? PARKING_FEE_AFTER_24_HOURS
+      : hasPass
+        ? PARKING_FEE_WITH_PASS
+        : PARKING_FEE_WITHOUT_PASS;
   return Math.min(hours * PARKING_FEE_PER_HOUR, cap);
 }
 
